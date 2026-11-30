@@ -1,0 +1,374 @@
+<script lang="ts">
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { onMount } from 'svelte';
+  import { api, errorMessage, type RecipeInput } from '$lib/api';
+  import { Alert } from '$lib/components/ui/alert';
+  import { Button } from '$lib/components/ui/button';
+  import { Card, CardSection } from '$lib/components/ui/card';
+  import { ChipInput } from '$lib/components/ui/chip-input';
+  import { Container } from '$lib/components/ui/container';
+  import { Form } from '$lib/components/ui/form';
+  import { Icon } from '$lib/components/ui/icon';
+  import { Input } from '$lib/components/ui/input';
+  import { Stack } from '$lib/components/ui/stack';
+  import { Textarea } from '$lib/components/ui/textarea';
+  import { Heading, Text } from '$lib/components/ui/typography';
+  import { ErrorState, FormField, PageHeader } from '$lib/components/patterns';
+  import { moveItem } from '$lib/utils/move';
+  import type { CreateSourceProps } from '../contracts';
+  import Slot from '../slot.svelte';
+  import {
+    emptyValues,
+    toInput,
+    valuesFromRecipe,
+    type FormValues,
+    type ImageItem
+  } from './form-model';
+  import { downscale } from './image-resize';
+  import ImageManager from './image-manager.svelte';
+  import IngredientEditor from './ingredient-editor.svelte';
+  import StepEditor from './step-editor.svelte';
+
+  type Props = { mode: 'create' | 'edit'; id?: string };
+
+  let { mode, id }: Props = $props();
+
+  type PendingImage = ImageItem & { blob: Blob };
+
+  let values = $state<FormValues>(emptyValues());
+  let editLoaded = $state(false);
+  const loaded = $derived(mode === 'create' || editLoaded);
+  let loadError = $state('');
+  let titleError = $state('');
+  let error = $state('');
+  let saving = $state(false);
+  let changeSummary = $state('');
+  let tagSuggestions = $state<string[]>([]);
+  let stored = $state<ImageItem[]>([]);
+  let pending = $state<PendingImage[]>([]);
+  let imageBusy = $state(false);
+  /** Set when a draft was imported from a link: saving then goes through /import/save. */
+  let imported = $state<{ imageUrl: string | null } | null>(null);
+
+  const images = $derived<ImageItem[]>(mode === 'edit' ? stored : pending);
+
+  async function load() {
+    if (mode !== 'edit' || !id) return;
+    try {
+      const recipe = await api.recipes.get(id);
+      values = valuesFromRecipe(recipe);
+      stored = recipe.images.map((i) => ({ id: i.id, url: i.url }));
+      editLoaded = true;
+    } catch (e) {
+      loadError = errorMessage(e);
+    }
+  }
+
+  onMount(() => {
+    void load();
+    api.recipes
+      .tags()
+      .then((page) => (tagSuggestions = page.items.map((t) => t.name)))
+      .catch(() => {});
+  });
+
+  function prefill(draft: RecipeInput, imageUrl: string | null) {
+    values = valuesFromRecipe(draft);
+    imported = { imageUrl };
+    titleError = '';
+  }
+  const sourceProps: CreateSourceProps = { onprefill: prefill };
+
+  async function addImages(files: File[]) {
+    imageBusy = true;
+    error = '';
+    try {
+      for (const file of files) {
+        const blob = await downscale(file);
+        if (mode === 'edit' && id) {
+          const image = await api.recipes.addImage(id, blob, file.name);
+          stored = [...stored, { id: image.id, url: image.url }];
+        } else {
+          pending = [
+            ...pending,
+            { id: `new-${crypto.randomUUID()}`, url: URL.createObjectURL(blob), blob }
+          ];
+        }
+      }
+    } catch (e) {
+      error = errorMessage(e);
+    } finally {
+      imageBusy = false;
+    }
+  }
+
+  async function removeImage(imageId: string) {
+    if (mode === 'edit' && id) {
+      try {
+        await api.recipes.removeImage(id, imageId);
+        stored = stored.filter((i) => i.id !== imageId);
+      } catch (e) {
+        error = errorMessage(e);
+      }
+    } else {
+      const gone = pending.find((i) => i.id === imageId);
+      if (gone) URL.revokeObjectURL(gone.url);
+      pending = pending.filter((i) => i.id !== imageId);
+    }
+  }
+
+  async function moveImage(from: number, to: number) {
+    if (mode === 'edit' && id) {
+      const before = stored;
+      stored = moveItem(stored, from, to);
+      try {
+        await api.recipes.reorderImages(
+          id,
+          stored.map((i) => i.id)
+        );
+      } catch (e) {
+        stored = before;
+        error = errorMessage(e);
+      }
+    } else {
+      pending = moveItem(pending, from, to);
+    }
+  }
+
+  async function submit() {
+    error = '';
+    titleError = values.title.trim() ? '' : 'Gib dem Rezept einen Titel.';
+    if (titleError) return;
+    saving = true;
+    try {
+      const input = toInput(values);
+      if (mode === 'edit' && id) {
+        await api.recipes.update(id, { ...input, change_summary: changeSummary.trim() || null });
+        await goto(resolve('/recipes/[id]', { id }));
+        return;
+      }
+      const created = imported
+        ? await api.importing.save({ ...input, origin: 'import_url' }, imported.imageUrl)
+        : await api.recipes.create(input);
+      let imageError = '';
+      for (const image of pending) {
+        try {
+          await api.recipes.addImage(created.id, image.blob);
+        } catch (e) {
+          imageError = errorMessage(e);
+        }
+      }
+      // A failed upload must not lose the recipe: continue in the editor where it can be retried.
+      if (imageError) {
+        await goto(resolve('/recipes/[id]/edit', { id: created.id }));
+      } else {
+        await goto(resolve('/recipes/[id]', { id: created.id }));
+      }
+    } catch (e) {
+      error = errorMessage(e);
+    } finally {
+      saving = false;
+    }
+  }
+
+  const cancelHref = $derived(mode === 'edit' && id ? `/recipes/${id}` : '/');
+  const title = $derived(mode === 'edit' ? 'Rezept bearbeiten' : 'Neues Rezept');
+</script>
+
+<svelte:head><title>{title} · Stovie</title></svelte:head>
+
+<Container padded>
+  {#if loadError}
+    <ErrorState message={loadError} onretry={load} />
+  {:else if !loaded}
+    <Text tone="muted" role="status">Rezept wird geladen …</Text>
+  {:else}
+    <Form onsubmit={submit}>
+      <Stack gap={6}>
+        <PageHeader {title}>
+          {#snippet actions()}
+            <Button variant="ghost" href={cancelHref}>Abbrechen</Button>
+            <Button type="submit" disabled={saving}>{saving ? 'Speichert …' : 'Speichern'}</Button>
+          {/snippet}
+        </PageHeader>
+
+        {#if mode === 'create'}
+          <Slot id="recipe.create.sources" props={sourceProps} />
+        {/if}
+
+        {#if error}<Alert>{error}</Alert>{/if}
+
+        <Card>
+          <CardSection>
+            <Stack gap={4}>
+              <Heading variant="h2">Titel und Beschreibung</Heading>
+              <FormField label="Titel" id="recipe-title" error={titleError}>
+                {#snippet children(attrs)}
+                  <Input {...attrs} bind:value={values.title} required maxlength={200} />
+                {/snippet}
+              </FormField>
+              <FormField label="Beschreibung" id="recipe-description">
+                {#snippet children(attrs)}
+                  <Textarea {...attrs} bind:value={values.description} maxlength={5000} />
+                {/snippet}
+              </FormField>
+            </Stack>
+          </CardSection>
+        </Card>
+
+        <Card>
+          <CardSection>
+            <Stack gap={4}>
+              <Heading variant="h2">Bilder</Heading>
+              {#if imported?.imageUrl}
+                <Alert tone="herb">
+                  Das Bild von der Seite wird mit übernommen.
+                  <Button variant="ghost" size="sm" onclick={() => (imported = { imageUrl: null })}>
+                    Nicht übernehmen
+                  </Button>
+                </Alert>
+              {/if}
+              <ImageManager
+                {images}
+                busy={imageBusy}
+                onadd={addImages}
+                onremove={removeImage}
+                onmove={moveImage}
+              />
+            </Stack>
+          </CardSection>
+        </Card>
+
+        <Card>
+          <CardSection>
+            <Stack gap={4}>
+              <Heading variant="h2">Eckdaten</Heading>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <FormField label="Portionen" id="recipe-servings">
+                  {#snippet children(attrs)}
+                    <Input
+                      {...attrs}
+                      bind:value={values.servings}
+                      type="number"
+                      inputmode="numeric"
+                      min={1}
+                      max={1000}
+                    />
+                  {/snippet}
+                </FormField>
+                <FormField label="Vorbereitung (min)" id="recipe-prep">
+                  {#snippet children(attrs)}
+                    <Input
+                      {...attrs}
+                      bind:value={values.prep}
+                      type="number"
+                      inputmode="numeric"
+                      min={0}
+                    />
+                  {/snippet}
+                </FormField>
+                <FormField label="Kochen (min)" id="recipe-cook">
+                  {#snippet children(attrs)}
+                    <Input
+                      {...attrs}
+                      bind:value={values.cook}
+                      type="number"
+                      inputmode="numeric"
+                      min={0}
+                    />
+                  {/snippet}
+                </FormField>
+              </div>
+              <FormField label="Tags" id="recipe-tags">
+                {#snippet children(attrs)}
+                  <ChipInput
+                    id={attrs.id}
+                    bind:value={values.tags}
+                    placeholder="Tag hinzufügen"
+                    suggestions={tagSuggestions}
+                  />
+                {/snippet}
+              </FormField>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField
+                  label="Quelle (Link)"
+                  id="recipe-source-url"
+                  help="Webadresse des Originals"
+                >
+                  {#snippet children(attrs)}
+                    <Input
+                      {...attrs}
+                      bind:value={values.sourceUrl}
+                      type="url"
+                      inputmode="url"
+                      maxlength={2048}
+                    />
+                  {/snippet}
+                </FormField>
+                <FormField
+                  label="Quelle (Text)"
+                  id="recipe-source-text"
+                  help="z. B. „Omas Kochbuch, S. 42“"
+                >
+                  {#snippet children(attrs)}
+                    <Input {...attrs} bind:value={values.sourceText} maxlength={500} />
+                  {/snippet}
+                </FormField>
+              </div>
+            </Stack>
+          </CardSection>
+        </Card>
+
+        <Card>
+          <CardSection>
+            <Stack gap={4}>
+              <Heading variant="h2">Zutaten</Heading>
+              <IngredientEditor bind:rows={values.rows} />
+            </Stack>
+          </CardSection>
+        </Card>
+
+        <Card>
+          <CardSection>
+            <Stack gap={4}>
+              <Heading variant="h2">Zubereitung</Heading>
+              <StepEditor bind:steps={values.steps} />
+            </Stack>
+          </CardSection>
+        </Card>
+
+        <Card>
+          <CardSection>
+            <Stack gap={4}>
+              <Heading variant="h2">Notiz</Heading>
+              <FormField label="Eigene Notiz" id="recipe-note">
+                {#snippet children(attrs)}
+                  <Textarea {...attrs} bind:value={values.note} maxlength={5000} />
+                {/snippet}
+              </FormField>
+              {#if mode === 'edit'}
+                <FormField
+                  label="Was hast du geändert?"
+                  id="recipe-change"
+                  help="Optional. Erscheint in der Liste der früheren Fassungen."
+                >
+                  {#snippet children(attrs)}
+                    <Input {...attrs} bind:value={changeSummary} maxlength={300} />
+                  {/snippet}
+                </FormField>
+              {/if}
+            </Stack>
+          </CardSection>
+        </Card>
+
+        <Stack direction="row" gap={3} justify="end">
+          <Button variant="ghost" href={cancelHref}>Abbrechen</Button>
+          <Button type="submit" disabled={saving}>
+            <Icon name="check" size="sm" />{saving ? 'Speichert …' : 'Speichern'}
+          </Button>
+        </Stack>
+      </Stack>
+    </Form>
+  {/if}
+</Container>
