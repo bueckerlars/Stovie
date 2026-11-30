@@ -92,7 +92,7 @@ def test_internal_error_leaks_nothing_and_keeps_headers():
 
 def test_security_headers():
     h = make_client().get("/api/v1/system/capabilities").headers
-    assert h["content-security-policy"] == "default-src 'self'; img-src 'self'; frame-ancestors 'none'"
+    assert h["content-security-policy"] == "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'"
     assert h["x-content-type-options"] == "nosniff" and h["referrer-policy"] == "same-origin"
     assert "camera=(self)" in h["permissions-policy"]
 

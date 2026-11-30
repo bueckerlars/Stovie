@@ -16,6 +16,8 @@ export default defineConfig({
       adapter: adapter({ fallback: 'index.html' })
     })
   ],
+  // Fonts must be files: the CSP (default-src 'self') blocks data: URIs.
+  build: { assetsInlineLimit: 0 },
   server: {
     proxy: { '/api': 'http://127.0.0.1:8000' }
   },
