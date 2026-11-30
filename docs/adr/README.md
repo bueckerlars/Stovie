@@ -1,0 +1,20 @@
+# Architecture decision records
+
+One short record per decision. ADR-0001 to ADR-0013 mirror D1 to D13 in [spec section 10](../SPEC.md).
+New records start at ADR-0014: copy the shape of an existing one (Decision, Context and consequences).
+
+| ADR | Decision |
+|---|---|
+| [0001](0001-standalone.md) | Standalone project |
+| [0002](0002-sveltekit.md) | SvelteKit frontend |
+| [0003](0003-ingredient-normalization.md) | Ingredient normalization: rules plus LLM mapping |
+| [0004](0004-model-registry.md) | LLM access through a ModelRegistry (from 0.2.0) |
+| [0005](0005-mit-license.md) | MIT license |
+| [0006](0006-bring.md) | Bring! through bring-api (from 0.4.0) |
+| [0007](0007-auth.md) | Opaque tokens with refresh rotation |
+| [0008](0008-health-process.md) | Separate health process |
+| [0009](0009-ui-components.md) | shadcn-svelte component system |
+| [0010](0010-design-system.md) | Design system Küchentisch |
+| [0011](0011-release-scope.md) | Release scope |
+| [0012](0012-name.md) | Project name Stovie |
+| [0013](0013-modular-monolith.md) | Modular monolith |

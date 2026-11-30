@@ -1,0 +1,55 @@
+# Architecture
+
+Summary of spec sections 5 and 6. If this page and [SPEC.md](SPEC.md) disagree, the spec wins.
+
+## Modular monolith
+
+One deployment, split into domain modules. Each module is its own hexagon:
+`domain → application → adapters`, wired by `bootstrap`. Dependencies point inward only.
+
+```
+backend/src/stovie/
+├── platform/    # technical core: kernel, http, persistence, health, storage (jobs from 0.2.0)
+├── modules/     # identity, ingredients, recipes, importing  (0.1.0)
+│                # ai, discovery (0.2.0), playground (0.3.0), shopping (0.4.0)
+└── bootstrap/   # composition root
+```
+
+Folders for later modules are created with their release.
+
+## Rules
+
+1. A module sees only another module's `api.py` and `events.py`.
+2. Import direction: `platform < identity < ingredients < recipes < importing < ai < discovery < playground < shopping`. Imports point left only. Older modules react to newer ones through events or extension points.
+3. Each module owns its tables. Other modules store IDs only, with no ORM relations or joins across modules.
+4. `platform` has no domain logic and imports no module.
+5. `domain` uses the standard library only. `domain` and `application` never import `fastapi`, `sqlalchemy`, `pydantic_ai`, `httpx`, `bring_api` or `bcrypt`.
+6. Routers call use cases, never repositories. Authorization happens in the application layer.
+7. `platform.health` imports neither `platform.http`, `modules.*` nor `fastapi`.
+
+`import-linter` enforces the import rules in CI and prek.
+
+## Evolution
+
+- UUIDv7 IDs, additive migrations (expand/contract for renames and removals), enums stored as text.
+- Routes live under `/api/v1/`, resource paths as in the spec sketch (ADR-0014). Only additive changes within v1; the OpenAPI schema is the contract.
+- Errors are RFC 9457 Problem Details. Paging is cursor based.
+- The frontend shows features only when `/api/v1/system/capabilities` reports them.
+- Events are dispatched after commit (an outbox is added in 0.2.0).
+
+## Frontend
+
+`routes → features → patterns → ui → tokens`, never upward. Pages are built only from components.
+Features never import each other; they contribute through a `manifest.ts` and named slots (spec 5.4a).
+
+## Processes
+
+0.1.0 runs `api` (port 8000) and `health` (port 8081) under one supervisor in one image. `worker` joins in 0.2.0 (spec 5.6).
+
+## Tests
+
+Domain: unit tests without mocks. Application: in-memory fakes. Adapters: one shared contract suite per port.
+
+## Adding a feature
+
+Follow the checklist in spec 5.2. If an existing module needs a non-additive change, open an extension point first, in its own PR.
