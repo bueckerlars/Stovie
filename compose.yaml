@@ -1,0 +1,21 @@
+services:
+  stovie:
+    image: stovie:0.1.0 # build locally: docker build -t stovie:0.1.0 .
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8000:8000"
+      - "127.0.0.1:8081:8081" # health, never expose publicly
+    volumes:
+      - stovie-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  stovie-data:
