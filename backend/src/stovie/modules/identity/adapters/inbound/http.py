@@ -1,0 +1,359 @@
+"""Identity routes under /api/v1: /auth (public), /me and /admin. Thin: parse, call use case."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from stovie.modules.identity.adapters.inbound import web
+from stovie.modules.identity.adapters.inbound.web import WebConfig
+from stovie.modules.identity.application.dto import AuthContext, ClientInfo
+from stovie.modules.identity.application.use_cases import IdentityServices
+from stovie.modules.identity.domain.model import Actor, RegistrationMode, Role
+from stovie.platform.http.auth import PublicRouter
+from stovie.platform.http.paging import Page, PageParams, decode_cursor, encode_cursor, page_params
+from stovie.platform.kernel.container import Container
+from stovie.platform.kernel.errors import UnauthenticatedError, ValidationFailed
+
+Email = Annotated[str, StringConstraints(min_length=3, max_length=254)]
+Password = Annotated[str, StringConstraints(min_length=1, max_length=256)]
+DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Token = Annotated[str, StringConstraints(min_length=1, max_length=128)]
+
+
+class Req(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Out(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SetupIn(Req):
+    email: Email
+    password: Password
+    display_name: DisplayName
+
+
+class RegisterIn(SetupIn):
+    invite_token: Token | None = None
+
+
+class LoginIn(Req):
+    email: Email
+    password: Password
+    remember_me: bool = False
+
+
+class ResetIn(Req):
+    reset_token: Token
+    new_password: Password
+
+
+class ProfileIn(Req):
+    display_name: DisplayName
+
+
+class PasswordIn(Req):
+    current_password: Password
+    new_password: Password
+
+
+class UserPatchIn(Req):
+    role: Role | None = None
+    is_active: bool | None = None
+
+
+class InviteIn(Req):
+    role: Role = Role.MEMBER
+    email: Email | None = None
+    expires_in_days: int = Field(7, ge=1, le=90)
+
+
+class SettingsIn(Req):
+    registration_mode: RegistrationMode
+
+
+class UserOut(Out):
+    id: UUID
+    email: str
+    display_name: str
+    role: Role
+    is_active: bool
+    created_at: datetime
+    last_login_at: datetime | None
+
+
+class StatusOut(BaseModel):
+    setup_required: bool
+    registration_mode: RegistrationMode
+    user: UserOut | None
+
+
+class OkOut(BaseModel):
+    ok: bool = True
+
+
+class SessionOut(BaseModel):
+    id: UUID  # the login (token family), pass it to DELETE /me/sessions/{id}
+    user_agent: str
+    ip: str
+    last_used_at: datetime
+    current: bool
+
+
+class InviteOut(Out):
+    id: UUID
+    role: Role
+    email: str | None
+    expires_at: datetime
+    used_at: datetime | None
+    revoked_at: datetime | None
+    created_at: datetime
+
+
+class InviteCreatedOut(InviteOut):
+    link: str  # shown once
+
+
+class ResetLinkOut(BaseModel):
+    link: str  # shown once
+    expires_at: datetime
+
+
+class SettingsOut(BaseModel):
+    registration_mode: RegistrationMode
+
+
+class AuditOut(Out):
+    id: UUID
+    type: str
+    user_id: UUID | None
+    ip: str
+    user_agent: str
+    details: dict[str, str]
+    created_at: datetime
+
+
+def _container(request: Request) -> Container:
+    c: Container = request.app.state.container
+    return c
+
+
+def _services(c: Annotated[Container, Depends(_container)]) -> IdentityServices:
+    return c.get(IdentityServices)
+
+
+def _web(c: Annotated[Container, Depends(_container)]) -> WebConfig:
+    return c.get(WebConfig)
+
+
+Services = Annotated[IdentityServices, Depends(_services)]
+Cfg = Annotated[WebConfig, Depends(_web)]
+
+
+def csrf_dependency(request: Request, cfg: Cfg) -> None:
+    web.check_csrf(request, cfg)
+
+
+def _client(request: Request, cfg: Cfg) -> ClientInfo:
+    return web.client_info(request, cfg)
+
+
+Client = Annotated[ClientInfo, Depends(_client)]
+
+
+def auth_context(request: Request, services: Services, cfg: Cfg) -> AuthContext:
+    ctx = services.authenticate.execute(request.cookies.get(cfg.session_cookie))
+    if ctx is None:
+        raise UnauthenticatedError()
+    return ctx
+
+
+Ctx = Annotated[AuthContext, Depends(auth_context)]
+
+
+def actor_dependency(ctx: Ctx) -> Actor:
+    """Replaces `platform.http.auth.require_actor`."""
+    return ctx.actor
+
+
+def _after(params: PageParams) -> UUID | None:
+    data = decode_cursor(params.cursor)
+    try:
+        return UUID(data["id"]) if data else None
+    except (KeyError, ValueError, TypeError):
+        raise ValidationFailed("Invalid cursor", code="invalid_cursor") from None
+
+
+def _page[R, O](rows: list[R], limit: int, to_out: Any) -> Page[O]:
+    """`rows` holds limit + 1 entries when another page exists."""
+    items = [to_out(r) for r in rows[:limit]]
+    more = len(rows) > limit
+    return Page[O](items=items, next_cursor=encode_cursor({"id": rows[limit - 1].id.hex}) if more else None)  # type: ignore[attr-defined]
+
+
+def public_router() -> PublicRouter:
+    r = PublicRouter(prefix="/auth", tags=["auth"])
+
+    @r.get("/status")
+    def status(request: Request, response: Response, services: Services, cfg: Cfg) -> StatusOut:
+        """Bootstrap call of the frontend. Also hands out the `csrf` cookie if the browser has none."""
+        if not request.cookies.get(cfg.csrf_cookie):
+            web.set_csrf_cookie(response, cfg)
+        s = services.status.execute(request.cookies.get(cfg.session_cookie))
+        return StatusOut(
+            setup_required=s.setup_required,
+            registration_mode=s.registration_mode,
+            user=UserOut.model_validate(s.user) if s.user else None,
+        )
+
+    @r.post("/setup", status_code=201)
+    def setup(body: SetupIn, services: Services, client: Client) -> OkOut:
+        services.setup.execute(body.email, body.password, body.display_name, client)
+        return OkOut()
+
+    @r.post("/register", status_code=202)
+    def register(body: RegisterIn, services: Services, client: Client) -> OkOut:
+        services.register.execute(body.email, body.password, body.display_name, body.invite_token, client)
+        return OkOut()  # same answer whether or not the email already exists
+
+    @r.post("/login")
+    def login(body: LoginIn, response: Response, services: Services, cfg: Cfg, client: Client) -> UserOut:
+        result = services.login.execute(body.email, body.password, body.remember_me, client)
+        web.set_auth_cookies(response, cfg, result.tokens)
+        web.set_csrf_cookie(response, cfg)
+        return UserOut.model_validate(result.user)
+
+    @r.post("/refresh", status_code=204)
+    def refresh(request: Request, services: Services, cfg: Cfg, client: Client) -> Response:
+        token = request.cookies.get(cfg.refresh_cookie)
+        if not token:
+            raise UnauthenticatedError()
+        out = Response(status_code=204)
+        try:
+            tokens = services.refresh.execute(token, client)
+        except UnauthenticatedError:
+            web.clear_auth_cookies(out, cfg)  # reuse revokes the family: drop the dead cookies
+            raise
+        web.set_auth_cookies(out, cfg, tokens)
+        return out
+
+    @r.post("/logout", status_code=204)
+    def logout(request: Request, services: Services, cfg: Cfg) -> Response:
+        services.logout.execute(
+            request.cookies.get(cfg.session_cookie), request.cookies.get(cfg.refresh_cookie)
+        )
+        out = Response(status_code=204)
+        web.clear_auth_cookies(out, cfg)
+        return out
+
+    @r.post("/reset", status_code=204)
+    def reset(body: ResetIn, services: Services, client: Client) -> Response:
+        services.reset_password.execute(body.reset_token, body.new_password, client)
+        return Response(status_code=204)
+
+    return r
+
+
+def private_router() -> APIRouter:
+    r = APIRouter(tags=["identity"])
+
+    @r.post("/auth/logout-all", status_code=204)
+    def logout_all(ctx: Ctx, services: Services, cfg: Cfg) -> Response:
+        services.logout_all.execute(ctx)
+        out = Response(status_code=204)
+        web.clear_auth_cookies(out, cfg)
+        return out
+
+    @r.get("/me")
+    def me(ctx: Ctx, services: Services) -> UserOut:
+        return UserOut.model_validate(services.get_me.execute(ctx))
+
+    @r.patch("/me")
+    def update_me(body: ProfileIn, ctx: Ctx, services: Services) -> UserOut:
+        return UserOut.model_validate(services.update_profile.execute(ctx, body.display_name))
+
+    @r.post("/me/password", status_code=204)
+    def change_password(body: PasswordIn, ctx: Ctx, services: Services, client: Client) -> Response:
+        services.change_password.execute(ctx, body.current_password, body.new_password, client)
+        return Response(status_code=204)
+
+    @r.get("/me/sessions")
+    def sessions(ctx: Ctx, services: Services) -> list[SessionOut]:
+        return [
+            SessionOut(
+                id=i.family_id, user_agent=i.user_agent, ip=i.ip, last_used_at=i.last_used_at,
+                current=i.family_id == ctx.family_id,
+            )
+            for i in services.list_sessions.execute(ctx)
+        ]  # fmt: skip
+
+    @r.delete("/me/sessions/{session_id}", status_code=204)
+    def revoke_session(session_id: UUID, ctx: Ctx, services: Services, cfg: Cfg) -> Response:
+        services.revoke_session.execute(ctx, session_id)
+        out = Response(status_code=204)
+        if session_id == ctx.family_id:
+            web.clear_auth_cookies(out, cfg)
+        return out
+
+    @r.get("/admin/users")
+    def users(
+        ctx: Ctx, services: Services, params: Annotated[PageParams, Depends(page_params)]
+    ) -> Page[UserOut]:
+        rows = services.list_users.execute(ctx.actor, params.limit, _after(params))
+        return _page(rows, params.limit, UserOut.model_validate)
+
+    @r.patch("/admin/users/{user_id}")
+    def update_user(
+        user_id: UUID, body: UserPatchIn, ctx: Ctx, services: Services, client: Client
+    ) -> UserOut:
+        user = services.update_user.execute(ctx.actor, user_id, body.role, body.is_active, client)
+        return UserOut.model_validate(user)
+
+    @r.post("/admin/users/{user_id}/reset-link", status_code=201)
+    def reset_link(user_id: UUID, ctx: Ctx, services: Services, client: Client) -> ResetLinkOut:
+        created = services.create_reset_link.execute(ctx.actor, user_id, client)
+        return ResetLinkOut(link=created.link, expires_at=created.invite.expires_at)
+
+    @r.get("/admin/invites")
+    def invites(
+        ctx: Ctx, services: Services, params: Annotated[PageParams, Depends(page_params)]
+    ) -> Page[InviteOut]:
+        rows = services.list_invites.execute(ctx.actor, params.limit, _after(params))
+        return _page(rows, params.limit, InviteOut.model_validate)
+
+    @r.post("/admin/invites", status_code=201)
+    def create_invite(body: InviteIn, ctx: Ctx, services: Services, client: Client) -> InviteCreatedOut:
+        created = services.create_invite.execute(
+            ctx.actor, body.role, body.email, body.expires_in_days, client
+        )
+        return InviteCreatedOut(**InviteOut.model_validate(created.invite).model_dump(), link=created.link)
+
+    @r.delete("/admin/invites/{invite_id}", status_code=204)
+    def revoke_invite(invite_id: UUID, ctx: Ctx, services: Services) -> Response:
+        services.revoke_invite.execute(ctx.actor, invite_id)
+        return Response(status_code=204)
+
+    @r.get("/admin/settings")
+    def get_settings(ctx: Ctx, services: Services) -> SettingsOut:
+        return SettingsOut(registration_mode=services.get_mode.execute(ctx.actor))
+
+    @r.patch("/admin/settings")
+    def patch_settings(body: SettingsIn, ctx: Ctx, services: Services, client: Client) -> SettingsOut:
+        return SettingsOut(
+            registration_mode=services.update_mode.execute(ctx.actor, body.registration_mode, client)
+        )
+
+    @r.get("/admin/audit")
+    def audit(
+        ctx: Ctx, services: Services, params: Annotated[PageParams, Depends(page_params)]
+    ) -> Page[AuditOut]:
+        rows = services.list_audit.execute(ctx.actor, params.limit, _after(params))
+        return _page(rows, params.limit, AuditOut.model_validate)
+
+    return r

@@ -4,6 +4,13 @@
 root_package = stovie
 include_external_packages = True
 
+# Rule 4: platform has no domain logic and imports no module.
+[importlinter:contract:platform-no-modules]
+name = platform imports no module
+type = forbidden
+source_modules = stovie.platform
+forbidden_modules = stovie.modules
+
 # Rule 7: the health process stays isolated (stdlib only, no fastapi, no http, no modules). Indirect imports count.
 [importlinter:contract:health-isolation]
 name = platform.health imports neither platform.http, modules nor fastapi
@@ -11,5 +18,53 @@ type = forbidden
 source_modules = stovie.platform.health
 forbidden_modules =
     stovie.platform.http
+    stovie.modules
     fastapi
 
+# Rule 5: domain is stdlib only.
+[importlinter:contract:domain-stdlib]
+name = module domain layers use no framework
+type = forbidden
+source_modules = stovie.modules.*.domain
+forbidden_modules =
+    fastapi
+    sqlalchemy
+    pydantic
+    pydantic_ai
+    httpx
+    bring_api
+    bcrypt
+
+# Rule 5: application may use pydantic for DTOs but no framework or I/O library.
+[importlinter:contract:application-no-frameworks]
+name = module application layers use no framework
+type = forbidden
+source_modules =
+    stovie.modules.identity.application
+forbidden_modules =
+    fastapi
+    sqlalchemy
+    pydantic_ai
+    httpx
+    bring_api
+    bcrypt
+
+# importing's use cases call other modules through their api facades, which pull in fastapi for route types.
+[importlinter:contract:identity-layers]
+name = identity hexagon
+type = layers
+layers =
+    stovie.modules.identity.adapters
+    stovie.modules.identity.application
+    stovie.modules.identity.domain
+
+# recipes hexagon.
+[importlinter:contract:module-direction]
+name = module import direction
+type = layers
+layers =
+    stovie.modules.identity
+    stovie.platform
+exhaustive = False
+
+# Rule 1: identity sees only other modules' api and events.

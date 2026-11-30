@@ -1,0 +1,168 @@
+"""Identity domain: stdlib only. Tokens, email and password rules, plain dataclasses."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import secrets
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import StrEnum
+from uuid import UUID
+
+from stovie.platform.kernel.errors import ValidationFailed
+
+
+class Role(StrEnum):
+    ADMIN = "admin"
+    MEMBER = "member"
+
+
+class RegistrationMode(StrEnum):
+    OPEN = "open"
+    INVITE = "invite"
+    CLOSED = "closed"
+
+
+class InvitePurpose(StrEnum):
+    INVITE = "invite"
+    RESET = "reset"
+
+
+@dataclass(frozen=True)
+class Actor:
+    """The authenticated caller. Other modules receive this from `identity.api`."""
+
+    id: UUID
+    role: Role
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role is Role.ADMIN
+
+
+@dataclass
+class User:
+    id: UUID
+    email: str
+    display_name: str
+    password_hash: str
+    role: Role
+    is_active: bool
+    created_at: datetime
+    last_login_at: datetime | None = None
+    password_changed_at: datetime | None = None
+
+
+@dataclass
+class AuthSession:
+    id: UUID
+    user_id: UUID
+    token_hash: str
+    family_id: UUID
+    expires_at: datetime
+    created_at: datetime
+    last_used_at: datetime
+    user_agent: str = ""
+    ip: str = ""
+    revoked_at: datetime | None = None
+
+
+@dataclass
+class RefreshToken:
+    id: UUID
+    family_id: UUID
+    user_id: UUID
+    token_hash: str
+    expires_at: datetime
+    persistent: bool
+    created_at: datetime
+    used_at: datetime | None = None
+    revoked_at: datetime | None = None
+
+
+@dataclass
+class Invite:
+    """Single-use link token: an invitation to register or a password reset for `user_id`."""
+
+    id: UUID
+    token_hash: str
+    role: Role
+    purpose: InvitePurpose
+    expires_at: datetime
+    created_by: UUID
+    created_at: datetime
+    email: str | None = None
+    user_id: UUID | None = None
+    used_at: datetime | None = None
+    revoked_at: datetime | None = None
+
+    def usable(self, now: datetime) -> bool:
+        return self.used_at is None and self.revoked_at is None and self.expires_at > now
+
+
+@dataclass(frozen=True)
+class AuditEvent:
+    id: UUID
+    type: str
+    created_at: datetime
+    user_id: UUID | None = None
+    ip: str = ""
+    user_agent: str = ""
+    details: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class SessionInfo:
+    """One login (token family) as shown in "Aktive Sitzungen"."""
+
+    family_id: UUID
+    user_agent: str
+    ip: str
+    last_used_at: datetime
+
+
+def new_token() -> str:
+    return secrets.token_urlsafe(32)  # 32 random bytes
+
+
+def hash_token(token: str) -> str:
+    """SHA-256 hex. Also used to fingerprint emails and IPs in the rate-limit table."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def normalize_email(raw: str) -> str:
+    email = raw.strip().lower()
+    if len(email) > 254 or not _EMAIL.match(email):
+        raise ValidationFailed("Bitte gib eine gültige E-Mail-Adresse an.", code="invalid_email")
+    return email
+
+
+class PasswordPolicy:
+    """NIST 800-63B: length and a common-password list, no composition rules. bcrypt sees 72 bytes only."""
+
+    MIN_LENGTH = 12
+    MAX_BYTES = 72
+
+    def __init__(self, common: frozenset[str] = frozenset()) -> None:
+        self._common = common
+
+    def check(self, password: str) -> None:
+        if len(password) < self.MIN_LENGTH:
+            raise ValidationFailed(
+                f"Das Passwort muss mindestens {self.MIN_LENGTH} Zeichen lang sein.",
+                code="password_too_short",
+            )
+        if len(password.encode()) > self.MAX_BYTES:
+            raise ValidationFailed(
+                f"Das Passwort darf höchstens {self.MAX_BYTES} Byte (UTF-8) lang sein. "
+                "Sonderzeichen und Umlaute zählen mehrfach. Bitte wähle ein kürzeres Passwort.",
+                code="password_too_long",
+            )
+        if password.lower() in self._common:
+            raise ValidationFailed(
+                "Dieses Passwort ist zu häufig. Bitte wähle ein anderes.", code="password_common"
+            )
