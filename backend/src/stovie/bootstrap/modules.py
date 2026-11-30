@@ -1,8 +1,9 @@
 """The fixed module list. Add a module here (dependencies may be listed in any order)."""
 
 from stovie.modules.identity.module import IdentityModule
+from stovie.modules.importing.module import ImportingModule
 from stovie.modules.ingredients.module import module as ingredients_module
 from stovie.modules.recipes.module import RecipesModule
 from stovie.platform.kernel.module import Module
 
-MODULES: list[Module] = [IdentityModule(), ingredients_module, RecipesModule()]
+MODULES: list[Module] = [IdentityModule(), ingredients_module, RecipesModule(), ImportingModule()]

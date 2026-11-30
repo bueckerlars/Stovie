@@ -1,0 +1,70 @@
+"""Ports and errors of the importing module."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Protocol
+
+from stovie.modules.recipes.api import RecipeDraft
+from stovie.platform.kernel.errors import ValidationFailed
+
+
+class ImportFailed(ValidationFailed):
+    """Base of the import problems; all are 422 with a German detail for the UI."""
+
+
+class NoRecipeFound(ImportFailed):
+    code = "no_recipe_found"
+    title = "No recipe found"
+
+    def __init__(self) -> None:
+        super().__init__("Auf dieser Seite wurde kein Rezept erkannt. Du kannst es manuell anlegen.")
+
+
+class FetchFailed(ImportFailed):
+    code = "fetch_failed"
+    title = "Fetch failed"
+
+    def __init__(self, detail: str = "Die Seite konnte nicht abgerufen werden.") -> None:
+        super().__init__(detail)
+
+
+class UrlNotAllowedError(ImportFailed):
+    code = "url_not_allowed"
+    title = "URL not allowed"
+
+    def __init__(self) -> None:
+        super().__init__("Diese Adresse darf nicht abgerufen werden.")
+
+
+class FetchTimeout(ImportFailed):
+    code = "fetch_timeout"
+    title = "Fetch timeout"
+
+    def __init__(self) -> None:
+        super().__init__("Die Seite hat nicht rechtzeitig geantwortet.")
+
+
+@dataclass(frozen=True)
+class FetchedPage:
+    url: str  # final URL after redirects
+    html: str
+
+
+@dataclass(frozen=True)
+class Extracted:
+    draft: RecipeDraft
+    image_url: str | None
+
+
+class PageFetcher(Protocol):
+    """SSRF-safe fetching. Raises UrlNotAllowedError, FetchTimeout or FetchFailed."""
+
+    def fetch_html(self, url: str) -> FetchedPage: ...
+
+    def fetch_image(self, url: str, max_bytes: int) -> bytes: ...
+
+
+class RecipeExtractor(Protocol):
+    def extract(self, page: FetchedPage) -> Extracted:
+        """Raises NoRecipeFound."""

@@ -52,6 +52,33 @@ forbidden_modules =
     bcrypt
 
 # importing's use cases call other modules through their api facades, which pull in fastapi for route types.
+[importlinter:contract:importing-application-no-frameworks]
+name = importing application uses no framework (api facades excepted)
+type = forbidden
+source_modules = stovie.modules.importing.application
+forbidden_modules =
+    fastapi
+    sqlalchemy
+    httpx
+    bcrypt
+ignore_imports =
+    stovie.modules.importing.application.** -> stovie.modules.identity.api
+    stovie.modules.importing.application.** -> stovie.modules.recipes.api
+    stovie.modules.importing.application.** -> stovie.modules.ingredients.api
+
+# Templates for the first module (replace <m> per module or generate from the module list):
+# [importlinter:contract:<m>-layers]
+# name = <m> hexagon
+# type = layers
+# layers = stovie.modules.<m>.adapters | stovie.modules.<m>.application | stovie.modules.<m>.domain
+# [importlinter:contract:<m>-boundary]   # rule 1: only api and events of other modules
+# type = forbidden
+# source_modules = stovie.modules.<m>
+# forbidden_modules = stovie.modules.<other>.domain stovie.modules.<other>.application stovie.modules.<other>.adapters
+# [importlinter:contract:direction]      # rule 2: type = layers over
+# layers = shopping | playground | discovery | ai | importing | recipes | ingredients | identity | stovie.platform
+
+# ingredients hexagon (rule 5/6 ring direction).
 [importlinter:contract:ingredients-layers]
 name = ingredients hexagon
 type = layers
@@ -84,6 +111,7 @@ layers =
 name = module import direction
 type = layers
 layers =
+    stovie.modules.importing
     stovie.modules.recipes
     stovie.modules.ingredients
     stovie.modules.identity
@@ -107,6 +135,10 @@ forbidden_modules =
     stovie.modules.recipes.module
 
 # Rule 1: ingredients sees only other modules' api and events.
+    stovie.modules.importing.domain
+    stovie.modules.importing.application
+    stovie.modules.importing.adapters
+    stovie.modules.importing.module
 
 [importlinter:contract:ingredients-boundary]
 name = ingredients uses only other modules' api and events
@@ -124,6 +156,10 @@ forbidden_modules =
     stovie.modules.recipes.module
 
 # Rule 1: recipes sees only other modules' api and events.
+    stovie.modules.importing.domain
+    stovie.modules.importing.application
+    stovie.modules.importing.adapters
+    stovie.modules.importing.module
 
 [importlinter:contract:recipes-boundary]
 name = recipes uses only other modules' api and events
@@ -139,5 +175,36 @@ forbidden_modules =
     stovie.modules.ingredients.application
     stovie.modules.ingredients.adapters
     stovie.modules.ingredients.module
+    stovie.modules.importing.domain
+    stovie.modules.importing.application
+    stovie.modules.importing.adapters
+    stovie.modules.importing.module
 
 # importing hexagon.
+[importlinter:contract:importing-layers]
+name = importing hexagon
+type = layers
+layers =
+    stovie.modules.importing.adapters
+    stovie.modules.importing.application
+    stovie.modules.importing.domain
+
+# Rule 1: importing sees only other modules' api and events.
+[importlinter:contract:importing-boundary]
+name = importing uses only other modules' api and events
+type = forbidden
+source_modules = stovie.modules.importing
+allow_indirect_imports = True
+forbidden_modules =
+    stovie.modules.identity.domain
+    stovie.modules.identity.application
+    stovie.modules.identity.adapters
+    stovie.modules.identity.module
+    stovie.modules.ingredients.domain
+    stovie.modules.ingredients.application
+    stovie.modules.ingredients.adapters
+    stovie.modules.ingredients.module
+    stovie.modules.recipes.domain
+    stovie.modules.recipes.application
+    stovie.modules.recipes.adapters
+    stovie.modules.recipes.module
