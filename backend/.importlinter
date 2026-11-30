@@ -1,0 +1,15 @@
+# Architecture rules from docs/architecture.md. Rules 1, 2 and 6 and the per-module layers/independence
+# contracts need real modules; add them with the first module (templates at the bottom).
+[importlinter]
+root_package = stovie
+include_external_packages = True
+
+# Rule 7: the health process stays isolated (stdlib only, no fastapi, no http, no modules). Indirect imports count.
+[importlinter:contract:health-isolation]
+name = platform.health imports neither platform.http, modules nor fastapi
+type = forbidden
+source_modules = stovie.platform.health
+forbidden_modules =
+    stovie.platform.http
+    fastapi
+

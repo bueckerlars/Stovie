@@ -1,0 +1,5 @@
+"""The fixed module list. Add a module here (dependencies may be listed in any order)."""
+
+from stovie.platform.kernel.module import Module
+
+MODULES: list[Module] = []
