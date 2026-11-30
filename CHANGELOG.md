@@ -7,3 +7,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 ### Added
 
 - Project spec, architecture summary, decision records and repository basics.
+- Backend skeleton (M0): platform kernel (module registry, event bus, unit of work, UUIDv7), HTTP app factory with Problem Details and security headers, SQLite persistence with Alembic, blob storage, standalone health process on port 8081, import-linter contracts.
+- Frontend skeleton (M0): SvelteKit SPA, Küchentisch tokens, shadcn-svelte primitives and patterns, AppShell with feature manifests and slots, API client, PWA manifest, ESLint boundaries, Storybook, Vitest.
+- Ingredients module: rule-based German/English ingredient parser, portion scaling with rounding and unit promotion, `POST /api/v1/ingredients/parse`.
+- Identity module (M1): first-run setup, registration modes (open/invite/closed), invites and admin reset links, bcrypt login with rotating refresh tokens and reuse detection, CSRF double-submit, rate limits, profile and active sessions, admin users/invites/settings/audit under `/api/v1/auth`, `/me`, `/admin`.
+- Recipes module: recipes with immutable versions (every edit and restore makes a new one), favourites, soft delete, duplicate, images (magic-byte check, Pillow re-encode, EXIF stripped, authenticated `/media/{id}`), tags, FTS5 search with filters and cursor paging, JSON-LD / Markdown / ZIP export, `recipes.api` for the importing module.
+- Importing module (M4): link import without AI (`POST /api/v1/import/url` and `/import/save`) via recipe-scrapers (schema.org JSON-LD/Microdata), SSRF-safe fetcher (IP pinning, manual redirects, size and time limits, optional `STOVIE_IMPORTING__ALLOWED_INTERNAL_HOSTS`), image adoption, duplicate hint by URL, `recipes.import_url` capability.
+- Frontend (M1 to M4): setup, login, registration and reset screens, household and account settings, recipe collection (grid/list, search, tag and time filters, favourites), recipe form with ingredient parser, groups, drag-and-drop ordering and image upload, recipe detail with portion scaling and "Frühere Fassungen", cook view (checklist, step timers, wake lock), link import, ZIP export.
+- Packaging: multi-stage Dockerfile (supervisord runs API and health, non-root, read-only root FS), `compose.yaml`, installation, backup and development docs, GitHub Actions CI.
+
+### Changed
+
+- Recipe versions now include title, tags and source (additive migration `c3f1a7d94e20`, existing versions are backfilled), so "Wiederherstellen" also reverts those. `GET /recipes/{id}/versions` returns `title` per version; "Frühere Fassungen" shows it when it differs from the current title.
+
+### Fixed
+
+- The strict CSP (`default-src 'self'`) blocked the app: the SvelteKit bootstrap script is moved out of `index.html` at build time, fonts are served as files instead of `data:` URIs, the live-region style moved into the stylesheet, and `img-src` additionally allows `blob:` for upload previews.
