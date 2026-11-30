@@ -1,0 +1,69 @@
+// Only icons the app uses. Add an import + entry here, never import @lucide/svelte elsewhere.
+import BookOpen from '@lucide/svelte/icons/book-open';
+import Check from '@lucide/svelte/icons/check';
+import ChefHat from '@lucide/svelte/icons/chef-hat';
+import Clock from '@lucide/svelte/icons/clock';
+import Copy from '@lucide/svelte/icons/copy';
+import Heart from '@lucide/svelte/icons/heart';
+import KeyRound from '@lucide/svelte/icons/key-round';
+import Link from '@lucide/svelte/icons/link';
+import LogOut from '@lucide/svelte/icons/log-out';
+import Plus from '@lucide/svelte/icons/plus';
+import Search from '@lucide/svelte/icons/search';
+import Share2 from '@lucide/svelte/icons/share-2';
+import Timer from '@lucide/svelte/icons/timer';
+import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+import Users from '@lucide/svelte/icons/users';
+import X from '@lucide/svelte/icons/x';
+import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+import ChevronRight from '@lucide/svelte/icons/chevron-right';
+import Download from '@lucide/svelte/icons/download';
+import ExternalLink from '@lucide/svelte/icons/external-link';
+import GripVertical from '@lucide/svelte/icons/grip-vertical';
+import ImagePlus from '@lucide/svelte/icons/image-plus';
+import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+import List from '@lucide/svelte/icons/list';
+import Minus from '@lucide/svelte/icons/minus';
+import Pencil from '@lucide/svelte/icons/pencil';
+import Play from '@lucide/svelte/icons/play';
+import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+import Sun from '@lucide/svelte/icons/sun';
+import Trash from '@lucide/svelte/icons/trash';
+import Bell from '@lucide/svelte/icons/bell';
+export const icons = {
+  bell: Bell,
+  trash: Trash,
+  sun: Sun,
+  'rotate-ccw': RotateCcw,
+  play: Play,
+  pencil: Pencil,
+  minus: Minus,
+  list: List,
+  'layout-grid': LayoutGrid,
+  'image-plus': ImagePlus,
+  'grip-vertical': GripVertical,
+  'external-link': ExternalLink,
+  download: Download,
+  'chevron-right': ChevronRight,
+  'chevron-left': ChevronLeft,
+  'arrow-left': ArrowLeft,
+  'book-open': BookOpen,
+  check: Check,
+  'chef-hat': ChefHat,
+  clock: Clock,
+  copy: Copy,
+  heart: Heart,
+  'key-round': KeyRound,
+  link: Link,
+  'log-out': LogOut,
+  plus: Plus,
+  search: Search,
+  'share-2': Share2,
+  timer: Timer,
+  'triangle-alert': TriangleAlert,
+  users: Users,
+  x: X
+};
+
+export type IconName = keyof typeof icons;

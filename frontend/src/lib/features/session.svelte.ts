@@ -1,0 +1,37 @@
+import { goto } from '$app/navigation';
+import { resolve } from '$app/paths';
+import { api, setUnauthorizedHandler, type AuthStatus, type User } from '$lib/api';
+
+/** Reactive session, filled from `GET /auth/status` by the root layout. */
+export const session = $state<{
+  loaded: boolean;
+  setupRequired: boolean;
+  registrationMode: AuthStatus['registration_mode'];
+  user: User | null;
+}>({ loaded: false, setupRequired: false, registrationMode: 'invite', user: null });
+
+export function applyStatus(status: AuthStatus) {
+  session.setupRequired = status.setup_required;
+  session.registrationMode = status.registration_mode;
+  session.user = status.user;
+  session.loaded = true;
+}
+
+/** Fetches the status once, later calls reuse it. Pass `force` after setup, login or logout. */
+export async function loadSession(force = false): Promise<void> {
+  if (session.loaded && !force) return;
+  applyStatus(await api.auth.status());
+}
+
+export async function logout(everywhere = false) {
+  await (everywhere ? api.auth.logoutAll() : api.auth.logout()).catch(() => undefined);
+  session.user = null;
+  await goto(resolve('/login'));
+}
+
+// Refresh failed on some request: the session is gone, back to the login page.
+setUnauthorizedHandler(() => {
+  if (!session.user) return;
+  session.user = null;
+  void goto(resolve('/login'));
+});
