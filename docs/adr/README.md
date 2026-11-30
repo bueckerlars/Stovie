@@ -18,3 +18,5 @@ New records start at ADR-0014: copy the shape of an existing one (Decision, Cont
 | [0011](0011-release-scope.md) | Release scope |
 | [0012](0012-name.md) | Project name Stovie |
 | [0013](0013-modular-monolith.md) | Modular monolith |
+| [0014](0014-api-route-prefix.md) | API routes under `/api/v1/` |
+| [0015](0015-recipe-data-gaps.md) | Recipe data gaps: favourite, last viewed, note, soft delete, groups |

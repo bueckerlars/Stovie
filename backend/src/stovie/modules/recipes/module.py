@@ -1,0 +1,61 @@
+"""Recipes module registration."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter
+from sqlalchemy.orm import Session, sessionmaker
+
+from stovie.modules.identity.api import UserDirectory
+from stovie.modules.recipes import api
+from stovie.modules.recipes.adapters.inbound.http import build_routers
+from stovie.modules.recipes.adapters.outbound.images import PillowImageProcessor
+from stovie.modules.recipes.adapters.outbound.persistence import FtsIndex, SqlRecipesUow
+from stovie.modules.recipes.application.use_cases import RecipeService
+from stovie.modules.recipes.events import RecipeCreated, RecipeDeleted, RecipeRestored, RecipeVersionCreated
+from stovie.platform.health.model import HealthCheck
+from stovie.platform.kernel.container import Container
+from stovie.platform.kernel.events import Subscription
+from stovie.platform.storage.blob import BlobStorage
+
+
+class RecipesModule:
+    name = "recipes"
+    requires: tuple[str, ...] = ("identity", "ingredients")
+
+    def __init__(self) -> None:
+        self._index: FtsIndex | None = None
+
+    def register(self, container: Container) -> None:
+        sessions = container.get(sessionmaker[Session])
+        service = RecipeService(
+            uow=lambda: SqlRecipesUow(sessions, container.bus),
+            blobs=container.get(BlobStorage),
+            images=PillowImageProcessor(),
+            names=container.get(UserDirectory),
+            clock=container.clock,
+            ids=container.ids,
+        )
+        container.provide(RecipeService, service)
+        api._service = service
+        self._index = FtsIndex(sessions)
+
+    def routers(self) -> list[APIRouter]:
+        return build_routers()
+
+    def event_handlers(self) -> list[Subscription]:
+        index = self._index
+        assert index is not None  # noqa: S101  (register runs first)
+        return [
+            Subscription(RecipeCreated, lambda e: index.reindex(e.recipe_id)),
+            Subscription(RecipeVersionCreated, lambda e: index.reindex(e.recipe_id)),
+            Subscription(RecipeRestored, lambda e: index.reindex(e.recipe_id)),
+            Subscription(RecipeDeleted, lambda e: index.remove(e.recipe_id)),
+        ]
+
+    def health_checks(self) -> list[HealthCheck]:
+        return []
+
+    def capabilities(self, settings: Any) -> dict[str, bool]:
+        return {}

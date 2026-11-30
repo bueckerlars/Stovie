@@ -42,6 +42,7 @@ type = forbidden
 source_modules =
     stovie.modules.identity.application
     stovie.modules.ingredients.application
+    stovie.modules.recipes.application
 forbidden_modules =
     fastapi
     sqlalchemy
@@ -69,10 +70,21 @@ layers =
     stovie.modules.identity.domain
 
 # recipes hexagon.
+[importlinter:contract:recipes-layers]
+name = recipes hexagon
+type = layers
+layers =
+    stovie.modules.recipes.adapters
+    stovie.modules.recipes.application
+    stovie.modules.recipes.domain
+
+# Rule 2: import direction between modules, imports point down only.
+# (add ai, discovery, ... above importing with their release.)
 [importlinter:contract:module-direction]
 name = module import direction
 type = layers
 layers =
+    stovie.modules.recipes
     stovie.modules.ingredients
     stovie.modules.identity
     stovie.platform
@@ -89,6 +101,10 @@ forbidden_modules =
     stovie.modules.ingredients.application
     stovie.modules.ingredients.adapters
     stovie.modules.ingredients.module
+    stovie.modules.recipes.domain
+    stovie.modules.recipes.application
+    stovie.modules.recipes.adapters
+    stovie.modules.recipes.module
 
 # Rule 1: ingredients sees only other modules' api and events.
 
@@ -102,6 +118,26 @@ forbidden_modules =
     stovie.modules.identity.application
     stovie.modules.identity.adapters
     stovie.modules.identity.module
+    stovie.modules.recipes.domain
+    stovie.modules.recipes.application
+    stovie.modules.recipes.adapters
+    stovie.modules.recipes.module
 
 # Rule 1: recipes sees only other modules' api and events.
 
+[importlinter:contract:recipes-boundary]
+name = recipes uses only other modules' api and events
+type = forbidden
+source_modules = stovie.modules.recipes
+allow_indirect_imports = True
+forbidden_modules =
+    stovie.modules.identity.domain
+    stovie.modules.identity.application
+    stovie.modules.identity.adapters
+    stovie.modules.identity.module
+    stovie.modules.ingredients.domain
+    stovie.modules.ingredients.application
+    stovie.modules.ingredients.adapters
+    stovie.modules.ingredients.module
+
+# importing hexagon.

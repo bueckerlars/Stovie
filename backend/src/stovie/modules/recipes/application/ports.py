@@ -1,0 +1,57 @@
+"""Ports of the recipes application layer."""
+
+from __future__ import annotations
+
+from collections.abc import Collection
+from types import TracebackType
+from typing import Protocol, Self
+from uuid import UUID
+
+from stovie.modules.recipes.application.dto import ListItem, ProcessedImage, RecipeQuery, Sort
+from stovie.modules.recipes.domain.model import RecipeImage, RecipeVersion, RecipeView
+from stovie.platform.kernel.events import Event
+
+
+class RecipeRepository(Protocol):
+    """Soft-deleted recipes do not exist for any method here."""
+
+    def add(self, view: RecipeView) -> None: ...  # recipe + its first version
+    def get(self, recipe_id: UUID) -> RecipeView | None: ...  # current version and images
+    def update_recipe(self, view: RecipeView) -> None: ...  # recipe columns only
+    def add_version(self, version: RecipeVersion) -> None: ...
+    def get_version(self, recipe_id: UUID, version_id: UUID) -> RecipeVersion | None: ...
+    def versions(self, recipe_id: UUID) -> list[RecipeVersion]: ...  # newest first
+    def add_image(self, image: RecipeImage) -> None: ...
+    def delete_image(self, image_id: UUID) -> None: ...
+    def save_image_order(self, images: list[RecipeImage]) -> None: ...
+    def get_image(self, image_id: UUID) -> RecipeImage | None: ...
+    def find_by_source_url(self, url: str) -> UUID | None: ...
+    def search(
+        self, query: RecipeQuery, limit: int, after: tuple[str, UUID] | None
+    ) -> list[ListItem]: ...  # `limit` rows, cursor is (sort_key, id)
+    def tag_counts(self) -> list[tuple[str, int]]: ...
+    def all_ids(self) -> list[UUID]: ...
+
+
+class RecipesUow(Protocol):
+    @property
+    def recipes(self) -> RecipeRepository: ...
+
+    def collect(self, event: Event) -> None: ...
+    def commit(self) -> None: ...
+    def rollback(self) -> None: ...
+    def __enter__(self) -> Self: ...
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
+    ) -> None: ...
+
+
+class ImageProcessor(Protocol):
+    def process(self, data: bytes) -> ProcessedImage: ...  # raises ValidationFailed (German message)
+
+
+class UserNames(Protocol):
+    def display_names(self, user_ids: Collection[UUID]) -> dict[UUID, str]: ...
+
+
+__all__ = ["ImageProcessor", "RecipeRepository", "RecipesUow", "Sort", "UserNames"]

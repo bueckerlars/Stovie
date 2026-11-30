@@ -1,0 +1,153 @@
+"""Recipes domain: stdlib only. Versions are immutable, every change creates a new one."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+from uuid import UUID
+
+from stovie.platform.kernel.errors import ValidationFailed
+
+MAX_IMAGES = 10
+MAX_TITLE = 200
+
+
+class Origin(StrEnum):
+    MANUAL = "manual"
+    IMPORT_URL = "import_url"
+
+
+@dataclass(frozen=True, slots=True)
+class IngredientLine:
+    raw_text: str
+    name: str
+    quantity: Decimal | None = None
+    quantity_max: Decimal | None = None
+    unit: str | None = None
+    note: str | None = None
+    group: str | None = None  # "Für den Teig"; order in the tuple is the position
+
+
+@dataclass(frozen=True, slots=True)
+class Content:
+    """The versioned part of a recipe. Title, tags and source are versioned too (ADR-0015); `Recipe`
+    holds a denormalised copy of the current version's values."""
+
+    title: str = ""
+    tags: tuple[str, ...] = ()
+    source_url: str | None = None
+    source_text: str | None = None
+    description: str | None = None
+    servings: int | None = None
+    prep_min: int | None = None
+    cook_min: int | None = None
+    ingredients: tuple[IngredientLine, ...] = ()
+    steps: tuple[str, ...] = ()
+    note: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RecipeVersion:
+    id: UUID
+    recipe_id: UUID
+    version_no: int
+    parent_version_id: UUID | None
+    content: Content
+    change_summary: str | None
+    created_by: UUID
+    created_at: datetime
+
+
+@dataclass
+class Recipe:
+    """Identity and flags; title, tags and source are copies of the current version (see `Content`)."""
+
+    id: UUID
+    title: str
+    tags: list[str]
+    source_url: str | None
+    source_text: str | None
+    origin: str
+    is_favorite: bool
+    current_version_id: UUID
+    created_at: datetime
+    deleted_at: datetime | None = None
+    last_viewed_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RecipeImage:
+    id: UUID
+    recipe_id: UUID
+    blob_path: str
+    mime: str
+    width: int
+    height: int
+    position: int
+
+
+@dataclass(frozen=True, slots=True)
+class RecipeView:
+    """A recipe with its current version, as handed to the adapters."""
+
+    recipe: Recipe
+    version: RecipeVersion
+    images: list[RecipeImage] = field(default_factory=list)
+
+
+def clean_title(title: str) -> str:
+    title = title.strip()
+    if not title:
+        raise ValidationFailed("Der Titel darf nicht leer sein.", code="title_required")
+    if len(title) > MAX_TITLE:
+        raise ValidationFailed("Der Titel ist zu lang.", code="title_too_long")
+    return title
+
+
+def clean_tags(tags: list[str] | tuple[str, ...]) -> list[str]:
+    """Trimmed, no empties, case-insensitive duplicates dropped (first spelling wins)."""
+    seen: dict[str, str] = {}
+    for t in tags:
+        t = " ".join(t.split())
+        if t:
+            seen.setdefault(t.casefold(), t)
+    return list(seen.values())
+
+
+def next_version(
+    previous: RecipeVersion | None,
+    *,
+    version_id: UUID,
+    recipe_id: UUID,
+    content: Content,
+    change_summary: str | None,
+    created_by: UUID,
+    now: datetime,
+) -> RecipeVersion:
+    """The only way versions come to exist: numbered after the previous one, which becomes the parent."""
+    return RecipeVersion(
+        id=version_id,
+        recipe_id=recipe_id,
+        version_no=1 if previous is None else previous.version_no + 1,
+        parent_version_id=None if previous is None else previous.id,
+        content=content,
+        change_summary=change_summary,
+        created_by=created_by,
+        created_at=now,
+    )
+
+
+def apply_changes(content: Content, changes: dict[str, object]) -> Content:
+    """PATCH semantics: only keys present are replaced."""
+    return replace(content, **changes)  # type: ignore[arg-type]
+
+
+def reordered(images: list[RecipeImage], order: list[UUID]) -> list[RecipeImage]:
+    by_id = {i.id: i for i in images}
+    if len(order) != len(by_id) or set(order) != set(by_id):
+        raise ValidationFailed(
+            "Die Reihenfolge muss alle Bilder genau einmal enthalten.", code="invalid_order"
+        )
+    return [replace(by_id[i], position=n) for n, i in enumerate(order)]

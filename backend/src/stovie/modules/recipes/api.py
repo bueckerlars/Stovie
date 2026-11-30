@@ -1,0 +1,39 @@
+"""Public facade of recipes for other modules (importing). Import only this file and `events`.
+
+recipe_id = create_recipe(RecipeDraft(title="…", ingredients=[IngredientInput(raw_text="200 g Mehl")]), actor)
+add_image_from_bytes(recipe_id, image_bytes, actor)
+existing = find_by_source_url(url)
+"""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from stovie.modules.identity.api import Actor
+from stovie.modules.recipes.application.dto import IngredientInput, RecipeDraft
+from stovie.modules.recipes.application.use_cases import RecipeService
+
+__all__ = ["IngredientInput", "RecipeDraft", "add_image_from_bytes", "create_recipe", "find_by_source_url"]
+
+# The module's service, set by RecipesModule.register (one app per process; the last registration wins).
+_service: RecipeService | None = None
+
+
+def _svc() -> RecipeService:
+    if _service is None:
+        raise RuntimeError("recipes module is not registered")
+    return _service
+
+
+def create_recipe(draft: RecipeDraft, actor: Actor) -> UUID:
+    """Creates version 1 and returns the recipe id. Ingredients with only `raw_text` are parsed."""
+    return _svc().create(draft, actor.id)
+
+
+def add_image_from_bytes(recipe_id: UUID, data: bytes, actor: Actor) -> UUID:
+    """Validates and re-encodes like an upload (15 MB, 10 per recipe). Raises ValidationFailed."""
+    return _svc().add_image(recipe_id, data).id
+
+
+def find_by_source_url(url: str) -> UUID | None:
+    return _svc().find_by_source_url(url)
