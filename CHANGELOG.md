@@ -4,6 +4,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-02
+
 ### Added
 
 - Project spec, architecture summary, decision records and repository basics.
@@ -15,6 +17,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 - Importing module (M4): link import without AI (`POST /api/v1/import/url` and `/import/save`) via recipe-scrapers (schema.org JSON-LD/Microdata), SSRF-safe fetcher (IP pinning, manual redirects, size and time limits, optional `STOVIE_IMPORTING__ALLOWED_INTERNAL_HOSTS`), image adoption, duplicate hint by URL, `recipes.import_url` capability.
 - Frontend (M1 to M4): setup, login, registration and reset screens, household and account settings, recipe collection (grid/list, search, tag and time filters, favourites), recipe form with ingredient parser, groups, drag-and-drop ordering and image upload, recipe detail with portion scaling and "Frühere Fassungen", cook view (checklist, step timers, wake lock), link import, ZIP export.
 - Packaging: multi-stage Dockerfile (supervisord runs API and health, non-root, read-only root FS), `compose.yaml`, installation, backup and development docs, GitHub Actions CI.
+- Release pipeline: pushing a `vX.Y.Z` tag runs CI, checks that the tag matches the app versions, publishes a multi-arch image (amd64, arm64) to `ghcr.io/bueckerlars/stovie` and creates the GitHub release.
+- Production image on `python:3.13-alpine` (about 205 MB on disk, 48 MB compressed, down from 380 MB), without pip, build tools and caches; supervisor lives in the app venv. `compose.yaml` pulls the published image.
 - Recipe share links (ADR-0016): internal (login needed) and public (read-only for guests) links, always view-only, with random or custom slug, optional label and expiry, revoke. Management under `/api/v1/recipes/{id}/shares`, public resolve under `/api/v1/shares/{slug}` (no-index, no-referrer, no-store, per-IP rate limit), `recipes.share` capability, table `recipe_shares` (migration `478c79b3e099`).
 - `GET /api/v1/recipes/{id}/versions/{version_id}`: one version with its content (owner only, 404 for non-readers, 403 `not_owner` for readers).
 - Recipe detail: "Verlauf" dialog (sheet on phones) lists versions and shows a diff of an older one against the current version (changed fields old to new, ingredients and steps as +/- line diff) with a confirmed "Diese Fassung wiederherstellen".
