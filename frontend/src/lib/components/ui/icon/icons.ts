@@ -1,5 +1,6 @@
 // Only icons the app uses. Add an import + entry here, never import @lucide/svelte elsewhere.
 import BookOpen from '@lucide/svelte/icons/book-open';
+import ChevronDown from '@lucide/svelte/icons/chevron-down';
 import Check from '@lucide/svelte/icons/check';
 import ChefHat from '@lucide/svelte/icons/chef-hat';
 import Clock from '@lucide/svelte/icons/clock';
@@ -32,6 +33,7 @@ import Sun from '@lucide/svelte/icons/sun';
 import Trash from '@lucide/svelte/icons/trash';
 import Bell from '@lucide/svelte/icons/bell';
 export const icons = {
+  'chevron-down': ChevronDown,
   bell: Bell,
   trash: Trash,
   sun: Sun,

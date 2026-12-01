@@ -51,7 +51,7 @@
     <Select
       aria-label={`Rolle von ${user.display_name}`}
       value={user.role}
-      class="h-10 w-36"
+      class="w-36"
       onchange={(event) => patch({ role: event.currentTarget.value as Role })}
     >
       <option value="admin">Admin</option>
