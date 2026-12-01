@@ -150,6 +150,15 @@ def test_patch_creates_versions_and_restore(api):
     assert len(api.get(f"/recipes/{rid}/versions").json()["items"]) == 4
     other = new(api)["id"]
     assert api.post(f"/recipes/{other}/versions/{v1}/restore").status_code == 404
+    one = api.get(f"/recipes/{rid}/versions/{items[1]['id']}").json()
+    assert (one["version_no"], one["title"], one["servings"], one["created_by_name"]) == (
+        2,
+        "Gulasch pur",
+        8,
+        "Anna",
+    )
+    assert one["is_current"] is False and isinstance(one["ingredients"], list) and one["tags"] == []
+    assert api.get(f"/recipes/{other}/versions/{v1}").status_code == 404  # not a version of that recipe
 
 
 def test_duplicate_favorite_and_viewed(api):
@@ -196,6 +205,17 @@ def test_sorting_filtering_and_paging(api):
     assert [i["title"] for i in first["items"]] == ["Äpfel", "Bohnen"] and first["next_cursor"]
     second = listing(api, limit=2, sort="title_asc", cursor=first["next_cursor"])
     assert [i["title"] for i in second["items"]] == ["Curry"] and second["next_cursor"] is None
+    for fwd, rev in [
+        ("created_desc", "created_asc"),
+        ("title_asc", "title_desc"),
+        ("viewed_desc", "viewed_asc"),
+    ]:
+        assert titles(sort=rev) == titles(sort=fwd)[::-1]
+        p1 = listing(api, limit=2, sort=rev)
+        p2 = listing(api, limit=2, sort=rev, cursor=p1["next_cursor"])
+        assert [i["title"] for i in p1["items"] + p2["items"]] == titles(sort=rev) and p2[
+            "next_cursor"
+        ] is None
     seen = []
     cur = None
     while True:

@@ -217,10 +217,16 @@ def _readable(viewer: UUID) -> Any:
 
 # Sort whitelist: enum -> (key expression, descending). Never built from request text.
 _EPOCH = ""  # never viewed sorts after everything viewed
+_VIEWED = func.coalesce(cast(RecipeUserStateRow.last_viewed_at, String), _EPOCH)
+_CREATED = cast(RecipeRow.created_at, String)
 _SORTS: dict[Sort, tuple[Any, bool]] = {
-    Sort.CREATED_DESC: (cast(RecipeRow.created_at, String), True),
+    Sort.CREATED_DESC: (_CREATED, True),
+    Sort.CREATED_ASC: (_CREATED, False),
     Sort.TITLE_ASC: (RecipeRow.title_key, False),
-    Sort.VIEWED_DESC: (func.coalesce(cast(RecipeUserStateRow.last_viewed_at, String), _EPOCH), True),
+    Sort.TITLE_DESC: (RecipeRow.title_key, True),
+    Sort.VIEWED_DESC: (_VIEWED, True),
+    # Reverse of viewed_desc: never-viewed recipes (_EPOCH) come first, as the "least recently viewed".
+    Sort.VIEWED_ASC: (_VIEWED, False),
 }
 
 
