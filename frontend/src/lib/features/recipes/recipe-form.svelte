@@ -2,7 +2,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { onMount, tick } from 'svelte';
-  import { ApiError, api, errorMessage, type RecipeInput, type Visibility } from '$lib/api';
+  import { ApiError, api, errorMessage, type Visibility } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
   import { Card, CardSection } from '$lib/components/ui/card';
@@ -11,14 +11,14 @@
   import { Form } from '$lib/components/ui/form';
   import { Icon } from '$lib/components/ui/icon';
   import { Input } from '$lib/components/ui/input';
+  import { Link } from '$lib/components/ui/link';
   import { RadioGroup, RadioOption } from '$lib/components/ui/radio-group';
   import { Stack } from '$lib/components/ui/stack';
   import { Textarea } from '$lib/components/ui/textarea';
   import { Heading, Text } from '$lib/components/ui/typography';
   import { ErrorState, FormField, PageHeader } from '$lib/components/patterns';
   import { moveItem } from '$lib/utils/move';
-  import type { CreateSourceProps } from '../contracts';
-  import Slot from '../slot.svelte';
+  import { takeImport } from '../contracts';
   import {
     emptyValues,
     toInput,
@@ -83,12 +83,20 @@
       .catch(() => {});
   });
 
-  function prefill(draft: RecipeInput, imageUrl: string | null) {
-    values = valuesFromRecipe(draft);
-    imported = { imageUrl };
-    problems = {};
+  // A link import hands its result over before navigating here (contracts.ts).
+  // svelte-ignore state_referenced_locally
+  const handedOver = mode === 'create' ? takeImport() : null;
+  if (handedOver) {
+    values = valuesFromRecipe(handedOver.draft);
+    imported = { imageUrl: handedOver.image_url };
   }
-  const sourceProps: CreateSourceProps = { onprefill: prefill };
+  const importHost = (() => {
+    try {
+      return new URL(handedOver?.draft.source_url ?? '').host;
+    } catch {
+      return '';
+    }
+  })();
 
   async function addImages(files: File[]) {
     imageBusy = true;
@@ -219,8 +227,19 @@
           {/snippet}
         </PageHeader>
 
-        {#if mode === 'create'}
-          <Slot id="recipe.create.sources" props={sourceProps} />
+        {#if handedOver}
+          <Alert tone="herb">
+            Rezept erkannt{importHost ? ` auf ${importHost}` : ''}. Titel, {handedOver.draft
+              .ingredients.length} Zutaten, {handedOver.draft.steps.length} Schritte{handedOver.image_url
+              ? ' und das Bild'
+              : ''} wurden übernommen. Bitte prüfen und speichern.
+          </Alert>
+          {#if handedOver.duplicate_of}
+            <Alert tone="butter">
+              Dieses Rezept ist schon in der Sammlung.
+              <Link href={`/recipes/${handedOver.duplicate_of}`}>Zum bestehenden Rezept</Link>
+            </Alert>
+          {/if}
         {/if}
 
         {#if Object.keys(problems).length}

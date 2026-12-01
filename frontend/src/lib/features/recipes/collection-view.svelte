@@ -6,9 +6,14 @@
   import { Grid } from '$lib/components/ui/grid';
   import { Icon } from '$lib/components/ui/icon';
   import { Input } from '$lib/components/ui/input';
+  import { SplitButton } from '$lib/components/ui/split-button';
   import { Stack } from '$lib/components/ui/stack';
   import { Text } from '$lib/components/ui/typography';
   import { EmptyState, ErrorState, PageHeader } from '$lib/components/patterns';
+  import { capabilities } from '../capabilities.svelte';
+  import { features } from '../features';
+  import { slotEntries } from '../registry';
+  import Slot from '../slot.svelte';
   import CollectionFilters from './collection-filters.svelte';
   import { collectionFilters as filters, sortParam } from './collection-state.svelte';
   import RecipeCard from './recipe-card.svelte';
@@ -106,6 +111,9 @@
     filters.scope = 'all';
   }
 
+  const hasCreateMenu = $derived(
+    slotEntries(features, 'collection.create', capabilities.current).length > 0
+  );
   const title = $derived(favoritesOnly ? 'Favoriten' : 'Sammlung');
 </script>
 
@@ -143,11 +151,19 @@
         </Stack>
       {/snippet}
       {#snippet actions()}
-        <Button href="/recipes/new"><Icon name="plus" size="sm" />Neues Rezept</Button>
+        {#if hasCreateMenu}
+          <SplitButton href="/recipes/new" menuLabel="Weitere Möglichkeiten, ein Rezept anzulegen">
+            <Icon name="plus" size="sm" />Neues Rezept
+            {#snippet menu()}<Slot id="collection.create" />{/snippet}
+          </SplitButton>
+        {:else}
+          <Button href="/recipes/new"><Icon name="plus" size="sm" />Neues Rezept</Button>
+        {/if}
       {/snippet}
     </PageHeader>
 
     <CollectionFilters {tagNames} />
+    <Slot id="collection.overlays" />
 
     {#if status === 'error'}
       <ErrorState message={error} onretry={() => load()} />
@@ -173,11 +189,11 @@
       {:else}
         <EmptyState
           title="Noch keine Rezepte"
-          description="Fang mit einem Lieblingsrezept an. Du kannst es von Hand eintippen oder per Link übernehmen."
+          description="Fang mit einem Lieblingsrezept an. Du kannst es von Hand eintippen oder per Link importieren."
         >
           {#snippet action()}
             <Button href="/recipes/new" variant="outline">
-              <Icon name="link" size="sm" />Per Link importieren
+              <Icon name="plus" size="sm" />Neues Rezept
             </Button>
           {/snippet}
         </EmptyState>

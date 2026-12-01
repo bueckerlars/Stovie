@@ -1,11 +1,13 @@
 import { defineFeature } from '../registry';
-import ImportUrlCard from './import-url-card.svelte';
+import ImportMenuItem from './import-menu-item.svelte';
+import ImportUrlDialog from './import-url-dialog.svelte';
 
 export default defineFeature({
   id: 'importing',
   requires: 'recipes.import_url',
-  routes: ['/recipes/new'],
+  routes: [],
   slots: {
-    'recipe.create.sources': [{ label: 'Link', order: 10, component: ImportUrlCard }]
+    'collection.create': [{ label: 'Von Link importieren', order: 10, component: ImportMenuItem }],
+    'collection.overlays': [{ label: 'Import-Dialog', order: 10, component: ImportUrlDialog }]
   }
 });

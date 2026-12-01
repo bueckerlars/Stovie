@@ -10,7 +10,8 @@ export type SlotId =
   | 'recipe.detail.overlays'
   | 'recipe.detail.tabs'
   | 'recipe.detail.aside'
-  | 'recipe.create.sources'
+  | 'collection.create'
+  | 'collection.overlays'
   | 'collection.filters'
   | 'settings.sections';
 
@@ -21,8 +22,8 @@ export type NavItem = {
   icon: IconName;
   href: string;
   order: number;
-  /** `account` items live in the user menu on desktop and stay in the bottom nav on phones (default: `main`). */
-  section?: 'main' | 'account';
+  /** `account` items live in the user menu on desktop and stay in the bottom nav on phones; `phone` items appear only in the bottom nav (default: `main`). */
+  section?: 'main' | 'account' | 'phone';
 };
 
 export type SlotEntry = {

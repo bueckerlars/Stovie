@@ -1,10 +1,19 @@
-import type { RecipeInput } from '$lib/api';
+import type { ImportResult } from '$lib/api';
 
 /**
- * Props the new-recipe form passes to every `recipe.create.sources` contribution.
+ * Hand-over from a feature that produced a recipe draft (link import) to the new-recipe form.
  * Features never import each other, so this shared contract is the only coupling.
+ * Module wide on purpose: a reload of /recipes/new starts with an empty form.
  */
-export type CreateSourceProps = {
-  /** Fill the form with a draft for review. `imageUrl` is adopted by the server when saving. */
-  onprefill: (draft: RecipeInput, imageUrl: string | null) => void;
-};
+let pending: ImportResult | null = null;
+
+export function handOverImport(result: ImportResult) {
+  pending = result;
+}
+
+/** Returns the handed-over import once, then forgets it. */
+export function takeImport(): ImportResult | null {
+  const result = pending;
+  pending = null;
+  return result;
+}

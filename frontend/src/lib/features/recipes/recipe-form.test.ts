@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '$lib/api';
+import { handOverImport } from '../contracts';
 import RecipeForm from './recipe-form.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -106,5 +107,39 @@ describe('RecipeForm visibility', () => {
     await vi.waitFor(() =>
       expect(goto).toHaveBeenCalledWith('/recipes/[id]', { replaceState: true })
     );
+  });
+});
+
+describe('RecipeForm link import', () => {
+  it('prefills from the handed-over import and says where it came from', async () => {
+    handOverImport({
+      draft: {
+        title: 'Carbonara',
+        description: null,
+        servings: 4,
+        prep_min: null,
+        cook_min: null,
+        ingredients: [{ name: 'Ei' }],
+        steps: ['Kochen'],
+        tags: [],
+        source_url: 'https://example.org/c',
+        source_text: null,
+        note: null,
+        origin: 'import_url'
+      },
+      image_url: 'https://example.org/c.jpg',
+      duplicate_of: null
+    } as never);
+    render(RecipeForm, { mode: 'create' });
+    expect(screen.getByLabelText('Titel')).toHaveValue('Carbonara');
+    expect(screen.getByText(/Rezept erkannt auf example\.org/)).toHaveTextContent(
+      'Bitte prüfen und speichern.'
+    );
+  });
+
+  it('starts empty without an import', () => {
+    render(RecipeForm, { mode: 'create' });
+    expect(screen.getByLabelText('Titel')).toHaveValue('');
+    expect(screen.queryByText(/Rezept erkannt/)).toBeNull();
   });
 });
