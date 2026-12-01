@@ -21,6 +21,7 @@ from stovie.modules.recipes.application.dto import (
     RecipeDraft,
     RecipeQuery,
     ScaledLine,
+    VersionDetail,
     VersionInfo,
 )
 from stovie.modules.recipes.application.export import (
@@ -344,6 +345,20 @@ class RecipeService:
             raise ValidationFailed("Das Rezept hat keine Portionsangabe.", code="servings_unknown")
         factor = Decimal(servings) / Decimal(base)
         return [scale_line(i, factor) for i in view.version.content.ingredients]
+
+    def version(self, recipe_id: UUID, version_id: UUID, actor: Actor) -> VersionDetail:
+        """One version with its content. Owner only, like the list."""
+        with self._uow() as uow:
+            view = owned(uow, recipe_id, actor)
+            v = uow.recipes.get_version(recipe_id, version_id)
+        if v is None:
+            raise NotFoundError()
+        name = self._names.display_names({v.created_by}).get(v.created_by)
+        info = VersionInfo(
+            v.id, v.version_no, v.created_at, v.created_by, name, v.change_summary,
+            v.id == view.recipe.current_version_id, v.content.title,
+        )  # fmt: skip
+        return VersionDetail(info, v.content)
 
     def versions(self, recipe_id: UUID, actor: Actor) -> list[VersionInfo]:
         """History is the owner's: readers see only the current version."""

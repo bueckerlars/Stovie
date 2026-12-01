@@ -9,7 +9,7 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
-from stovie.modules.recipes.domain.model import Origin, Visibility
+from stovie.modules.recipes.domain.model import Content, Origin, Visibility
 
 
 class Sort(StrEnum):
@@ -18,6 +18,9 @@ class Sort(StrEnum):
     CREATED_DESC = "created_desc"
     TITLE_ASC = "title_asc"
     VIEWED_DESC = "viewed_desc"
+    CREATED_ASC = "created_asc"
+    TITLE_DESC = "title_desc"
+    VIEWED_ASC = "viewed_asc"
 
 
 class Scope(StrEnum):
@@ -101,6 +104,12 @@ class VersionInfo:
     change_summary: str | None
     is_current: bool
     title: str
+
+
+@dataclass(frozen=True)
+class VersionDetail:
+    info: VersionInfo
+    content: Content
 
 
 @dataclass(frozen=True)

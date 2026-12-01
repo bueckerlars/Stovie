@@ -20,6 +20,7 @@ from stovie.modules.recipes.application.dto import (
     ScaledLine,
     Scope,
     Sort,
+    VersionDetail,
     VersionInfo,
 )
 from stovie.modules.recipes.application.use_cases import MAX_IMAGE_BYTES, RecipeService
@@ -270,6 +271,29 @@ class VersionOut(BaseModel):
         return cls(**vars(v))
 
 
+class VersionContentOut(VersionOut):
+    description: str | None
+    servings: int | None
+    prep_min: int | None
+    cook_min: int | None
+    ingredients: list[IngredientOut]
+    steps: list[str]
+    tags: list[str]
+    source_url: str | None
+    source_text: str | None
+    created_by_name: str | None
+
+    @classmethod
+    def of_detail(cls, d: VersionDetail) -> VersionContentOut:
+        c = d.content
+        return cls(
+            **vars(d.info), description=c.description, servings=c.servings, prep_min=c.prep_min,
+            cook_min=c.cook_min, ingredients=[IngredientOut.of(i) for i in c.ingredients],
+            steps=list(c.steps), tags=list(c.tags), source_url=c.source_url, source_text=c.source_text,
+            created_by_name=d.info.editor_name,
+        )  # fmt: skip
+
+
 class TagOut(BaseModel):
     name: str
     count: int
@@ -352,6 +376,10 @@ def _recipes_router() -> APIRouter:
     @router.get("/{recipe_id}/versions")
     def versions(recipe_id: UUID, actor: CurrentActor, svc: Svc) -> Page[VersionOut]:
         return Page(items=[VersionOut.of(v) for v in svc.versions(recipe_id, actor)])
+
+    @router.get("/{recipe_id}/versions/{version_id}")
+    def version(recipe_id: UUID, version_id: UUID, actor: CurrentActor, svc: Svc) -> VersionContentOut:
+        return VersionContentOut.of_detail(svc.version(recipe_id, version_id, actor))
 
     @router.post("/{recipe_id}/versions/{version_id}/restore")
     def restore(recipe_id: UUID, version_id: UUID, actor: CurrentActor, svc: Svc) -> RecipeOut:
