@@ -9,3 +9,4 @@ export { default as SettingsSection } from './settings-section.svelte';
 export { default as AuthPage } from './auth-page.svelte';
 export { default as CopyField } from './copy-field.svelte';
 export { default as PasswordField } from './password-field.svelte';
+export { default as IngredientList } from './ingredient-list.svelte';

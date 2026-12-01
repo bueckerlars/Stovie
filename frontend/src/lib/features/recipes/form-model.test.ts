@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { moveItem } from '$lib/utils/move';
 import { formatQuantity, parseQuantity } from '$lib/utils/quantity';
-import { displayLines, groupLines } from './display';
+import { displayLines, groupLines } from '$lib/utils/display';
 import {
   groupRow,
   ingredientRow,

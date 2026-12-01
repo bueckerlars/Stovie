@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '../../../test-utils/a11y';
@@ -6,6 +6,7 @@ import { expectNoA11yViolations } from '../../../test-utils/a11y';
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 
+import { goto } from '$app/navigation';
 import { ApiError, api } from '$lib/api';
 import LoginForm from './login-form.svelte';
 import RegisterForm from './register-form.svelte';
@@ -31,6 +32,16 @@ describe('LoginForm', () => {
       remember_me: false
     });
     await expectNoA11yViolations(container);
+  });
+
+  it('continues to ?next after signing in', async () => {
+    vi.spyOn(api.auth, 'login').mockResolvedValue({ id: 'u' } as never);
+    const user = userEvent.setup();
+    render(LoginForm, { next: '/s/oma' });
+    await user.type(screen.getByLabelText('E-Mail'), 'a@example.org');
+    await user.type(screen.getByLabelText('Passwort'), 'pw');
+    await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/s/oma'));
   });
 
   it('sets password manager hints and offers "Angemeldet bleiben"', () => {

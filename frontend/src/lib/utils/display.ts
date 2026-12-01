@@ -1,5 +1,4 @@
-import type { Recipe } from '$lib/api';
-import { formatQuantity } from '$lib/utils/quantity';
+import { formatQuantity } from './quantity';
 
 export type DisplayLine = {
   quantity: string;
@@ -10,9 +9,17 @@ export type DisplayLine = {
 };
 
 /** Lines as shown: the server scaled ones when `?servings=` was asked for, else the stored quantities. */
-export function displayLines(
-  recipe: Pick<Recipe, 'ingredients' | 'scaled_ingredients'>
-): DisplayLine[] {
+export function displayLines(recipe: {
+  ingredients: {
+    quantity: number | null;
+    quantity_max: number | null;
+    unit: string | null;
+    name: string;
+    note: string | null;
+    group: string | null;
+  }[];
+  scaled_ingredients: (DisplayLine & { display?: string })[] | null;
+}): DisplayLine[] {
   if (recipe.scaled_ingredients) return recipe.scaled_ingredients;
   return recipe.ingredients.map((i) => ({
     quantity: formatQuantity(i.quantity, i.quantity_max),

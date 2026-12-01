@@ -58,7 +58,13 @@ const MESSAGES: Record<string, string> = {
   title_required: 'Gib dem Rezept einen Titel.',
   ingredient_empty: 'Eine Zutat braucht einen Namen.',
   invalid_source_url: 'Die Quelle muss ein Link mit http:// oder https:// sein.',
+  slug_taken: 'Diesen Link-Namen gibt es schon. Nimm einen anderen.',
+  slug_invalid: 'Erlaubt sind Kleinbuchstaben, Ziffern und Bindestriche, 3 bis 64 Zeichen.',
+  slug_reserved: 'Dieser Link-Name ist reserviert. Nimm einen anderen.',
+  expires_in_past: 'Das Ablaufdatum liegt in der Vergangenheit.',
+  login_required: 'Dafür musst du dich anmelden.',
   not_found: 'Das gibt es nicht (mehr).',
+  not_owner: 'Nur der Ersteller kann dieses Rezept bearbeiten.',
   forbidden: 'Dafür fehlt dir die Berechtigung.'
 };
 

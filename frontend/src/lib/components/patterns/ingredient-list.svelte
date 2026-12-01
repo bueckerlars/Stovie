@@ -2,7 +2,7 @@
   import { Heading, Text } from '$lib/components/ui/typography';
   import { Stack } from '$lib/components/ui/stack';
   import { Checkbox } from '$lib/components/ui/checkbox';
-  import { groupLines, type DisplayLine } from './display';
+  import { groupLines, type DisplayLine } from '$lib/utils/display';
 
   type Props = {
     lines: DisplayLine[];

@@ -5,6 +5,9 @@ export const AUTH_PATHS = ['/login', '/setup', '/register', '/reset'];
 /** Auth pages that make no sense once signed in (a reset link works for anyone). */
 const GUEST_ONLY = ['/login', '/setup', '/register'];
 
+/** Shared recipe links: reachable without a session, the page decides what a guest sees. */
+export const isSharePath = (pathname: string) => pathname.startsWith('/s/');
+
 export const isAuthPath = (pathname: string) => AUTH_PATHS.includes(pathname);
 
 /** Where to send the visitor instead, or null to stay. Pure, so it is easy to test. */
@@ -14,6 +17,6 @@ export function guardRedirect(
 ): string | null {
   if (status.setup_required) return pathname === '/setup' ? null : '/setup';
   if (pathname === '/setup') return status.user ? '/' : '/login';
-  if (!status.user) return isAuthPath(pathname) ? null : '/login';
+  if (!status.user) return isAuthPath(pathname) || isSharePath(pathname) ? null : '/login';
   return GUEST_ONLY.includes(pathname) ? '/' : null;
 }

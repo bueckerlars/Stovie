@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { api, errorMessage, type Recipe } from '$lib/api';
+  import { errorMessage, type Recipe } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
   import { Card, CardSection } from '$lib/components/ui/card';
@@ -9,19 +9,26 @@
   import { Stack } from '$lib/components/ui/stack';
   import { Stepper } from '$lib/components/ui/stepper';
   import { Heading, Text } from '$lib/components/ui/typography';
-  import { ErrorState } from '$lib/components/patterns';
-  import { displayLines } from './display';
-  import IngredientList from './ingredient-list.svelte';
+  import { ErrorState, IngredientList } from '$lib/components/patterns';
+  import { displayLines } from '$lib/utils/display';
   import StepText from './step-text.svelte';
   import { TimerSet } from './timer-set.svelte';
   import { findTimeMentions, formatClock } from './timers';
   import { WakeLock } from './wake-lock.svelte';
 
-  type Props = { id: string; servings?: number };
+  type CookRecipe = Pick<
+    Recipe,
+    'title' | 'servings' | 'steps' | 'ingredients' | 'scaled_ingredients'
+  >;
+  type Props = {
+    load: (servings?: number) => Promise<CookRecipe>;
+    backHref: string;
+    servings?: number;
+  };
 
-  let { id, servings: initialServings }: Props = $props();
+  let { load: fetchRecipe, backHref, servings: initialServings }: Props = $props();
 
-  let recipe = $state<Recipe | null>(null);
+  let recipe = $state<CookRecipe | null>(null);
   let baseServings = $state<number | null>(null);
   let servings = $state<number | null>(null);
   let error = $state('');
@@ -35,7 +42,7 @@
 
   async function load(want?: number) {
     try {
-      recipe = await api.recipes.get(id, want);
+      recipe = await fetchRecipe(want);
       if (want === undefined || baseServings === null) baseServings = recipe.servings;
       servings = want ?? recipe.servings;
       error = '';
@@ -98,12 +105,7 @@
     <Text tone="muted" role="status" class="p-4">Rezept wird geladen …</Text>
   {:else}
     <header class="flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-3">
-      <Button
-        variant="ghost"
-        size="icon"
-        href={`/recipes/${id}`}
-        aria-label="Kochansicht schließen"
-      >
+      <Button variant="ghost" size="icon" href={backHref} aria-label="Kochansicht schließen">
         <Icon name="x" size="lg" />
       </Button>
       <Stack gap={0} class="min-w-0 flex-1">
@@ -252,7 +254,7 @@
         <Icon name="chevron-left" size="lg" />Zurück
       </Button>
       {#if last}
-        <Button class="h-14 flex-1" href={`/recipes/${id}`}>
+        <Button class="h-14 flex-1" href={backHref}>
           <Icon name="check" size="lg" />Fertig
         </Button>
       {:else}

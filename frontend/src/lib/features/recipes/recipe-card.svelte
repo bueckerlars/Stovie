@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { RecipeListItem } from '$lib/api';
   import { Card } from '$lib/components/ui/card';
+  import { Badge } from '$lib/components/ui/badge';
   import { Chip } from '$lib/components/ui/chip';
   import { Icon } from '$lib/components/ui/icon';
   import { Image } from '$lib/components/ui/image';
@@ -8,7 +9,7 @@
   import { Stack } from '$lib/components/ui/stack';
   import { Text } from '$lib/components/ui/typography';
   import { cn } from '$lib/utils';
-  import { formatMinutes, totalMinutes } from './display';
+  import { formatMinutes, totalMinutes } from '$lib/utils/display';
   import FavoriteButton from './favorite-button.svelte';
 
   type Props = {
@@ -38,6 +39,11 @@
     >
       {recipe.title}
     </Link>
+    {#if !recipe.is_owner && recipe.created_by_name}
+      <Text as="span" variant="sm" tone="muted">von {recipe.created_by_name}</Text>
+    {:else if recipe.is_owner && recipe.visibility === 'private'}
+      <Badge class="w-fit"><Icon name="lock" size="sm" />Privat</Badge>
+    {/if}
     {#if minutes > 0}
       <Text as="span" variant="sm" tone="muted" class="flex items-center gap-1.5">
         <Icon name="clock" size="sm" />

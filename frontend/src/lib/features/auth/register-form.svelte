@@ -12,7 +12,7 @@
   import { session } from '../session.svelte';
   import CredentialsFields from './credentials-fields.svelte';
 
-  let { inviteToken }: { inviteToken?: string } = $props();
+  let { inviteToken, next = null }: { inviteToken?: string; next?: string | null } = $props();
 
   let displayName = $state('');
   let email = $state('');
@@ -27,7 +27,8 @@
       invite_token: inviteToken || undefined
     });
     session.user = await api.auth.login({ email, password, remember_me: remember });
-    await goto(resolve('/'));
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- same-origin path, checked by safeNext
+    await goto(next ?? resolve('/'));
   });
 </script>
 

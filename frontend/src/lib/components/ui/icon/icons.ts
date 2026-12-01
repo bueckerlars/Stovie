@@ -31,10 +31,14 @@ import Play from '@lucide/svelte/icons/play';
 import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 import Sun from '@lucide/svelte/icons/sun';
 import Trash from '@lucide/svelte/icons/trash';
+import Globe from '@lucide/svelte/icons/globe';
+import Lock from '@lucide/svelte/icons/lock';
 import Bell from '@lucide/svelte/icons/bell';
 export const icons = {
   'chevron-down': ChevronDown,
   bell: Bell,
+  globe: Globe,
+  lock: Lock,
   trash: Trash,
   sun: Sun,
   'rotate-ccw': RotateCcw,

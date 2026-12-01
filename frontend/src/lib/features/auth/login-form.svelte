@@ -13,13 +13,17 @@
   import { formAction } from '../form-action.svelte';
   import { session } from '../session.svelte';
 
+  /** Already sanitised by the route (`safeNext`). */
+  let { next = null }: { next?: string | null } = $props();
+
   let email = $state('');
   let password = $state('');
   let remember = $state(false);
 
   const login = formAction(async () => {
     session.user = await api.auth.login({ email, password, remember_me: remember });
-    await goto(resolve('/'));
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- same-origin path, checked by safeNext
+    await goto(next ?? resolve('/'));
   });
 </script>
 

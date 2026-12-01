@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { api, errorMessage, type Recipe } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
+  import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
   import { Card, CardSection } from '$lib/components/ui/card';
   import { Chip } from '$lib/components/ui/chip';
@@ -16,14 +17,13 @@
   import { Stepper } from '$lib/components/ui/stepper';
   import { Tabs } from '$lib/components/ui/tabs';
   import { Heading, Text } from '$lib/components/ui/typography';
-  import { ConfirmDialog, ErrorState } from '$lib/components/patterns';
+  import { ConfirmDialog, ErrorState, IngredientList } from '$lib/components/patterns';
   import { formatDateTime } from '$lib/utils';
   import Slot from '../slot.svelte';
-  import { displayLines, formatMinutes } from './display';
+  import { displayLines, formatMinutes } from '$lib/utils/display';
   import FavoriteButton from './favorite-button.svelte';
-  import IngredientList from './ingredient-list.svelte';
   import StepText from './step-text.svelte';
-  import { hostOf, safeHref } from './url';
+  import { hostOf, safeHref } from '$lib/utils/url';
   import VersionList from './version-list.svelte';
 
   type Props = { id: string };
@@ -125,6 +125,14 @@
         </Link>
         <Heading variant="display">{recipe.title}</Heading>
         <Stack direction="row" gap={3} wrap align="center">
+          {#if recipe.is_owner}
+            <Badge variant={recipe.visibility === 'public' ? 'herb' : 'default'}>
+              <Icon name={recipe.visibility === 'public' ? 'globe' : 'lock'} size="sm" />
+              {recipe.visibility === 'public' ? 'Öffentlich' : 'Privat'}
+            </Badge>
+          {:else if recipe.created_by_name}
+            <Text as="span" variant="sm" tone="muted">von {recipe.created_by_name}</Text>
+          {/if}
           {#if recipe.prep_min || recipe.cook_min}
             <Text as="span" variant="sm" tone="muted" class="flex items-center gap-1.5">
               <Icon name="clock" size="sm" />
@@ -137,9 +145,11 @@
         </Stack>
         <Stack direction="row" gap={3} wrap align="center">
           <Button href={cookHref}><Icon name="play" size="sm" />Kochen starten</Button>
-          <Button href={`/recipes/${id}/edit`} variant="outline">
-            <Icon name="pencil" size="sm" />Bearbeiten
-          </Button>
+          {#if recipe.is_owner}
+            <Button href={`/recipes/${id}/edit`} variant="outline">
+              <Icon name="pencil" size="sm" />Bearbeiten
+            </Button>
+          {/if}
           <FavoriteButton favorite={recipe.is_favorite} onchange={toggleFavorite} />
           <Button variant="outline" onclick={duplicate}>
             <Icon name="copy" size="sm" />Duplizieren
@@ -150,10 +160,12 @@
           <Button variant="outline" href={api.exporting.one(id, 'md')} download>
             <Icon name="download" size="sm" />Markdown
           </Button>
-          <Button variant="ghost" class="text-destructive" onclick={() => (deleteOpen = true)}>
-            <Icon name="trash" size="sm" />Löschen
-          </Button>
-          <Slot id="recipe.detail.actions" props={{ recipe }} />
+          {#if recipe.is_owner}
+            <Button variant="ghost" class="text-destructive" onclick={() => (deleteOpen = true)}>
+              <Icon name="trash" size="sm" />Löschen
+            </Button>
+            <Slot id="recipe.detail.actions" props={{ recipe }} />
+          {/if}
         </Stack>
         {#if notice}<Alert>{notice}</Alert>{/if}
       </Stack>
@@ -278,7 +290,9 @@
 
       <Slot id="recipe.detail.aside" props={{ recipe }} />
 
-      <VersionList recipeId={id} versionId={recipe.version_id} onrestored={restored} />
+      {#if recipe.is_owner}
+        <VersionList recipeId={id} versionId={recipe.version_id} onrestored={restored} />
+      {/if}
     </Stack>
 
     <ConfirmDialog

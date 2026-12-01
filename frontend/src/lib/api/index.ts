@@ -5,10 +5,11 @@ import { importing } from './importing';
 import { ingredients } from './ingredients';
 import { me } from './me';
 import { recipes } from './recipes';
+import { shares } from './shares';
 import { system } from './system';
 
 /** One namespace per backend module: `api.auth.login()`, later `api.recipes.list()` */
-export const api = { system, auth, me, admin, recipes, ingredients, importing, exporting };
+export const api = { system, auth, me, admin, recipes, ingredients, importing, exporting, shares };
 
 export { ApiError, errorMessage, type ProblemDetails } from './errors';
 export { setUnauthorizedHandler } from './client';
@@ -23,9 +24,12 @@ export type {
   RecipeInput,
   RecipeListItem,
   RecipeQuery,
+  RecipeScope,
+  Visibility,
   RecipeSort,
   RecipeVersion,
   ScaledLine
 } from './recipes';
 export type { ImportResult } from './importing';
 export type { ParsedIngredient } from './ingredients';
+export type { Share, ShareInput, ShareKind, SharedRecipe, SharedView } from './shares';

@@ -1,13 +1,15 @@
-import type { RecipeSort } from '$lib/api';
+import type { RecipeScope, RecipeSort } from '$lib/api';
 
 /** Filters survive navigating to a recipe and back (module state, not persisted). */
 export const collectionFilters = $state<{
+  scope: RecipeScope;
   q: string;
   tags: string[];
   maxTime: number | undefined;
   sort: RecipeSort;
   view: 'grid' | 'list';
 }>({
+  scope: 'all',
   q: '',
   tags: [],
   maxTime: undefined,

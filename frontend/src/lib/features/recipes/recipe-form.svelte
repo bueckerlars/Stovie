@@ -2,7 +2,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { onMount, tick } from 'svelte';
-  import { ApiError, api, errorMessage, type RecipeInput } from '$lib/api';
+  import { ApiError, api, errorMessage, type RecipeInput, type Visibility } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
   import { Card, CardSection } from '$lib/components/ui/card';
@@ -11,6 +11,7 @@
   import { Form } from '$lib/components/ui/form';
   import { Icon } from '$lib/components/ui/icon';
   import { Input } from '$lib/components/ui/input';
+  import { RadioGroup, RadioOption } from '$lib/components/ui/radio-group';
   import { Stack } from '$lib/components/ui/stack';
   import { Textarea } from '$lib/components/ui/textarea';
   import { Heading, Text } from '$lib/components/ui/typography';
@@ -46,6 +47,8 @@
   let error = $state('');
   let saving = $state(false);
   let changeSummary = $state('');
+  let visibility = $state<Visibility>('private');
+  let savedVisibility: Visibility = 'private';
   let tagSuggestions = $state<string[]>([]);
   let stored = $state<ImageItem[]>([]);
   let pending = $state<PendingImage[]>([]);
@@ -59,6 +62,11 @@
     if (mode !== 'edit' || !id) return;
     try {
       const recipe = await api.recipes.get(id);
+      if (!recipe.is_owner) {
+        await goto(resolve('/recipes/[id]', { id }), { replaceState: true });
+        return;
+      }
+      visibility = savedVisibility = recipe.visibility;
       values = valuesFromRecipe(recipe);
       stored = recipe.images.map((i) => ({ id: i.id, url: i.url }));
       editLoaded = true;
@@ -147,12 +155,16 @@
       const input = toInput(values);
       if (mode === 'edit' && id) {
         await api.recipes.update(id, { ...input, change_summary: changeSummary.trim() || null });
+        if (visibility !== savedVisibility) await api.recipes.setVisibility(id, visibility);
         await goto(resolve('/recipes/[id]', { id }));
         return;
       }
       const created = imported
         ? await api.importing.save({ ...input, origin: 'import_url' }, imported.imageUrl)
-        : await api.recipes.create(input);
+        : await api.recipes.create({ ...input, visibility });
+      // The import endpoint has no visibility field.
+      if (imported && visibility !== 'private')
+        await api.recipes.setVisibility(created.id, visibility);
       let imageError = '';
       for (const image of pending) {
         try {
@@ -371,6 +383,21 @@
             <Stack gap={4}>
               <Heading variant="h2">Zubereitung</Heading>
               <StepEditor bind:steps={values.steps} />
+            </Stack>
+          </CardSection>
+        </Card>
+
+        <Card>
+          <CardSection>
+            <Stack gap={3}>
+              <Heading variant="h2" id="recipe-visibility-label">Sichtbarkeit</Heading>
+              <RadioGroup bind:value={visibility} aria-labelledby="recipe-visibility-label">
+                <RadioOption value="private" label="Privat" />
+                <RadioOption value="public" label="Öffentlich" />
+              </RadioGroup>
+              <Text variant="sm" tone="muted">
+                Öffentliche Rezepte sehen alle Nutzer dieser Instanz, bearbeiten kannst nur du.
+              </Text>
             </Stack>
           </CardSection>
         </Card>

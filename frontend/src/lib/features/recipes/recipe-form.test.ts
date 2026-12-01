@@ -5,10 +5,14 @@ import { ApiError, api } from '$lib/api';
 import RecipeForm from './recipe-form.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
+
+import { goto } from '$app/navigation';
 
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.spyOn(api.recipes, 'tags').mockResolvedValue({ items: [] } as never);
+  vi.mocked(goto).mockClear();
   Element.prototype.scrollIntoView = vi.fn();
 });
 
@@ -39,5 +43,68 @@ describe('RecipeForm save errors', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('http:// oder https://');
     expect(url).toHaveAttribute('aria-invalid', 'true');
     expect(url).toHaveFocus();
+  });
+});
+
+describe('RecipeForm visibility', () => {
+  const stored = (over = {}) =>
+    ({
+      id: 'r1',
+      title: 'Suppe',
+      description: null,
+      servings: null,
+      prep_min: null,
+      cook_min: null,
+      ingredients: [],
+      steps: [],
+      tags: [],
+      source_url: null,
+      source_text: null,
+      images: [],
+      visibility: 'private',
+      is_owner: true,
+      ...over
+    }) as never;
+
+  it('creates private by default and public when chosen', async () => {
+    const create = vi.spyOn(api.recipes, 'create').mockResolvedValue({ id: 'n' } as never);
+    render(RecipeForm, { mode: 'create' });
+    const user = userEvent.setup();
+    expect(screen.getByRole('radio', { name: 'Privat' })).toBeChecked();
+    await user.type(screen.getByLabelText('Titel'), 'Suppe');
+    await user.click(screen.getByRole('radio', { name: 'Öffentlich' }));
+    await user.click(save());
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ visibility: 'public' }));
+  });
+
+  it('calls setVisibility after saving an edit only when it changed', async () => {
+    vi.spyOn(api.recipes, 'get').mockResolvedValue(stored());
+    const update = vi.spyOn(api.recipes, 'update').mockResolvedValue(stored());
+    const setVisibility = vi.spyOn(api.recipes, 'setVisibility').mockResolvedValue(stored());
+    render(RecipeForm, { mode: 'edit', id: 'r1' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('radio', { name: 'Öffentlich' }));
+    await user.click(save());
+    expect(update).toHaveBeenCalled();
+    expect(update.mock.calls[0][1]).not.toHaveProperty('visibility');
+    expect(setVisibility).toHaveBeenCalledWith('r1', 'public');
+  });
+
+  it('does not touch visibility when unchanged', async () => {
+    vi.spyOn(api.recipes, 'get').mockResolvedValue(stored({ visibility: 'public' }));
+    vi.spyOn(api.recipes, 'update').mockResolvedValue(stored());
+    const setVisibility = vi.spyOn(api.recipes, 'setVisibility');
+    render(RecipeForm, { mode: 'edit', id: 'r1' });
+    await screen.findByRole('radio', { name: 'Öffentlich' });
+    await userEvent.click(save());
+    expect(setVisibility).not.toHaveBeenCalled();
+  });
+
+  it('redirects non-owners to the detail page', async () => {
+    vi.spyOn(api.recipes, 'get').mockResolvedValue(stored({ is_owner: false }));
+    render(RecipeForm, { mode: 'edit', id: 'r1' });
+    await vi.waitFor(() =>
+      expect(goto).toHaveBeenCalledWith('/recipes/[id]', { replaceState: true })
+    );
   });
 });

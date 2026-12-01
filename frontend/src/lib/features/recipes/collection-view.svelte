@@ -35,10 +35,15 @@
     tags: filters.tags,
     max_time: filters.maxTime,
     favorite: favoritesOnly ? true : undefined,
+    scope: filters.scope === 'mine' ? ('mine' as const) : undefined,
     sort: filters.sort,
     limit: 24
   });
-  const filtered = $derived(Boolean(appliedTerm.trim() || filters.tags.length || filters.maxTime));
+  const filtered = $derived(
+    Boolean(
+      filters.scope === 'mine' || appliedTerm.trim() || filters.tags.length || filters.maxTime
+    )
+  );
 
   onMount(() => {
     api.recipes
@@ -77,7 +82,7 @@
   }
 
   $effect(() => {
-    void [query.q, query.tags.length, query.max_time, query.favorite, query.sort];
+    void [query.q, query.tags.length, query.max_time, query.favorite, query.scope, query.sort];
     untrack(() => load());
   });
 
@@ -107,6 +112,7 @@
     filters.q = '';
     filters.tags = [];
     filters.maxTime = undefined;
+    filters.scope = 'all';
   }
 
   const title = $derived(favoritesOnly ? 'Favoriten' : 'Sammlung');
@@ -118,7 +124,7 @@
       {title}
       description={favoritesOnly
         ? 'Deine Lieblingsrezepte auf einen Blick.'
-        : 'Wer Zugriff hat, sieht hier alle Rezepte.'}
+        : 'Deine Rezepte und die öffentlichen der anderen.'}
     >
       {#snippet actions()}
         <Button href="/recipes/new"><Icon name="plus" size="sm" />Neues Rezept</Button>
@@ -142,6 +148,25 @@
               />
             {/snippet}
           </FormField>
+          <Stack
+            direction="row"
+            gap={2}
+            align="center"
+            role="group"
+            aria-label="Von"
+            class="overflow-x-auto pb-1 sm:flex-wrap"
+          >
+            <Text as="span" variant="label" tone="muted" class="w-12">Von</Text>
+            {#each [{ scope: 'all', label: 'Alle' }, { scope: 'mine', label: 'Meine' }] as const as option (option.scope)}
+              <Chip
+                class="shrink-0"
+                pressed={filters.scope === option.scope}
+                onclick={() => (filters.scope = option.scope)}
+              >
+                {option.label}
+              </Chip>
+            {/each}
+          </Stack>
           {#if tagNames.length > 0}
             <Stack
               direction="row"

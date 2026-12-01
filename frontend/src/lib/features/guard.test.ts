@@ -22,6 +22,12 @@ describe('guardRedirect', () => {
       expect(guardRedirect(path, anon)).toBeNull();
     }
   });
+  it('lets share links through without a session', () => {
+    expect(guardRedirect('/s/abc', anon)).toBeNull();
+    expect(guardRedirect('/s/abc', member)).toBeNull();
+    expect(guardRedirect('/s/abc/cook', anon)).toBeNull();
+    expect(guardRedirect('/s/abc', { setup_required: true, user: null })).toBe('/setup');
+  });
   it('keeps signed in users off the guest pages, but lets reset links work', () => {
     expect(guardRedirect('/login', member)).toBe('/');
     expect(guardRedirect('/register', member)).toBe('/');

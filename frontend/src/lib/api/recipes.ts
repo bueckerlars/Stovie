@@ -28,6 +28,8 @@ export type RecipeImage = {
   position: number;
 };
 
+export type Visibility = 'private' | 'public';
+
 export type Recipe = {
   id: string;
   title: string;
@@ -49,6 +51,9 @@ export type Recipe = {
   version_id: string;
   version_no: number;
   images: RecipeImage[];
+  visibility: Visibility;
+  is_owner: boolean;
+  created_by_name: string | null;
 };
 
 export type RecipeListItem = {
@@ -62,6 +67,9 @@ export type RecipeListItem = {
   is_favorite: boolean;
   created_at: string;
   cover_image_url: string | null;
+  visibility: Visibility;
+  is_owner: boolean;
+  created_by_name: string | null;
 };
 
 export type RecipeVersion = {
@@ -76,11 +84,14 @@ export type RecipeVersion = {
 
 export type RecipeSort = 'created_desc' | 'title_asc' | 'viewed_desc';
 
+export type RecipeScope = 'all' | 'mine';
+
 export type RecipeQuery = {
   q?: string;
   tags?: string[];
   max_time?: number;
   favorite?: boolean;
+  scope?: RecipeScope;
   sort?: RecipeSort;
   limit?: number;
   cursor?: string;
@@ -100,6 +111,8 @@ export type RecipeInput = {
   source_text: string | null;
   note: string | null;
   origin?: string;
+  /** Create only: the update payload does not accept it (use `setVisibility`). */
+  visibility?: Visibility;
   change_summary?: string | null;
 };
 
@@ -116,10 +129,12 @@ export const recipes = {
   get: (id: string, servings?: number) =>
     client.request<Recipe>(`/recipes/${id}`, { query: { servings } }),
   create: (body: RecipeInput) => client.request<Recipe>('/recipes', { method: 'POST', body }),
-  update: (id: string, body: Partial<RecipeInput>) =>
+  update: (id: string, body: Partial<Omit<RecipeInput, 'visibility'>>) =>
     client.request<Recipe>(`/recipes/${id}`, { method: 'PATCH', body }),
   remove: (id: string) => client.request<void>(`/recipes/${id}`, { method: 'DELETE' }),
   duplicate: (id: string) => client.request<Recipe>(`/recipes/${id}/duplicate`, { method: 'POST' }),
+  setVisibility: (id: string, visibility: Visibility) =>
+    client.request<Recipe>(`/recipes/${id}/visibility`, { method: 'PUT', body: { visibility } }),
   setFavorite: (id: string, favorite: boolean) =>
     client.request<{ id: string; is_favorite: boolean }>(`/recipes/${id}/favorite`, {
       method: 'PUT',

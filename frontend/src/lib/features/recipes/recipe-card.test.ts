@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '../../../test-utils/a11y';
 import type { RecipeListItem } from '$lib/api';
 import RecipeCard from './recipe-card.svelte';
-import IngredientList from './ingredient-list.svelte';
-import { displayLines } from './display';
+import IngredientList from '$lib/components/patterns/ingredient-list.svelte';
+import { displayLines } from '$lib/utils/display';
 
 const recipe: RecipeListItem = {
   id: 'r1',
@@ -17,7 +17,10 @@ const recipe: RecipeListItem = {
   tags: ['Frühstück', 'Vegetarisch', 'Schnell'],
   is_favorite: false,
   created_at: '2026-11-01T10:00:00Z',
-  cover_image_url: null
+  cover_image_url: null,
+  visibility: 'public',
+  is_owner: true,
+  created_by_name: 'Lars'
 };
 
 describe('RecipeCard', () => {
@@ -31,6 +34,22 @@ describe('RecipeCard', () => {
     expect(screen.getByText('Frühstück')).toBeInTheDocument();
     expect(screen.queryByText('Schnell')).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
+  });
+
+  it("names the author of other people's recipes", async () => {
+    const { container } = render(RecipeCard, {
+      recipe: { ...recipe, is_owner: false },
+      onfavorite: vi.fn()
+    });
+    expect(screen.getByText('von Lars')).toBeInTheDocument();
+    expect(screen.queryByText('Privat')).not.toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
+  it('marks own private recipes', () => {
+    render(RecipeCard, { recipe: { ...recipe, visibility: 'private' }, onfavorite: vi.fn() });
+    expect(screen.getByText('Privat')).toBeInTheDocument();
+    expect(screen.queryByText('von Lars')).not.toBeInTheDocument();
   });
 
   it('toggles the favourite', async () => {

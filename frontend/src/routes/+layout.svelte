@@ -7,6 +7,7 @@
     capabilities,
     features,
     isAuthPath,
+    isSharePath,
     logout,
     navItems,
     session,
@@ -36,7 +37,8 @@
 
 <ModeWatcher />
 
-{#if isAuthPath(page.url.pathname)}
+<!-- Guests see a share link without the shell, members see it inside. -->
+{#if isAuthPath(page.url.pathname) || (isSharePath(page.url.pathname) && !session.user)}
   {@render children()}
 {:else}
   <AppShell {nav} {user} onlogout={() => logout()} currentPath={page.url.pathname}>
