@@ -14,7 +14,15 @@ export default defineFeature({
   nav: [
     { label: 'Sammlung', icon: 'book-open', href: '/', order: 10 },
     { label: 'Favoriten', icon: 'heart', href: '/favoriten', order: 20 },
-    { label: 'Neues Rezept', shortLabel: 'Neu', icon: 'plus', href: '/recipes/new', order: 30 }
+    {
+      label: 'Neues Rezept',
+      shortLabel: 'Neu',
+      icon: 'plus',
+      href: '/recipes/new',
+      order: 30,
+      // Desktop has the split button in the collection header; phones keep it in thumb reach.
+      section: 'phone'
+    }
   ],
   slots: {
     'settings.sections': [{ label: 'Export', order: 50, component: ExportAllSection }]

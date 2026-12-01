@@ -6,7 +6,8 @@
     shortLabel?: string;
     icon: IconName;
     href: string;
-    section?: 'main' | 'account';
+    /** `account`: user menu on desktop; `phone`: bottom nav only (not in the sidebar). */
+    section?: 'main' | 'account' | 'phone';
   };
 </script>
 
@@ -38,7 +39,7 @@
 
   let { nav, currentPath, user, navExtra, onlogout, children }: Props = $props();
 
-  const mainItems = $derived(nav.filter((item) => item.section !== 'account'));
+  const mainItems = $derived(nav.filter((item) => (item.section ?? 'main') === 'main'));
   const accountItems = $derived(nav.filter((item) => item.section === 'account'));
 
   const isCurrent = (href: string) =>

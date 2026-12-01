@@ -70,4 +70,28 @@ describe('AppShell', () => {
     await user.keyboard('{ArrowDown}{Enter}');
     expect(onlogout).toHaveBeenCalled();
   });
+
+  it('shows phone-only items in the bottom nav but not in the sidebar', () => {
+    render(AppShell, {
+      nav: [
+        { label: 'Sammlung', icon: 'book-open', href: '/' },
+        {
+          label: 'Neues Rezept',
+          shortLabel: 'Neu',
+          icon: 'plus',
+          href: '/recipes/new',
+          section: 'phone'
+        }
+      ],
+      currentPath: '/',
+      user: { name: 'Lars', detail: 'Admin' },
+      children
+    });
+    const [sidebar, bottom] = screen.getAllByRole('navigation', { name: 'Hauptnavigation' });
+    expect(within(sidebar).queryByRole('link', { name: /Neues Rezept/ })).not.toBeInTheDocument();
+    expect(within(bottom).getByRole('link', { name: /Neu/ })).toHaveAttribute(
+      'href',
+      '/recipes/new'
+    );
+  });
 });
