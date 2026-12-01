@@ -6,6 +6,8 @@ import type { Capabilities } from '$lib/api';
 export type SlotId =
   | 'nav.primary'
   | 'recipe.detail.actions'
+  | 'recipe.detail.share'
+  | 'recipe.detail.overlays'
   | 'recipe.detail.tabs'
   | 'recipe.detail.aside'
   | 'recipe.create.sources'

@@ -9,6 +9,13 @@
   import { Card, CardSection } from '$lib/components/ui/card';
   import { Chip } from '$lib/components/ui/chip';
   import { Container } from '$lib/components/ui/container';
+  import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger
+  } from '$lib/components/ui/dropdown-menu';
   import { Grid } from '$lib/components/ui/grid';
   import { Icon } from '$lib/components/ui/icon';
   import { Image } from '$lib/components/ui/image';
@@ -24,7 +31,12 @@
   import FavoriteButton from './favorite-button.svelte';
   import StepText from './step-text.svelte';
   import { hostOf, safeHref } from '$lib/utils/url';
-  import VersionList from './version-list.svelte';
+  import HistoryDialog from './history-dialog.svelte';
+
+  const exports = [
+    { format: 'jsonld', label: 'Als JSON-LD exportieren' },
+    { format: 'md', label: 'Als Markdown exportieren' }
+  ] as const;
 
   type Props = { id: string };
 
@@ -37,6 +49,7 @@
   let error = $state('');
   let notice = $state('');
   let deleteOpen = $state(false);
+  let historyOpen = $state(false);
   let mobileTab = $state('zutaten');
   let request = 0;
 
@@ -145,27 +158,66 @@
         </Stack>
         <Stack direction="row" gap={3} wrap align="center">
           <Button href={cookHref}><Icon name="play" size="sm" />Kochen starten</Button>
-          {#if recipe.is_owner}
-            <Button href={`/recipes/${id}/edit`} variant="outline">
-              <Icon name="pencil" size="sm" />Bearbeiten
-            </Button>
-          {/if}
           <FavoriteButton favorite={recipe.is_favorite} onchange={toggleFavorite} />
-          <Button variant="outline" onclick={duplicate}>
-            <Icon name="copy" size="sm" />Duplizieren
-          </Button>
-          <Button variant="outline" href={api.exporting.one(id, 'jsonld')} download>
-            <Icon name="download" size="sm" />JSON-LD
-          </Button>
-          <Button variant="outline" href={api.exporting.one(id, 'md')} download>
-            <Icon name="download" size="sm" />Markdown
-          </Button>
-          {#if recipe.is_owner}
-            <Button variant="ghost" class="text-destructive" onclick={() => (deleteOpen = true)}>
-              <Icon name="trash" size="sm" />Löschen
-            </Button>
-            <Slot id="recipe.detail.actions" props={{ recipe }} />
-          {/if}
+          <DropdownMenu>
+            <DropdownMenuTrigger>
+              {#snippet child({ props })}
+                <Button variant="outline" {...props}>
+                  <Icon name="share" size="sm" />Teilen
+                </Button>
+              {/snippet}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {#if recipe.is_owner}<Slot id="recipe.detail.share" props={{ recipe }} />{/if}
+              {#each exports as item (item.format)}
+                <DropdownMenuItem>
+                  {#snippet child({ props })}
+                    <Link
+                      variant="plain"
+                      href={api.exporting.one(id, item.format)}
+                      download
+                      {...props}
+                    >
+                      <Icon name="download" class="text-muted-foreground" />{item.label}
+                    </Link>
+                  {/snippet}
+                </DropdownMenuItem>
+              {/each}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger>
+              {#snippet child({ props })}
+                <Button variant="outline" size="icon" aria-label="Weitere Aktionen" {...props}>
+                  <Icon name="more" />
+                </Button>
+              {/snippet}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {#if recipe.is_owner}
+                <DropdownMenuItem>
+                  {#snippet child({ props })}
+                    <Link variant="plain" href={`/recipes/${id}/edit`} {...props}>
+                      <Icon name="pencil" class="text-muted-foreground" />Bearbeiten
+                    </Link>
+                  {/snippet}
+                </DropdownMenuItem>
+              {/if}
+              <DropdownMenuItem onSelect={duplicate}>
+                <Icon name="copy" class="text-muted-foreground" />Duplizieren
+              </DropdownMenuItem>
+              {#if recipe.is_owner}
+                <DropdownMenuItem onSelect={() => (historyOpen = true)}>
+                  <Icon name="history" class="text-muted-foreground" />Verlauf
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={() => (deleteOpen = true)}>
+                  <Icon name="trash" />Löschen
+                </DropdownMenuItem>
+              {/if}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Slot id="recipe.detail.actions" props={{ recipe }} />
         </Stack>
         {#if notice}<Alert>{notice}</Alert>{/if}
       </Stack>
@@ -289,12 +341,17 @@
       {/if}
 
       <Slot id="recipe.detail.aside" props={{ recipe }} />
-
-      {#if recipe.is_owner}
-        <VersionList recipeId={id} versionId={recipe.version_id} onrestored={restored} />
-      {/if}
     </Stack>
 
+    <Slot id="recipe.detail.overlays" props={{ recipe }} />
+    {#if recipe.is_owner}
+      <HistoryDialog
+        bind:open={historyOpen}
+        recipeId={id}
+        versionId={recipe.version_id}
+        onrestored={restored}
+      />
+    {/if}
     <ConfirmDialog
       bind:open={deleteOpen}
       title="Rezept löschen?"

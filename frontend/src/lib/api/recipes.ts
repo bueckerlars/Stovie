@@ -82,7 +82,24 @@ export type RecipeVersion = {
   is_current: boolean;
 };
 
-export type RecipeSort = 'created_desc' | 'title_asc' | 'viewed_desc';
+/** One stored version with its content (owner only). */
+export type RecipeVersionContent = RecipeVersion &
+  Pick<
+    Recipe,
+    | 'description'
+    | 'servings'
+    | 'prep_min'
+    | 'cook_min'
+    | 'ingredients'
+    | 'steps'
+    | 'tags'
+    | 'source_url'
+    | 'source_text'
+    | 'created_by_name'
+  >;
+
+export type RecipeSort =
+  'created_desc' | 'created_asc' | 'title_asc' | 'title_desc' | 'viewed_desc' | 'viewed_asc';
 
 export type RecipeScope = 'all' | 'mine';
 
@@ -141,6 +158,8 @@ export const recipes = {
       body: { favorite }
     }),
   versions: (id: string) => client.request<Page<RecipeVersion>>(`/recipes/${id}/versions`),
+  version: (id: string, versionId: string) =>
+    client.request<RecipeVersionContent>(`/recipes/${id}/versions/${versionId}`),
   restore: (id: string, versionId: string) =>
     client.request<Recipe>(`/recipes/${id}/versions/${versionId}/restore`, { method: 'POST' }),
   addImage: (id: string, file: Blob, name = 'bild.jpg') => {

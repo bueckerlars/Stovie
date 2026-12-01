@@ -28,6 +28,7 @@ export type {
   Visibility,
   RecipeSort,
   RecipeVersion,
+  RecipeVersionContent,
   ScaledLine
 } from './recipes';
 export type { ImportResult } from './importing';

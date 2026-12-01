@@ -51,3 +51,7 @@ export function formatMinutes(minutes: number): string {
   const m = minutes % 60;
   return m ? `${h} Std. ${m} min` : `${h} Std.`;
 }
+
+/** One ingredient as plain text, e.g. "200 g Mehl, gesiebt". */
+export const lineText = (l: DisplayLine) =>
+  [l.quantity, l.unit, l.name].filter(Boolean).join(' ') + (l.note ? `, ${l.note}` : '');
