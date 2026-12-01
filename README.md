@@ -12,7 +12,7 @@ Stovie is a self-hosted recipe hub for one household. Recipes are not static ent
 
 > **Status: 0.1.0 feature-complete, not yet released.** Backend, frontend and the Docker image run end to end (setup, invites, recipes, search, cook view, link import, ZIP export). Remaining before the tag: testing on real devices and the ASVS L1 review (M5).
 
-[Install](docs/installation.md) · [Backup](docs/backup.md) · [Development](docs/development.md) · [Spec](docs/SPEC.md) · [Architecture](docs/architecture.md) · [Decisions](docs/adr/README.md) · [Contributing](CONTRIBUTING.md)
+[Install](docs/installation.md) · [Deployment](docs/deployment.md) · [Backup](docs/backup.md) · [Development](docs/development.md) · [Spec](docs/SPEC.md) · [Architecture](docs/architecture.md) · [Decisions](docs/adr/README.md) · [Contributing](CONTRIBUTING.md)
 
 ## Principles
 

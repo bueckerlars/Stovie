@@ -1,5 +1,7 @@
 # Installation
 
+Quick first install. For production details (proxy, hardening, monitoring, upgrades, checklist) see [deployment.md](deployment.md).
+
 ## Requirements
 
 - Docker with Compose v2, on any host that can run a Linux container (a Raspberry Pi 4 is enough).
@@ -8,9 +10,12 @@
 ## Install
 
 ```sh
-git clone <repo-url> stovie && cd stovie
-cp .env.example .env
+mkdir stovie && cd stovie
+curl -fsSLO https://raw.githubusercontent.com/bueckerlars/Stovie/main/compose.yaml
+curl -fsSL https://raw.githubusercontent.com/bueckerlars/Stovie/main/.env.example -o .env
 ```
+
+(Or clone the repository and use its `compose.yaml` and `.env.example`.)
 
 Edit `.env`:
 
@@ -19,12 +24,16 @@ APP_SECRET_KEY=<output of: openssl rand -hex 32>
 APP_BASE_URL=https://stovie.example.com   # the public origin, exactly as typed in the browser
 ```
 
-Then build and start:
+Then start it. The image `ghcr.io/bueckerlars/stovie` is published for `linux/amd64` and `linux/arm64` (Raspberry Pi 4 and newer). Tags: `0.1.0` (exact), `0.1` (latest patch of that minor) and `latest` (latest stable release). `compose.yaml` pins the exact version.
 
 ```sh
-docker compose up -d --build
+docker compose up -d
 docker compose ps        # "healthy" once the health check passes
 ```
+
+### Build it yourself
+
+Clone the repository, uncomment `build: .` in `compose.yaml` and run `docker compose up -d --build`. The build needs no tools besides Docker.
 
 Open `APP_BASE_URL`. On first run the app shows **Admin-Konto anlegen**: create the admin account there. Everything after that (registration mode, invites, users) is managed in the app.
 
@@ -45,12 +54,16 @@ All settings are environment variables in `.env`, see [.env.example](../.env.exa
 
 ## Update
 
+Set the new version in the `image:` line of `compose.yaml` (or keep `:latest`), then:
+
 ```sh
-git pull && docker compose up -d --build
+docker compose pull && docker compose up -d
 ```
+
+(When building yourself: `git pull && docker compose up -d --build`.)
 
 Database migrations run automatically on startup. Back up first, see [backup.md](backup.md).
 
 ## Single-process mode
 
-The image runs API and health under supervisord. To run them as separate services from the same image, use `command: api` and `command: health` with a shared `/data` volume.
+The image runs API and health under supervisord (installed in the app's virtualenv). To run them as separate services from the same image, use `command: api` and `command: health` with a shared `/data` volume.

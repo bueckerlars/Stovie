@@ -1,7 +1,8 @@
 services:
   stovie:
-    image: stovie:0.1.0 # build locally: docker build -t stovie:0.1.0 .
-    build: .
+    image: ghcr.io/bueckerlars/stovie:0.1.0 # or :latest
+    # To build from source instead, uncomment and run: docker compose up -d --build
+    # build: .
     restart: unless-stopped
     env_file: .env
     ports:
