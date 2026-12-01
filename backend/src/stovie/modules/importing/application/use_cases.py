@@ -41,7 +41,7 @@ class ImportService:
         self._fetcher = fetcher
         self._extractor = extractor
 
-    def preview(self, url: str) -> ImportPreview:
+    def preview(self, url: str, actor: Actor) -> ImportPreview:
         page = self._fetcher.fetch_html(url)
         found: Extracted = self._extractor.extract(page)
         parsed = ingredients.parse_lines([i.raw_text for i in found.draft.ingredients])
@@ -52,7 +52,7 @@ class ImportService:
         ]
         source = normalise_url(url)
         draft = replace(found.draft, ingredients=lines, source_url=source, origin="import_url")
-        return ImportPreview(draft, found.image_url, recipes.find_by_source_url(source))
+        return ImportPreview(draft, found.image_url, recipes.find_by_source_url(source, actor))
 
     def save(self, draft: RecipeDraft, image_url: str | None, actor: Actor) -> SaveResult:
         recipe_id = recipes.create_recipe(replace(draft, origin="import_url"), actor)

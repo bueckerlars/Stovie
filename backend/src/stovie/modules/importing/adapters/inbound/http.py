@@ -131,7 +131,7 @@ def build_router() -> APIRouter:
 
     @router.post("/url")
     def import_url(body: ImportUrlIn, svc: Svc, actor: CurrentActor) -> ImportUrlOut:
-        p = svc.preview(body.url)
+        p = svc.preview(body.url, actor)
         return ImportUrlOut(draft=DraftDto.of(p.draft), image_url=p.image_url, duplicate_of=p.duplicate_of)
 
     @router.post("/save", status_code=201)

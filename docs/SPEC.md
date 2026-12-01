@@ -63,6 +63,7 @@ Jeder Abschnitt nennt das Release, in dem er umgesetzt wird. Was mit **0.1.0** m
 
 ### 3.1 Rezeptverwaltung · **0.1.0**
 - Felder: Titel, Beschreibung, Portionen, Zeiten (Vorbereitung/Kochen), Zutatenliste (Menge, Einheit, Zutat, Notiz), optionale Zutatengruppen („Für den Teig“), Schritte, Tags, Quelle (URL oder Freitext, z. B. „Omas Kochbuch S. 42“), Bild(er), eigene Notiz
+- **Besitz & Sichtbarkeit** (ADR-0017): Jedes Rezept gehört seinem Ersteller und ist **privat** (Standard, nur der Ersteller sieht es) oder **öffentlich** (alle angemeldeten Nutzer der Instanz sehen es, nur lesend). **Nur der Ersteller bearbeitet**: ändern, löschen, Fassung wiederherstellen, Sichtbarkeit ändern, Bilder hochladen und löschen, Links verwalten. Admins haben darüber hinaus keine Rechte an Rezepten (Admin heißt Nutzerverwaltung). Lesende (Ersteller, bei öffentlichen Rezepten jeder Angemeldete) dürfen ansehen, in der Kochansicht öffnen, skalieren, favorisieren und duplizieren; die Kopie ist ein neues privates Rezept des Duplizierenden (ohne die Notiz des Erstellers). Favorit und „zuletzt angesehen“ gelten pro Nutzer. Die eigene Notiz sieht nur der Ersteller, ebenso „Frühere Fassungen“. Ein nicht lesbares Rezept liefert dieselbe 404 wie ein nicht vorhandenes (nie Existenz verraten); ein lesbares, aber fremdes Rezept liefert bei Schreibversuchen 403 `not_owner`. Sammlung, Suche, Tags, Favoriten und „zuletzt angesehen“ zeigen nur Lesbares; die Sammlung lässt sich auf „Meine“ einschränken (`scope=mine`)
 - Anlegen, bearbeiten, duplizieren, löschen (mit Bestätigung). Zutaten- und Schrittliste per Drag & Drop sortierbar. Mehrere Zutatenzeilen können auf einmal eingefügt werden (eine Zeile pro Zutat)
 - Zutaten werden **strukturiert** gespeichert: Ein regelbasierter Parser (Schritt 1 aus 3.1a) zerlegt jede Zeile in Menge, Einheit, Zutatenname und Notiz. Der Name bleibt in 0.1.0 Freitext. Das Mapping auf den Zutatenkatalog kommt in 0.2.0
 - **Sammlung:** Raster- und Listenansicht, Sortierung (zuletzt hinzugefügt, A–Z, zuletzt angesehen), Favoriten
@@ -70,7 +71,8 @@ Jeder Abschnitt nennt das Release, in dem er umgesetzt wird. Was mit **0.1.0** m
 - **Portionen skalieren** in der Ansicht, mit sinnvollem Runden (½, ¼) und Einheiten-Umrechnung bei großen Mengen (1000 g → 1 kg)
 - **Kochansicht:** große Schrift, Schritt für Schritt, Bildschirm bleibt an (Wake Lock), Zutaten abhaken, Zeitangaben in Schritten als Timer antippbar
 - **Fassungen:** Jedes Speichern erzeugt intern eine neue `RecipeVersion` (Grundlage für den Playground). In 0.1.0 zeigt die UI nur eine Liste „Frühere Fassungen“ mit Datum, Bearbeiter und „Wiederherstellen“
-- **Export/Backup:** einzelnes Rezept als JSON-LD oder Markdown, alle Rezepte als ZIP (JSON-LD + Bilder)
+- **Teilen per Link** (ADR-0016): Zu jedem Rezept kann es mehrere Links geben. Art **intern** („Konto nötig“): Öffnen verlangt ein Login auf dieser Instanz; jeder angemeldete Nutzer sieht das Rezept über den Link, auch wenn es privat ist. Art **öffentlich**: jeder mit dem Link, ohne Login, nur lesend. Der Link-Name ist standardmäßig zufällig, optional frei wählbar (3 bis 64 Zeichen, `a-z`, `0-9`, `-`, nicht reserviert, nie wiederverwendbar). Links sind immer nur lesend, eine Berechtigung „Mitarbeiten“ gibt es nicht; bearbeiten kann nur der Ersteller. Verwalten (anlegen, ändern, widerrufen) darf ebenfalls nur der Ersteller. Optional: Bezeichnung und Ablaufdatum; Links lassen sich widerrufen. Gäste sehen weder die Notiz noch die Rezept-ID (die Notiz sieht nur der Ersteller) und die Ansicht zählt nicht als „zuletzt angesehen“. Ungültige, widerrufene, abgelaufene Links und gelöschte Rezepte liefern dieselbe 404. Antworten sind `noindex`, ohne Referrer und nicht cachebar; anonyme Aufrufe sind pro IP ratenbegrenzt
+- **Export/Backup:** einzelnes Rezept als JSON-LD oder Markdown, alle **eigenen** Rezepte als ZIP (JSON-LD + Bilder)
 
 ### 3.1a Zutatennormalisierung (D3: regelbasiert + LLM) · Parser **0.1.0**, Rest 0.2.0
 Ziel: Jede Rezeptzeile wird zu `(Menge, Einheit, Zutat aus dem Katalog, Notiz)`.
@@ -159,13 +161,13 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 **Spätere Adapter:** Home Assistant (`todo.add_item`), offizieller Bring!-Deeplink-Import (setzt eine öffentlich erreichbare Rezept-URL voraus), KitchenOwl, Grocy
 
 ### 3.7 Nutzer, Auth & Registrierung · **0.1.0** (vollständig)
-**Grundsätze:** lokale Accounts (E-Mail + Passwort), ein Haushalt pro Instanz. Alle Nutzer sehen und bearbeiten die gemeinsame Rezeptsammlung. Adminrechte braucht es nur für die Verwaltung.
+**Grundsätze:** lokale Accounts (E-Mail + Passwort), ein Haushalt pro Instanz. Rezepte gehören ihrem Ersteller und sind privat oder öffentlich (3.1, ADR-0017): Nur der Ersteller bearbeitet, öffentliche Rezepte sehen alle Angemeldeten lesend. Adminrechte braucht es nur für die Verwaltung und geben keinen Zugriff auf fremde private Rezepte.
 
 **Rollen**
 | Rolle | Rechte |
 |-------|--------|
-| `admin` | alles + Nutzerverwaltung, Einladungen, Registrierungsmodus (ab 0.4.0 auch Integrationen wie Bring!) |
-| `member` | Rezepte (inkl. Import), eigenes Profil und Passwort (später auch Playground, Einkaufsliste, eigene API-Tokens) |
+| `admin` | wie `member` (keine Sonderrechte an fremden Rezepten) + Nutzerverwaltung, Einladungen, Registrierungsmodus (ab 0.4.0 auch Integrationen wie Bring!) |
+| `member` | eigene Rezepte (inkl. Import, bearbeiten nur eigene), öffentliche Rezepte anderer lesen, duplizieren und favorisieren, eigenes Profil und Passwort (später auch Playground, Einkaufsliste, eigene API-Tokens) |
 
 **Erster Nutzer wird Admin**
 - Gibt es noch keinen Nutzer, zeigt die App beim ersten Aufruf ein **Setup** („Admin-Konto anlegen“). Der Registrierungsmodus spielt dabei keine Rolle
@@ -225,7 +227,7 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 **Nicht in 0.1.0** (kommt später, siehe Release-Plan): jede KI-Funktion und jeder LLM-Aufruf, Import aus Bildern/PDF/Text, Teilen vom Handy, Zutatenkatalog und „Was kann ich kochen?“, Kochprotokolle und Diff, Einkaufsliste und Bring!, API-Tokens, Worker-Prozess, Offline-Lesen in der PWA.
 
 **Grundsätzlich nicht geplant:**
-- Kein öffentliches Teilen/Community, keine Multi-Tenant-SaaS
+- Keine Community-Funktionen (öffentliche Profile, Feeds, Bewertungen), keine Multi-Tenant-SaaS. Teilen per Link ist erlaubt, siehe 3.1 und ADR-0016
 - Keine nativen Apps (iOS/Android), kein Desktop-Client (Electron/Tauri), kein App-Store-Wrapper
 - Kein Offline-Modus für Bearbeitung (nur lesend gecachte Rezepte, siehe 5.4)
 - Keine Nährwertberechnung, kein Meal-Planning, keine eigene Einkaufs-App (die Liste ist nur ein Zwischenschritt zu Bring!; abgehakt wird dort)
@@ -638,7 +640,7 @@ Zielbild: Die Anwendung läuft als **drei getrennte Prozesse** aus demselben Ima
 
 ## 6. Datenmodell (Kern)
 
-**0.1.0:** `User`, `Session`, `RefreshToken`, `Invite`, `AppSetting`, `AuditEvent`, `LoginAttempt`, `Recipe`, `RecipeVersion`, `RecipeIngredient`, `RecipeImage`. Alle anderen Tabellen kommen mit ihren Releases über Alembic-Migrationen dazu.
+**0.1.0:** `User`, `Session`, `RefreshToken`, `Invite`, `AppSetting`, `AuditEvent`, `LoginAttempt`, `Recipe`, `RecipeVersion`, `RecipeIngredient`, `RecipeImage`, `RecipeShare`. Alle anderen Tabellen kommen mit ihren Releases über Alembic-Migrationen dazu.
 
 ```
 User(id, email UNIQUE COLLATE NOCASE, display_name, password_hash, role, is_active,
@@ -654,13 +656,16 @@ AppSetting(key, value)                                                  # u. a. 
 AuditEvent(id, user_id?, type, ip, user_agent, details_json, created_at)
 LoginAttempt(id, key[account|ip], value_hash, attempted_at)             # Rate-Limiting
 Ingredient(id, canonical_name, en_key, aliases[], is_staple)  # 0.2.0 · Zutatenkatalog; en_key = englischer Schlüssel für externe Modelle/Daten
-Recipe(id, title, tags[], source_url, source_text, origin, is_favorite, current_version_id, created_at, deleted_at)
+Recipe(id, title, tags[], source_url, source_text, origin, current_version_id, created_by (Besitzer), visibility[private|public], created_at, deleted_at)
+RecipeUserState(recipe_id, user_id, is_favorite, last_viewed_at)         # pro Nutzer: Favorit, zuletzt angesehen (ADR-0017)
 RecipeVersion(id, recipe_id, version_no, parent_version_id,
               description, servings, prep_min, cook_min,
               steps[], change_summary, created_by, created_at)
 RecipeIngredient(id, version_id, raw_text, quantity, unit, name, note, group, position,
                  ingredient_id?)                                        # ingredient_id ab 0.2.0
 RecipeImage(id, recipe_id, blob_path, mime, width, height, position)
+RecipeShare(id, recipe_id, slug UNIQUE, kind[internal|public], label?,
+            created_by, created_at, expires_at?, revoked_at?)           # Teilen per Link (ADR-0016)
 CookLog(id, version_id, cooked_at, cooked_by, rating, ratings_detail{},   # 0.3.0
         notes, verdict, photos[])
 CookLogDeviation(id, cook_log_id, type, target, before, after, note)   # 0.3.0
@@ -683,19 +688,24 @@ Alle Pfade liegen tatsächlich unter `/api/v1/` und sind nach Modul gruppiert (5
 
 ```
 # ── 0.1.0 ───────────────────────────────────────────────
-GET/POST        /api/recipes                      # Liste mit ?q= (FTS), tags, max_time, favorite, sort, Paging
+GET/POST        /api/recipes                      # Liste mit ?q= (FTS), tags, max_time, favorite, sort, scope=all|mine, Paging; nur Lesbares. POST nimmt optional visibility (Standard private)
 GET/PATCH/DELETE /api/recipes/{id}                # PATCH = neue Version
 POST            /api/recipes/{id}/duplicate
-PUT             /api/recipes/{id}/favorite
+PUT             /api/recipes/{id}/favorite        # pro Nutzer
+PUT             /api/recipes/{id}/visibility      # {visibility: private|public}, nur Ersteller, erzeugt keine Fassung, liefert das Rezept
 GET             /api/recipes/{id}/versions        # „Frühere Fassungen“
 POST            /api/recipes/{id}/versions/{v}/restore
 POST/DELETE     /api/recipes/{id}/images[/{img}]  # Upload (multipart), Reihenfolge per PATCH
 GET             /api/media/{id}                   # authentifizierte Bildauslieferung
+GET/POST        /api/recipes/{id}/shares          # Links verwalten (nur Ersteller; sonst 403 not_owner bzw. 404); Fehler: slug_taken, slug_invalid, slug_reserved, expires_in_past
+PATCH/DELETE    /api/recipes/{id}/shares/{share}  # Bezeichnung, Ablauf ändern / widerrufen (kind und slug unveränderlich)
+GET             /api/shares/{slug}[?servings=N]   # öffentlich, Login optional; intern ohne Login → 401 login_required, sonst gleiche 404
+GET             /api/shares/{slug}/media/{img}    # Bild nur, wenn es zum geteilten Rezept gehört
 POST            /api/ingredients/parse            # Zeilen → Menge/Einheit/Name/Notiz (Formular-Vorschau)
 POST            /api/import/url                   # {url} → RecipeDraft (nur schema.org, synchron)
-GET             /api/tags
+GET             /api/tags                         # nur Tags lesbarer Rezepte
 GET             /api/export/{id}?format=jsonld|md
-GET             /api/export/all                   # ZIP (mit stovie_export_version)
+GET             /api/export/all                   # ZIP der eigenen Rezepte (mit stovie_export_version)
 GET             /api/system/capabilities          # aktive Module und Funktionen; ab 0.2.0 auch KI an/aus, Vision, Modelle (ohne Keys)
 
 # Auth

@@ -9,7 +9,7 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
-from stovie.modules.recipes.domain.model import Origin
+from stovie.modules.recipes.domain.model import Origin, Visibility
 
 
 class Sort(StrEnum):
@@ -18,6 +18,11 @@ class Sort(StrEnum):
     CREATED_DESC = "created_desc"
     TITLE_ASC = "title_asc"
     VIEWED_DESC = "viewed_desc"
+
+
+class Scope(StrEnum):
+    ALL = "all"  # own recipes plus other people's public ones
+    MINE = "mine"
 
 
 class ExportFormat(StrEnum):
@@ -55,6 +60,7 @@ class RecipeDraft:
     note: str | None = None
     origin: str = Origin.MANUAL
     change_summary: str | None = None
+    visibility: Visibility = Visibility.PRIVATE
 
 
 @dataclass(frozen=True)
@@ -64,6 +70,7 @@ class RecipeQuery:
     max_time: int | None = None
     favorite: bool | None = None
     sort: Sort = Sort.CREATED_DESC
+    scope: Scope = Scope.ALL
 
 
 @dataclass(frozen=True)
@@ -79,6 +86,9 @@ class ListItem:
     created_at: datetime
     cover_image_id: UUID | None
     sort_key: str  # opaque value of the active sort, for the cursor
+    created_by: UUID
+    visibility: Visibility
+    created_by_name: str | None = None
 
 
 @dataclass(frozen=True)

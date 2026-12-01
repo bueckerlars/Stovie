@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
@@ -17,6 +18,11 @@ MAX_TITLE = 200
 class Origin(StrEnum):
     MANUAL = "manual"
     IMPORT_URL = "import_url"
+
+
+class Visibility(StrEnum):
+    PRIVATE = "private"  # only the owner
+    PUBLIC = "public"  # readable by every logged-in user of the instance
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,7 +68,8 @@ class RecipeVersion:
 
 @dataclass
 class Recipe:
-    """Identity and flags; title, tags and source are copies of the current version (see `Content`)."""
+    """Identity and flags; title, tags and source are copies of the current version (see `Content`).
+    `is_favorite` and `last_viewed_at` belong to the viewer the recipe was loaded for, not to the recipe."""
 
     id: UUID
     title: str
@@ -73,8 +80,13 @@ class Recipe:
     is_favorite: bool
     current_version_id: UUID
     created_at: datetime
+    created_by: UUID  # the owner: the only one who may change the recipe (ADR-0017)
+    visibility: Visibility = Visibility.PRIVATE
     deleted_at: datetime | None = None
     last_viewed_at: datetime | None = None
+
+    def readable_by(self, user_id: UUID) -> bool:
+        return self.created_by == user_id or self.visibility is Visibility.PUBLIC
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +107,7 @@ class RecipeView:
     recipe: Recipe
     version: RecipeVersion
     images: list[RecipeImage] = field(default_factory=list)
+    owner_name: str | None = None  # filled by the service for responses
 
 
 def clean_title(title: str) -> str:
@@ -151,3 +164,93 @@ def reordered(images: list[RecipeImage], order: list[UUID]) -> list[RecipeImage]
             "Die Reihenfolge muss alle Bilder genau einmal enthalten.", code="invalid_order"
         )
     return [replace(by_id[i], position=n) for n, i in enumerate(order)]
+
+
+# --- share links --------------------------------------------------------------------------------------
+
+MAX_LABEL = 80
+_SLUG = re.compile(r"[a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])")
+# Words the SPA or the API own as first path segments.
+RESERVED_SLUGS = frozenset(
+    [
+        "api",
+        "s",
+        "admin",
+        "login",
+        "logout",
+        "setup",
+        "register",
+        "reset",
+        "recipes",
+        "media",
+        "health",
+        "internal",
+        "static",
+        "_app",
+        "share",
+        "shares",
+        "settings",
+        "account",
+        "invite",
+        "users",
+        "me",
+        "auth",
+        "export",
+        "tags",
+        "import",
+        "system",
+        "assets",
+        "favicon",
+        "robots",
+        "sitemap",
+    ]
+)
+
+
+class ShareKind(StrEnum):
+    INTERNAL = "internal"  # opening needs a login on this instance
+    PUBLIC = "public"  # anyone with the link
+
+
+@dataclass(frozen=True, slots=True)
+class RecipeShare:
+    id: UUID
+    recipe_id: UUID
+    slug: str
+    kind: ShareKind
+    label: str | None
+    created_by: UUID
+    created_at: datetime
+    expires_at: datetime | None = None
+    revoked_at: datetime | None = None
+
+    def is_active(self, now: datetime) -> bool:
+        return self.revoked_at is None and (self.expires_at is None or self.expires_at > now)
+
+
+def clean_slug(slug: str) -> str:
+    if not _SLUG.fullmatch(slug):
+        raise ValidationFailed(
+            "Der Link-Name braucht 3 bis 64 Zeichen: Kleinbuchstaben, Ziffern und Bindestriche.",
+            code="slug_invalid",
+        )
+    if slug in RESERVED_SLUGS:
+        raise ValidationFailed("Dieser Link-Name ist reserviert.", code="slug_reserved")
+    return slug
+
+
+def clean_label(label: str | None) -> str | None:
+    label = (label or "").strip() or None
+    if label and len(label) > MAX_LABEL:
+        raise ValidationFailed("Die Bezeichnung ist zu lang.", code="label_too_long")
+    return label
+
+
+def clean_expiry(expires_at: datetime | None, now: datetime) -> datetime | None:
+    if expires_at is None:
+        return None
+    if expires_at.tzinfo is None:  # a naive time is taken as UTC
+        expires_at = expires_at.replace(tzinfo=UTC)
+    if expires_at <= now:
+        raise ValidationFailed("Das Ablaufdatum liegt in der Vergangenheit.", code="expires_in_past")
+    return expires_at

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import datetime
 from uuid import UUID
 
 from stovie.modules.recipes.application.dto import ListItem, ProcessedImage, RecipeQuery
@@ -23,7 +24,7 @@ class FakeRepo:
         self.recipes[view.recipe.id] = view
         self.add_version(view.version)
 
-    def get(self, recipe_id: UUID) -> RecipeView | None:
+    def get(self, recipe_id: UUID, viewer: UUID | None = None) -> RecipeView | None:
         v = self.recipes.get(recipe_id)
         if v is None or v.recipe.deleted_at:
             return None
@@ -58,17 +59,32 @@ class FakeRepo:
     def get_image(self, image_id: UUID) -> RecipeImage | None:
         return self.images.get(image_id)
 
-    def find_by_source_url(self, url: str) -> UUID | None:
-        return next((r for r, v in self.recipes.items() if v.recipe.source_url == url), None)
+    def set_favorite(self, recipe_id: UUID, user_id: UUID, favorite: bool) -> None:
+        self.recipes[recipe_id].recipe.is_favorite = favorite
 
-    def search(self, query: RecipeQuery, limit: int, after: tuple[str, UUID] | None) -> list[ListItem]:
+    def mark_viewed(self, recipe_id: UUID, user_id: UUID, at: datetime) -> None:
+        self.recipes[recipe_id].recipe.last_viewed_at = at
+
+    def find_by_source_url(self, url: str, viewer: UUID) -> UUID | None:
+        return next(
+            (
+                r
+                for r, v in self.recipes.items()
+                if v.recipe.source_url == url and v.recipe.readable_by(viewer)
+            ),
+            None,
+        )
+
+    def search(
+        self, query: RecipeQuery, viewer: UUID, limit: int, after: tuple[str, UUID] | None
+    ) -> list[ListItem]:
         return []
 
-    def tag_counts(self) -> list[tuple[str, int]]:
+    def tag_counts(self, viewer: UUID) -> list[tuple[str, int]]:
         return []
 
-    def all_ids(self) -> list[UUID]:
-        return list(self.recipes)
+    def owned_ids(self, owner: UUID) -> list[UUID]:
+        return [i for i, v in self.recipes.items() if v.recipe.created_by == owner]
 
 
 class FakeUow:

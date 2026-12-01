@@ -1,6 +1,6 @@
 # ADR-0015: Recipe data gaps in the 0.1.0 spec
 
-- Status: accepted
+- Status: accepted (favourite and last viewed made per user by ADR-0017)
 - Date: 2026-11-30
 
 ## Decision

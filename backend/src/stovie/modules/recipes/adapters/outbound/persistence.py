@@ -31,20 +31,23 @@ from sqlalchemy import (
     select,
     update,
 )
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Mapped, Session, mapped_column, sessionmaker
 
 from stovie.modules.recipes.adapters.outbound.search import fts, match_expression
-from stovie.modules.recipes.application.dto import ListItem, RecipeQuery, Sort
+from stovie.modules.recipes.application.dto import ListItem, RecipeQuery, Scope, Sort
 from stovie.modules.recipes.domain.model import (
     Content,
     IngredientLine,
     Recipe,
     RecipeImage,
+    RecipeShare,
     RecipeVersion,
     RecipeView,
+    ShareKind,
+    Visibility,
 )
-from stovie.platform.kernel.errors import NotFoundError
+from stovie.platform.kernel.errors import ConflictError, NotFoundError
 from stovie.platform.kernel.events import EventBus
 from stovie.platform.kernel.ids import uuid7
 from stovie.platform.persistence import Base
@@ -81,6 +84,7 @@ class DecimalText(TypeDecorator[Decimal]):
 
 class RecipeRow(Base):
     __tablename__ = "recipes"
+    __table_args__ = (Index("ix_recipes_created_by_visibility", "created_by", "visibility"),)
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
     title_key: Mapped[str] = mapped_column(String(200))  # sort key: case and accents folded
@@ -88,10 +92,20 @@ class RecipeRow(Base):
     source_url: Mapped[str | None] = mapped_column(String(2048), nullable=True, index=True)
     source_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     origin: Mapped[str] = mapped_column(String(16))
-    is_favorite: Mapped[bool] = mapped_column(Boolean, default=False)
     current_version_id: Mapped[UUID] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    created_by: Mapped[UUID] = mapped_column(Uuid)  # the owner (nullable only in the database, see migration)
+    visibility: Mapped[str] = mapped_column(String(16), server_default="private")  # enum as text
     deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+
+
+class RecipeUserStateRow(Base):
+    """What one user keeps about a recipe they can read: favourite flag and last viewed."""
+
+    __tablename__ = "recipe_user_state"
+    recipe_id: Mapped[UUID] = mapped_column(ForeignKey("recipes.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    is_favorite: Mapped[bool] = mapped_column(Boolean, default=False)
     last_viewed_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
 
 
@@ -145,6 +159,19 @@ class RecipeImageRow(Base):
     position: Mapped[int] = mapped_column(Integer)
 
 
+class RecipeShareRow(Base):
+    __tablename__ = "recipe_shares"
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    recipe_id: Mapped[UUID] = mapped_column(ForeignKey("recipes.id", ondelete="CASCADE"), index=True)
+    slug: Mapped[str] = mapped_column(String(64), unique=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    label: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_by: Mapped[UUID] = mapped_column(Uuid)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    expires_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+
+
 def _title_key(title: str) -> str:
     folded = unicodedata.normalize("NFKD", title.casefold())
     return "".join(c for c in folded if not unicodedata.combining(c))
@@ -175,11 +202,17 @@ def _version(r: RecipeVersionRow, lines: list[RecipeIngredientRow]) -> RecipeVer
     )
 
 
-def _recipe(r: RecipeRow) -> Recipe:
+def _recipe(r: RecipeRow, state: RecipeUserStateRow | None) -> Recipe:
     return Recipe(
-        r.id, r.title, list(r.tags), r.source_url, r.source_text, r.origin, r.is_favorite,
-        r.current_version_id, r.created_at, r.deleted_at, r.last_viewed_at,
+        r.id, r.title, list(r.tags), r.source_url, r.source_text, r.origin,
+        state is not None and state.is_favorite, r.current_version_id, r.created_at, r.created_by,
+        Visibility(r.visibility), r.deleted_at, None if state is None else state.last_viewed_at,
     )  # fmt: skip
+
+
+def _readable(viewer: UUID) -> Any:
+    """SQL twin of `Recipe.readable_by`."""
+    return or_(RecipeRow.created_by == viewer, RecipeRow.visibility == Visibility.PUBLIC)
 
 
 # Sort whitelist: enum -> (key expression, descending). Never built from request text.
@@ -187,7 +220,7 @@ _EPOCH = ""  # never viewed sorts after everything viewed
 _SORTS: dict[Sort, tuple[Any, bool]] = {
     Sort.CREATED_DESC: (cast(RecipeRow.created_at, String), True),
     Sort.TITLE_ASC: (RecipeRow.title_key, False),
-    Sort.VIEWED_DESC: (func.coalesce(cast(RecipeRow.last_viewed_at, String), _EPOCH), True),
+    Sort.VIEWED_DESC: (func.coalesce(cast(RecipeUserStateRow.last_viewed_at, String), _EPOCH), True),
 }
 
 
@@ -205,14 +238,27 @@ class SqlRecipeRepository:
         self.s.add(
             RecipeRow(
                 id=r.id, title=r.title, title_key=_title_key(r.title), tags=r.tags, source_url=r.source_url,
-                source_text=r.source_text, origin=r.origin, is_favorite=r.is_favorite,
-                current_version_id=r.current_version_id, created_at=r.created_at,
+                source_text=r.source_text, origin=r.origin, current_version_id=r.current_version_id,
+                created_at=r.created_at, created_by=r.created_by, visibility=r.visibility,
             )
         )  # fmt: skip
         self.s.flush()
         self.add_version(view.version)
 
-    def get(self, recipe_id: UUID) -> RecipeView | None:
+    def _state(self, recipe_id: UUID, user_id: UUID) -> RecipeUserStateRow:
+        row = self.s.get(RecipeUserStateRow, (recipe_id, user_id))
+        if row is None:
+            row = RecipeUserStateRow(recipe_id=recipe_id, user_id=user_id, is_favorite=False)
+            self.s.add(row)
+        return row
+
+    def set_favorite(self, recipe_id: UUID, user_id: UUID, favorite: bool) -> None:
+        self._state(recipe_id, user_id).is_favorite = favorite
+
+    def mark_viewed(self, recipe_id: UUID, user_id: UUID, at: datetime) -> None:
+        self._state(recipe_id, user_id).last_viewed_at = at
+
+    def get(self, recipe_id: UUID, viewer: UUID | None = None) -> RecipeView | None:
         row = self._row(recipe_id)
         if row is None:
             return None
@@ -227,7 +273,8 @@ class SqlRecipeRepository:
             .where(RecipeImageRow.recipe_id == recipe_id)
             .order_by(RecipeImageRow.position)
         )
-        return RecipeView(_recipe(row), _version(v, lines), [_image(i) for i in images])
+        state = None if viewer is None else self.s.get(RecipeUserStateRow, (recipe_id, viewer))
+        return RecipeView(_recipe(row, state), _version(v, lines), [_image(i) for i in images])
 
     def update_recipe(self, view: RecipeView) -> None:
         r, row = view.recipe, self._row(view.recipe.id)
@@ -235,8 +282,8 @@ class SqlRecipeRepository:
             raise NotFoundError()
         row.title, row.title_key, row.tags = r.title, _title_key(r.title), r.tags
         row.source_url, row.source_text = r.source_url, r.source_text
-        row.is_favorite, row.current_version_id = r.is_favorite, r.current_version_id
-        row.deleted_at, row.last_viewed_at = r.deleted_at, r.last_viewed_at
+        row.current_version_id, row.visibility = r.current_version_id, r.visibility
+        row.deleted_at = r.deleted_at
 
     def add_version(self, v: RecipeVersion) -> None:
         c = v.content
@@ -313,21 +360,25 @@ class SqlRecipeRepository:
         ).first()
         return None if row is None else _image(row)
 
-    def find_by_source_url(self, url: str) -> UUID | None:
+    def find_by_source_url(self, url: str, viewer: UUID) -> UUID | None:
         return self.s.scalars(
             select(RecipeRow.id)
-            .where(RecipeRow.source_url == url, RecipeRow.deleted_at.is_(None))
+            .where(RecipeRow.source_url == url, RecipeRow.deleted_at.is_(None), _readable(viewer))
             .order_by(RecipeRow.id)
             .limit(1)
         ).first()
 
-    def search(self, query: RecipeQuery, limit: int, after: tuple[str, UUID] | None) -> list[ListItem]:
-        R, V = RecipeRow, RecipeVersionRow
+    def search(
+        self, query: RecipeQuery, viewer: UUID, limit: int, after: tuple[str, UUID] | None
+    ) -> list[ListItem]:
+        R, V, S = RecipeRow, RecipeVersionRow, RecipeUserStateRow
         key, desc = _SORTS[query.sort]
         stmt = (
-            select(R, V, key.label("sort_key"))
+            select(R, V, S.is_favorite, key.label("sort_key"))
             .join(V, V.id == R.current_version_id)
+            .outerjoin(S, and_(S.recipe_id == R.id, S.user_id == viewer))
             .where(R.deleted_at.is_(None))
+            .where(R.created_by == viewer if query.scope is Scope.MINE else _readable(viewer))
         )
         if query.q is not None:
             expr = match_expression(query.q)
@@ -342,7 +393,8 @@ class SqlRecipeRepository:
             total = func.coalesce(V.prep_min, 0) + func.coalesce(V.cook_min, 0)
             stmt = stmt.where(or_(V.prep_min.is_not(None), V.cook_min.is_not(None)), total <= query.max_time)
         if query.favorite is not None:
-            stmt = stmt.where(R.is_favorite == query.favorite)
+            fav = func.coalesce(S.is_favorite, False)
+            stmt = stmt.where(fav == query.favorite)
         if after is not None:
             k, rid = after
             beyond = (key < k, R.id < rid) if desc else (key > k, R.id > rid)
@@ -366,33 +418,89 @@ class SqlRecipeRepository:
                 id=r.RecipeRow.id, title=r.RecipeRow.title, description=r.RecipeVersionRow.description,
                 servings=r.RecipeVersionRow.servings, prep_min=r.RecipeVersionRow.prep_min,
                 cook_min=r.RecipeVersionRow.cook_min, tags=list(r.RecipeRow.tags),
-                is_favorite=r.RecipeRow.is_favorite, created_at=r.RecipeRow.created_at,
+                is_favorite=bool(r.is_favorite), created_at=r.RecipeRow.created_at,
                 cover_image_id=covers.get(r.RecipeRow.id), sort_key=r.sort_key,
+                created_by=r.RecipeRow.created_by, visibility=Visibility(r.RecipeRow.visibility),
             )
             for r in rows
         ]  # fmt: skip
 
-    def tag_counts(self) -> list[tuple[str, int]]:
+    def tag_counts(self, viewer: UUID) -> list[tuple[str, int]]:
         je = func.json_each(RecipeRow.tags).table_valued("value", joins_implicitly=True)
         count = func.count()
         rows = self.s.execute(
             select(je.c.value, count)
-            .where(RecipeRow.deleted_at.is_(None))
+            .where(RecipeRow.deleted_at.is_(None), _readable(viewer))
             .group_by(je.c.value)
             .order_by(count.desc(), je.c.value)
         )
         return [(v, n) for v, n in rows]
 
-    def all_ids(self) -> list[UUID]:
+    def owned_ids(self, owner: UUID) -> list[UUID]:
         return list(
-            self.s.scalars(select(RecipeRow.id).where(RecipeRow.deleted_at.is_(None)).order_by(RecipeRow.id))
+            self.s.scalars(
+                select(RecipeRow.id)
+                .where(RecipeRow.deleted_at.is_(None), RecipeRow.created_by == owner)
+                .order_by(RecipeRow.id)
+            )
         )
+
+
+def _share(r: RecipeShareRow) -> RecipeShare:
+    return RecipeShare(
+        r.id, r.recipe_id, r.slug, ShareKind(r.kind), r.label,
+        r.created_by, r.created_at, r.expires_at, r.revoked_at,
+    )  # fmt: skip
+
+
+class SqlShareRepository:
+    def __init__(self, session: Session) -> None:
+        self.s = session
+
+    def add(self, share: RecipeShare) -> None:
+        self.s.add(
+            RecipeShareRow(
+                id=share.id, recipe_id=share.recipe_id, slug=share.slug, kind=share.kind,
+                label=share.label, created_by=share.created_by,
+                created_at=share.created_at, expires_at=share.expires_at, revoked_at=share.revoked_at,
+            )
+        )  # fmt: skip
+        try:
+            self.s.flush()
+        except IntegrityError:  # lost a race against a concurrent create with the same slug
+            raise ConflictError("Dieser Link-Name ist schon vergeben.", code="slug_taken") from None
+
+    def update(self, share: RecipeShare) -> None:
+        row = self.s.get(RecipeShareRow, share.id)
+        if row is None:
+            raise NotFoundError()
+        row.label = share.label
+        row.expires_at, row.revoked_at = share.expires_at, share.revoked_at
+
+    def get(self, recipe_id: UUID, share_id: UUID) -> RecipeShare | None:
+        row = self.s.scalars(
+            select(RecipeShareRow).where(RecipeShareRow.id == share_id, RecipeShareRow.recipe_id == recipe_id)
+        ).first()
+        return None if row is None else _share(row)
+
+    def by_slug(self, slug: str) -> RecipeShare | None:
+        row = self.s.scalars(select(RecipeShareRow).where(RecipeShareRow.slug == slug)).first()
+        return None if row is None else _share(row)
+
+    def for_recipe(self, recipe_id: UUID) -> list[RecipeShare]:
+        rows = self.s.scalars(
+            select(RecipeShareRow)
+            .where(RecipeShareRow.recipe_id == recipe_id)
+            .order_by(RecipeShareRow.created_at.desc(), RecipeShareRow.id.desc())
+        )
+        return [_share(r) for r in rows]
 
 
 class SqlRecipesUow(SqlAlchemyUnitOfWork):
     def __init__(self, session_factory: sessionmaker[Session], bus: EventBus) -> None:
         super().__init__(session_factory, bus)
         self.recipes = SqlRecipeRepository(self.session)
+        self.shares = SqlShareRepository(self.session)
 
 
 class FtsIndex:

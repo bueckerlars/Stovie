@@ -13,6 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from stovie.platform.http.security import SECURITY_HEADERS
 from stovie.platform.kernel.errors import (
     ConflictError,
+    ForbiddenError,
     NotFoundError,
     RateLimitedError,
     StovieError,
@@ -24,6 +25,7 @@ log = structlog.get_logger()
 
 _STATUS: list[tuple[type[StovieError], int]] = [
     (NotFoundError, 404),
+    (ForbiddenError, 403),
     (ValidationFailed, 422),
     (ConflictError, 409),
     (UnauthenticatedError, 401),

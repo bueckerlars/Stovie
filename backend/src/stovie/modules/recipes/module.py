@@ -10,8 +10,10 @@ from sqlalchemy.orm import Session, sessionmaker
 from stovie.modules.identity.api import UserDirectory
 from stovie.modules.recipes import api
 from stovie.modules.recipes.adapters.inbound.http import build_routers
+from stovie.modules.recipes.adapters.inbound.shares_http import build_share_routers
 from stovie.modules.recipes.adapters.outbound.images import PillowImageProcessor
 from stovie.modules.recipes.adapters.outbound.persistence import FtsIndex, SqlRecipesUow
+from stovie.modules.recipes.application.shares import ShareService
 from stovie.modules.recipes.application.use_cases import RecipeService
 from stovie.modules.recipes.events import RecipeCreated, RecipeDeleted, RecipeRestored, RecipeVersionCreated
 from stovie.platform.health.model import HealthCheck
@@ -38,11 +40,23 @@ class RecipesModule:
             ids=container.ids,
         )
         container.provide(RecipeService, service)
+        container.provide(
+            ShareService,
+            ShareService(
+                uow=lambda: SqlRecipesUow(sessions, container.bus),
+                recipes=service,
+                blobs=container.get(BlobStorage),
+                names=container.get(UserDirectory),
+                clock=container.clock,
+                ids=container.ids,
+                base_url=container.settings.app_base_url,
+            ),
+        )
         api._service = service
         self._index = FtsIndex(sessions)
 
     def routers(self) -> list[APIRouter]:
-        return build_routers()
+        return [*build_routers(), *build_share_routers()]
 
     def event_handlers(self) -> list[Subscription]:
         index = self._index
@@ -58,4 +72,4 @@ class RecipesModule:
         return []
 
     def capabilities(self, settings: Any) -> dict[str, bool]:
-        return {}
+        return {"recipes.share": True}

@@ -1,5 +1,5 @@
-"""Recipe use cases. Everything is household-shared, so being authenticated is the only authorization
-(the router has already required an actor); `by` is stored as the editor."""
+"""Recipe use cases. Authorization lives here (ADR-0017): a recipe is readable by its owner, and by every
+logged-in user when public; only the owner changes it. See `access.py`."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from typing import Any
 from uuid import UUID
 
 from stovie.modules.ingredients import api as ingredients
+from stovie.modules.recipes.application.access import Actor, owned, readable
 from stovie.modules.recipes.application.dto import (
     ExportFormat,
     IngredientInput,
@@ -38,6 +39,7 @@ from stovie.modules.recipes.domain.model import (
     RecipeImage,
     RecipeVersion,
     RecipeView,
+    Visibility,
     apply_changes,
     clean_tags,
     clean_title,
@@ -137,6 +139,8 @@ class RecipeService:
             is_favorite=False,
             current_version_id=version_id,
             created_at=now,
+            created_by=by,
+            visibility=draft.visibility,
         )
         with self._uow() as uow:
             uow.recipes.add(RecipeView(recipe, version))
@@ -144,11 +148,11 @@ class RecipeService:
             uow.commit()
         return recipe_id
 
-    def update(self, recipe_id: UUID, changes: dict[str, Any], by: UUID) -> RecipeView:
-        """PATCH: replaces the given fields and always writes a new version."""
-        summary = changes.get("change_summary")
+    def update(self, recipe_id: UUID, changes: dict[str, Any], actor: Actor) -> RecipeView:
+        """PATCH: replaces the given fields and always writes a new version. Owner only."""
+        summary, by = changes.get("change_summary"), actor.id
         with self._uow() as uow:
-            view = self._get(uow, recipe_id)
+            view = owned(uow, recipe_id, actor)
             r = view.recipe
             content = {k: changes[k] for k in _CONTENT_KEYS if k in changes}
             if "title" in changes:
@@ -168,12 +172,13 @@ class RecipeService:
                 RecipeVersionCreated(recipe_id=r.id, version_id=version.id, version_no=version.version_no)
             )
             uow.commit()
-            return RecipeView(r, version, view.images)
+            return self._named(RecipeView(r, version, view.images))
 
-    def restore(self, recipe_id: UUID, version_id: UUID, by: UUID) -> RecipeView:
-        """Copies an old version into a new one; history is never rewritten."""
+    def restore(self, recipe_id: UUID, version_id: UUID, actor: Actor) -> RecipeView:
+        """Copies an old version into a new one; history is never rewritten. Owner only."""
+        by = actor.id
         with self._uow() as uow:
-            view = self._get(uow, recipe_id)
+            view = owned(uow, recipe_id, actor)
             old = uow.recipes.get_version(recipe_id, version_id)
             if old is None:
                 raise NotFoundError()
@@ -188,7 +193,7 @@ class RecipeService:
                 RecipeRestored(recipe_id=recipe_id, version_id=version.id, restored_from_version_id=old.id)
             )
             uow.commit()
-            return RecipeView(view.recipe, version, view.images)
+            return self._named(RecipeView(view.recipe, version, view.images))
 
     def _new_version(
         self, uow: RecipesUow, view: RecipeView, content: Content, summary: str | None, by: UUID
@@ -210,10 +215,12 @@ class RecipeService:
         uow.recipes.update_recipe(view)
         return version
 
-    def duplicate(self, recipe_id: UUID, by: UUID) -> UUID:
+    def duplicate(self, recipe_id: UUID, actor: Actor) -> UUID:
+        """A private copy owned by the actor; the owner's private note stays behind."""
         with self._uow() as uow:
-            src = self._get(uow, recipe_id)
-        r = src.recipe
+            src = readable(uow, recipe_id, actor)
+        r, by = src.recipe, actor.id
+        keep = _CONTENT_KEYS if r.created_by == by else _CONTENT_KEYS - {"note"}
         new_id = self.create(
             RecipeDraft(
                 title=f"{r.title} (Kopie)"[:200],
@@ -223,7 +230,7 @@ class RecipeService:
                 origin=r.origin,
                 change_summary=f"Kopie von „{r.title}“"[:300],
                 ingredients=[IngredientInput(**asdict(i)) for i in src.version.content.ingredients],
-                **{k: getattr(src.version.content, k) for k in _CONTENT_KEYS if k != "ingredients"},
+                **{k: getattr(src.version.content, k) for k in keep if k != "ingredients"},
             ),
             by,
         )
@@ -231,16 +238,25 @@ class RecipeService:
             self._store_image(new_id, self._blobs.get(img.blob_path), img.mime, img.width, img.height)
         return new_id
 
-    def set_favorite(self, recipe_id: UUID, favorite: bool) -> None:
+    def set_favorite(self, recipe_id: UUID, favorite: bool, actor: Actor) -> None:
+        """Per user: favouriting someone else's public recipe changes nothing for its owner."""
         with self._uow() as uow:
-            view = self._get(uow, recipe_id)
-            view.recipe.is_favorite = favorite
-            uow.recipes.update_recipe(view)
+            readable(uow, recipe_id, actor)
+            uow.recipes.set_favorite(recipe_id, actor.id, favorite)
             uow.commit()
 
-    def delete(self, recipe_id: UUID) -> None:
+    def set_visibility(self, recipe_id: UUID, visibility: Visibility, actor: Actor) -> RecipeView:
+        """Owner only. Not a content change, so no new version."""
         with self._uow() as uow:
-            view = self._get(uow, recipe_id)
+            view = owned(uow, recipe_id, actor)
+            view.recipe.visibility = visibility
+            uow.recipes.update_recipe(view)
+            uow.commit()
+            return self._named(view)
+
+    def delete(self, recipe_id: UUID, actor: Actor) -> None:
+        with self._uow() as uow:
+            view = owned(uow, recipe_id, actor)
             view.recipe.deleted_at = self._clock.now()
             uow.recipes.update_recipe(view)
             uow.collect(RecipeDeleted(recipe_id=recipe_id))
@@ -248,11 +264,12 @@ class RecipeService:
 
     # --- images -----------------------------------------------------------------------------------
 
-    def add_image(self, recipe_id: UUID, data: bytes) -> RecipeImage:
-        if len(data) > MAX_IMAGE_BYTES:
-            raise ValidationFailed("Das Bild ist größer als 15 MB.", code="image_too_large")
+    def add_image(self, recipe_id: UUID, data: bytes, actor: Actor) -> RecipeImage:
         with self._uow() as uow:
-            if len(self._get(uow, recipe_id).images) >= MAX_IMAGES:
+            view = owned(uow, recipe_id, actor)  # before anything about the payload is revealed
+            if len(data) > MAX_IMAGE_BYTES:
+                raise ValidationFailed("Das Bild ist größer als 15 MB.", code="image_too_large")
+            if len(view.images) >= MAX_IMAGES:
                 raise ValidationFailed(f"Maximal {MAX_IMAGES} Bilder pro Rezept.", code="too_many_images")
         p = self._images.process(data)
         return self._store_image(recipe_id, p.data, p.mime, p.width, p.height)
@@ -270,9 +287,9 @@ class RecipeService:
             raise
         return image
 
-    def delete_image(self, recipe_id: UUID, image_id: UUID) -> None:
+    def delete_image(self, recipe_id: UUID, image_id: UUID, actor: Actor) -> None:
         with self._uow() as uow:
-            view = self._get(uow, recipe_id)
+            view = owned(uow, recipe_id, actor)
             image = next((i for i in view.images if i.id == image_id), None)
             if image is None:
                 raise NotFoundError()
@@ -282,18 +299,19 @@ class RecipeService:
             uow.commit()
         self._blobs.delete(image.blob_path)
 
-    def reorder_images(self, recipe_id: UUID, order: list[UUID]) -> list[RecipeImage]:
+    def reorder_images(self, recipe_id: UUID, order: list[UUID], actor: Actor) -> list[RecipeImage]:
         with self._uow() as uow:
-            images = reordered(self._get(uow, recipe_id).images, order)
+            images = reordered(owned(uow, recipe_id, actor).images, order)
             uow.recipes.save_image_order(images)
             uow.commit()
         return images
 
-    def media(self, image_id: UUID) -> tuple[bytes, str]:
+    def media(self, image_id: UUID, actor: Actor) -> tuple[bytes, str]:
         with self._uow() as uow:
             image = uow.recipes.get_image(image_id)
-        if image is None:
-            raise NotFoundError()
+            if image is None:
+                raise NotFoundError()
+            readable(uow, image.recipe_id, actor)
         try:
             return self._blobs.get(image.blob_path), image.mime
         except KeyError:
@@ -307,14 +325,18 @@ class RecipeService:
             raise NotFoundError()
         return view
 
-    def get(self, recipe_id: UUID, *, mark_viewed: bool = False) -> RecipeView:
+    def _named(self, view: RecipeView) -> RecipeView:
+        name = self._names.display_names({view.recipe.created_by}).get(view.recipe.created_by)
+        return replace(view, owner_name=name)
+
+    def get(self, recipe_id: UUID, actor: Actor, *, mark_viewed: bool = False) -> RecipeView:
         with self._uow() as uow:
-            view = self._get(uow, recipe_id)
+            view = readable(uow, recipe_id, actor)
             if mark_viewed:
-                view.recipe.last_viewed_at = self._clock.now()
-                uow.recipes.update_recipe(view)
+                now = view.recipe.last_viewed_at = self._clock.now()
+                uow.recipes.mark_viewed(recipe_id, actor.id, now)
                 uow.commit()
-            return view
+            return self._named(view)
 
     def scaled(self, view: RecipeView, servings: int) -> list[ScaledLine]:
         base = view.version.content.servings
@@ -323,9 +345,10 @@ class RecipeService:
         factor = Decimal(servings) / Decimal(base)
         return [scale_line(i, factor) for i in view.version.content.ingredients]
 
-    def versions(self, recipe_id: UUID) -> list[VersionInfo]:
+    def versions(self, recipe_id: UUID, actor: Actor) -> list[VersionInfo]:
+        """History is the owner's: readers see only the current version."""
         with self._uow() as uow:
-            view = self._get(uow, recipe_id)
+            view = owned(uow, recipe_id, actor)
             versions = uow.recipes.versions(recipe_id)
         names = self._names.display_names({v.created_by for v in versions})
         return [
@@ -336,32 +359,41 @@ class RecipeService:
             for v in versions
         ]  # fmt: skip
 
-    def search(self, query: RecipeQuery, limit: int, after: tuple[str, UUID] | None) -> list[ListItem]:
+    def search(
+        self, query: RecipeQuery, limit: int, after: tuple[str, UUID] | None, actor: Actor
+    ) -> list[ListItem]:
         with self._uow() as uow:
-            return uow.recipes.search(query, limit + 1, after)
+            rows = uow.recipes.search(query, actor.id, limit + 1, after)
+        names = self._names.display_names({r.created_by for r in rows})
+        return [replace(r, created_by_name=names.get(r.created_by)) for r in rows]
 
-    def tags(self) -> list[tuple[str, int]]:
+    def tags(self, actor: Actor) -> list[tuple[str, int]]:
         with self._uow() as uow:
-            return uow.recipes.tag_counts()
+            return uow.recipes.tag_counts(actor.id)
 
-    def find_by_source_url(self, url: str) -> UUID | None:
+    def find_by_source_url(self, url: str, actor: Actor) -> UUID | None:
         with self._uow() as uow:
-            return uow.recipes.find_by_source_url(url)
+            return uow.recipes.find_by_source_url(url, actor.id)
 
     # --- export -----------------------------------------------------------------------------------
 
-    def export_one(self, recipe_id: UUID, fmt: ExportFormat) -> ExportFile:
-        view = self.get(recipe_id)
+    def export_one(self, recipe_id: UUID, fmt: ExportFormat, actor: Actor) -> ExportFile:
+        view = self.get(recipe_id, actor)
+        if view.recipe.created_by != actor.id:  # the note is the owner's
+            view = replace(
+                view, version=replace(view.version, content=replace(view.version.content, note=None))
+            )
         name = slug(view.recipe.title)
         if fmt is ExportFormat.MD:
             return ExportFile(to_markdown(view).encode(), "text/markdown; charset=utf-8", f"{name}.md")
         data = json.dumps(to_jsonld(view), ensure_ascii=False, indent=2).encode()
         return ExportFile(data, "application/ld+json", f"{name}.jsonld")
 
-    def export_all(self) -> ExportFile:
-        """One ZIP in memory: recipes/*.jsonld, images/<recipe>/<n>.<ext>, manifest.json (homelab scale)."""
+    def export_all(self, actor: Actor) -> ExportFile:
+        """The actor's OWN recipes as one ZIP in memory: recipes/*.jsonld, images/<recipe>/<n>.<ext>,
+        manifest.json (homelab scale)."""
         with self._uow() as uow:
-            views = [v for i in uow.recipes.all_ids() if (v := uow.recipes.get(i))]
+            views = [v for i in uow.recipes.owned_ids(actor.id) if (v := uow.recipes.get(i, actor.id))]
         buf = io.BytesIO()
         entries = []
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:

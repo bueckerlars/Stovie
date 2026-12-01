@@ -2,7 +2,7 @@
 
 recipe_id = create_recipe(RecipeDraft(title="…", ingredients=[IngredientInput(raw_text="200 g Mehl")]), actor)
 add_image_from_bytes(recipe_id, image_bytes, actor)
-existing = find_by_source_url(url)
+existing = find_by_source_url(url, actor)
 """
 
 from __future__ import annotations
@@ -31,9 +31,10 @@ def create_recipe(draft: RecipeDraft, actor: Actor) -> UUID:
 
 
 def add_image_from_bytes(recipe_id: UUID, data: bytes, actor: Actor) -> UUID:
-    """Validates and re-encodes like an upload (15 MB, 10 per recipe). Raises ValidationFailed."""
-    return _svc().add_image(recipe_id, data).id
+    """Validates and re-encodes like an upload (15 MB, 10 per recipe). Raises ValidationFailed. Owner only."""
+    return _svc().add_image(recipe_id, data, actor).id
 
 
-def find_by_source_url(url: str) -> UUID | None:
-    return _svc().find_by_source_url(url)
+def find_by_source_url(url: str, actor: Actor) -> UUID | None:
+    """Only recipes the actor may read count."""
+    return _svc().find_by_source_url(url, actor)

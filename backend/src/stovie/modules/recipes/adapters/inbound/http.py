@@ -18,11 +18,12 @@ from stovie.modules.recipes.application.dto import (
     RecipeDraft,
     RecipeQuery,
     ScaledLine,
+    Scope,
     Sort,
     VersionInfo,
 )
 from stovie.modules.recipes.application.use_cases import MAX_IMAGE_BYTES, RecipeService
-from stovie.modules.recipes.domain.model import IngredientLine, Origin, RecipeImage, RecipeView
+from stovie.modules.recipes.domain.model import IngredientLine, Origin, RecipeImage, RecipeView, Visibility
 from stovie.platform.http.app import API_PREFIX, get_container
 from stovie.platform.http.paging import Page, PageParams, decode_cursor, make_page, page_params
 from stovie.platform.kernel.container import Container
@@ -90,12 +91,13 @@ class RecipeIn(Req):
     note: str | None = Field(None, max_length=5000)
     origin: Origin = Origin.MANUAL
     change_summary: str | None = Field(None, max_length=300)
+    visibility: Visibility = Visibility.PRIVATE
 
     def to_draft(self) -> RecipeDraft:
         return RecipeDraft(
             self.title, self.description, self.servings, self.prep_min, self.cook_min,
             [i.to_input() for i in self.ingredients], self.steps, self.tags, self.source_url,
-            self.source_text, self.note, self.origin, self.change_summary,
+            self.source_text, self.note, self.origin, self.change_summary, self.visibility,
         )  # fmt: skip
 
 
@@ -124,6 +126,10 @@ class RecipePatchIn(Req):
 
 class FavoriteIn(Req):
     favorite: bool
+
+
+class VisibilityIn(Req):
+    visibility: Visibility
 
 
 class ImageOrderIn(Req):
@@ -196,23 +202,29 @@ class RecipeOut(BaseModel):
     source_text: str | None
     note: str | None
     origin: str
-    is_favorite: bool
+    is_favorite: bool  # the viewer's own
     created_at: datetime
-    last_viewed_at: datetime | None
+    last_viewed_at: datetime | None  # the viewer's own
+    visibility: Visibility
+    is_owner: bool
+    created_by_name: str | None
     version_id: UUID
     version_no: int
     images: list[ImageOut]
 
     @classmethod
-    def of(cls, v: RecipeView, scaled: list[ScaledLine] | None = None) -> RecipeOut:
+    def of(cls, v: RecipeView, viewer: UUID, scaled: list[ScaledLine] | None = None) -> RecipeOut:
         r, c = v.recipe, v.version.content
+        owner = r.created_by == viewer
         return cls(
             id=r.id, title=r.title, description=c.description, servings=c.servings, prep_min=c.prep_min,
             cook_min=c.cook_min, ingredients=[IngredientOut.of(i) for i in c.ingredients],
             scaled_ingredients=None if scaled is None else [ScaledOut.of(s) for s in scaled],
-            steps=list(c.steps), tags=r.tags, source_url=r.source_url, source_text=r.source_text, note=c.note,
+            steps=list(c.steps), tags=r.tags, source_url=r.source_url, source_text=r.source_text,
+            note=c.note if owner else None,  # the note is the owner's
             origin=r.origin, is_favorite=r.is_favorite, created_at=r.created_at,
-            last_viewed_at=r.last_viewed_at,
+            last_viewed_at=r.last_viewed_at, visibility=r.visibility, is_owner=owner,
+            created_by_name=v.owner_name,
             version_id=v.version.id, version_no=v.version.version_no,
             images=[ImageOut.of(i) for i in v.images],
         )  # fmt: skip
@@ -229,13 +241,17 @@ class RecipeListItem(BaseModel):
     is_favorite: bool
     created_at: datetime
     cover_image_url: str | None
+    visibility: Visibility
+    is_owner: bool
+    created_by_name: str | None
 
     @classmethod
-    def of(cls, i: ListItem) -> RecipeListItem:
+    def of(cls, i: ListItem, viewer: UUID) -> RecipeListItem:
         return cls(
             id=i.id, title=i.title, description=i.description, servings=i.servings, prep_min=i.prep_min,
             cook_min=i.cook_min, tags=i.tags, is_favorite=i.is_favorite, created_at=i.created_at,
             cover_image_url=None if i.cover_image_id is None else f"{API_PREFIX}/media/{i.cover_image_id}",
+            visibility=i.visibility, is_owner=i.created_by == viewer, created_by_name=i.created_by_name,
         )  # fmt: skip
 
 
@@ -282,6 +298,7 @@ def _recipes_router() -> APIRouter:
 
     @router.get("")
     def list_recipes(
+        actor: CurrentActor,
         svc: Svc,
         params: Annotated[PageParams, Depends(page_params)],
         q: Annotated[str | None, Query(max_length=200)] = None,
@@ -289,62 +306,72 @@ def _recipes_router() -> APIRouter:
         max_time: Annotated[int | None, Query(ge=0, le=100_000)] = None,
         favorite: bool | None = None,
         sort: Sort = Sort.CREATED_DESC,
+        scope: Scope = Scope.ALL,
     ) -> Page[RecipeListItem]:
-        query = RecipeQuery(q, tags or [], max_time, favorite, sort)
-        rows = svc.search(query, params.limit, _after(params.cursor))
+        query = RecipeQuery(q, tags or [], max_time, favorite, sort, scope)
+        rows = svc.search(query, params.limit, _after(params.cursor), actor)
         page = make_page(rows, params.limit, lambda i: {"k": i.sort_key, "id": i.id.hex})
-        return Page(items=[RecipeListItem.of(i) for i in page.items], next_cursor=page.next_cursor)
+        return Page(items=[RecipeListItem.of(i, actor.id) for i in page.items], next_cursor=page.next_cursor)
 
     @router.post("", status_code=201)
     def create(body: RecipeIn, actor: CurrentActor, svc: Svc) -> RecipeOut:
-        return RecipeOut.of(svc.get(svc.create(body.to_draft(), actor.id)))
+        return RecipeOut.of(svc.get(svc.create(body.to_draft(), actor.id), actor), actor.id)
 
     @router.get("/{recipe_id}")
     def detail(
-        recipe_id: UUID, svc: Svc, servings: Annotated[int | None, Query(ge=1, le=1000)] = None
+        recipe_id: UUID,
+        actor: CurrentActor,
+        svc: Svc,
+        servings: Annotated[int | None, Query(ge=1, le=1000)] = None,
     ) -> RecipeOut:
-        view = svc.get(recipe_id, mark_viewed=True)
-        return RecipeOut.of(view, None if servings is None else svc.scaled(view, servings))
+        view = svc.get(recipe_id, actor, mark_viewed=True)
+        return RecipeOut.of(view, actor.id, None if servings is None else svc.scaled(view, servings))
 
     @router.patch("/{recipe_id}")
     def patch(recipe_id: UUID, body: RecipePatchIn, actor: CurrentActor, svc: Svc) -> RecipeOut:
-        return RecipeOut.of(svc.update(recipe_id, body.changes(), actor.id))
+        return RecipeOut.of(svc.update(recipe_id, body.changes(), actor), actor.id)
 
     @router.delete("/{recipe_id}", status_code=204)
     def delete(recipe_id: UUID, actor: CurrentActor, svc: Svc) -> Response:
-        svc.delete(recipe_id)
+        svc.delete(recipe_id, actor)
         return Response(status_code=204)
 
     @router.post("/{recipe_id}/duplicate", status_code=201)
     def duplicate(recipe_id: UUID, actor: CurrentActor, svc: Svc) -> RecipeOut:
-        return RecipeOut.of(svc.get(svc.duplicate(recipe_id, actor.id)))
+        return RecipeOut.of(svc.get(svc.duplicate(recipe_id, actor), actor), actor.id)
 
     @router.put("/{recipe_id}/favorite")
-    def favorite(recipe_id: UUID, body: FavoriteIn, svc: Svc) -> FavoriteOut:
-        svc.set_favorite(recipe_id, body.favorite)
+    def favorite(recipe_id: UUID, body: FavoriteIn, actor: CurrentActor, svc: Svc) -> FavoriteOut:
+        svc.set_favorite(recipe_id, body.favorite, actor)
         return FavoriteOut(id=recipe_id, is_favorite=body.favorite)
 
+    @router.put("/{recipe_id}/visibility")
+    def visibility(recipe_id: UUID, body: VisibilityIn, actor: CurrentActor, svc: Svc) -> RecipeOut:
+        return RecipeOut.of(svc.set_visibility(recipe_id, body.visibility, actor), actor.id)
+
     @router.get("/{recipe_id}/versions")
-    def versions(recipe_id: UUID, svc: Svc) -> Page[VersionOut]:
-        return Page(items=[VersionOut.of(v) for v in svc.versions(recipe_id)])
+    def versions(recipe_id: UUID, actor: CurrentActor, svc: Svc) -> Page[VersionOut]:
+        return Page(items=[VersionOut.of(v) for v in svc.versions(recipe_id, actor)])
 
     @router.post("/{recipe_id}/versions/{version_id}/restore")
     def restore(recipe_id: UUID, version_id: UUID, actor: CurrentActor, svc: Svc) -> RecipeOut:
-        return RecipeOut.of(svc.restore(recipe_id, version_id, actor.id))
+        return RecipeOut.of(svc.restore(recipe_id, version_id, actor), actor.id)
 
     @router.post("/{recipe_id}/images", status_code=201)
-    def add_image(recipe_id: UUID, svc: Svc, file: Annotated[UploadFile, File()]) -> ImageOut:
+    def add_image(
+        recipe_id: UUID, actor: CurrentActor, svc: Svc, file: Annotated[UploadFile, File()]
+    ) -> ImageOut:
         data = file.file.read(MAX_IMAGE_BYTES + 1)  # never more than the limit into memory
-        return ImageOut.of(svc.add_image(recipe_id, data))
+        return ImageOut.of(svc.add_image(recipe_id, data, actor))
 
     @router.delete("/{recipe_id}/images/{image_id}", status_code=204)
-    def delete_image(recipe_id: UUID, image_id: UUID, svc: Svc) -> Response:
-        svc.delete_image(recipe_id, image_id)
+    def delete_image(recipe_id: UUID, image_id: UUID, actor: CurrentActor, svc: Svc) -> Response:
+        svc.delete_image(recipe_id, image_id, actor)
         return Response(status_code=204)
 
     @router.patch("/{recipe_id}/images")
-    def reorder_images(recipe_id: UUID, body: ImageOrderIn, svc: Svc) -> list[ImageOut]:
-        return [ImageOut.of(i) for i in svc.reorder_images(recipe_id, body.order)]
+    def reorder_images(recipe_id: UUID, body: ImageOrderIn, actor: CurrentActor, svc: Svc) -> list[ImageOut]:
+        return [ImageOut.of(i) for i in svc.reorder_images(recipe_id, body.order, actor)]
 
     return router
 
@@ -353,8 +380,8 @@ def _media_router() -> APIRouter:
     router = APIRouter(prefix="/media", tags=["recipes"])
 
     @router.get("/{image_id}")
-    def media(image_id: UUID, svc: Svc) -> Response:
-        data, mime = svc.media(image_id)
+    def media(image_id: UUID, actor: CurrentActor, svc: Svc) -> Response:
+        data, mime = svc.media(image_id, actor)
         return Response(
             data,
             media_type=mime,
@@ -372,8 +399,8 @@ def _tags_router() -> APIRouter:
     router = APIRouter(prefix="/tags", tags=["recipes"])
 
     @router.get("")
-    def tags(svc: Svc) -> Page[TagOut]:
-        return Page(items=[TagOut(name=n, count=c) for n, c in svc.tags()])
+    def tags(actor: CurrentActor, svc: Svc) -> Page[TagOut]:
+        return Page(items=[TagOut(name=n, count=c) for n, c in svc.tags(actor)])
 
     return router
 
@@ -389,12 +416,14 @@ def _export_router() -> APIRouter:
         )
 
     @router.get("/all")  # before /{recipe_id}
-    def export_all(svc: Svc) -> Response:
-        return respond(svc.export_all())
+    def export_all(actor: CurrentActor, svc: Svc) -> Response:
+        return respond(svc.export_all(actor))
 
     @router.get("/{recipe_id}")
-    def export_one(recipe_id: UUID, svc: Svc, format: ExportFormat = ExportFormat.JSONLD) -> Response:
-        return respond(svc.export_one(recipe_id, format))
+    def export_one(
+        recipe_id: UUID, actor: CurrentActor, svc: Svc, format: ExportFormat = ExportFormat.JSONLD
+    ) -> Response:
+        return respond(svc.export_one(recipe_id, format, actor))
 
     return router
 

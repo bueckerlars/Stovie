@@ -21,6 +21,14 @@ class NotFoundError(StovieError):
     title = "Not found"
 
 
+class ForbiddenError(StovieError):
+    """The resource is visible to the actor but may not be changed. Use `NotFoundError` where even its
+    existence must stay hidden."""
+
+    code = "forbidden"
+    title = "Forbidden"
+
+
 class ValidationFailed(StovieError):
     code = "validation_error"
     title = "Validation failed"
