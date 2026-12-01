@@ -40,7 +40,7 @@
   <DialogPrimitive.Content bind:ref class={cn(sheetVariants({ side }), className)} {...rest}>
     {@render children?.()}
     <DialogPrimitive.Close
-      class="absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+      class="absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
     >
       <Icon name="x" />
       <span class="sr-only">{closeLabel}</span>

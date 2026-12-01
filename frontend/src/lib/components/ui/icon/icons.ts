@@ -34,7 +34,17 @@ import Trash from '@lucide/svelte/icons/trash';
 import Globe from '@lucide/svelte/icons/globe';
 import Lock from '@lucide/svelte/icons/lock';
 import Bell from '@lucide/svelte/icons/bell';
+import Share from '@lucide/svelte/icons/share';
+import Ellipsis from '@lucide/svelte/icons/ellipsis';
+import History from '@lucide/svelte/icons/history';
+import SortDesc from '@lucide/svelte/icons/arrow-down-wide-narrow';
+import SortAsc from '@lucide/svelte/icons/arrow-up-narrow-wide';
 export const icons = {
+  share: Share,
+  'sort-desc': SortDesc,
+  'sort-asc': SortAsc,
+  more: Ellipsis,
+  history: History,
   'chevron-down': ChevronDown,
   bell: Bell,
   globe: Globe,

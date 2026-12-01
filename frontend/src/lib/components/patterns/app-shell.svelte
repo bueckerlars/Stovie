@@ -80,7 +80,7 @@
       {#if user}
         <DropdownMenu>
           <DropdownMenuTrigger
-            class="flex items-center gap-3 rounded-md border-t border-border px-2 py-3 text-left hover:bg-muted data-[state=open]:bg-muted"
+            class="flex items-center gap-3 rounded-md border-t border-border px-2 py-3 text-left hover:bg-accent data-[state=open]:bg-accent"
           >
             <Avatar name={user.name} />
             <span class="flex min-w-0 flex-1 flex-col">
@@ -89,7 +89,11 @@
             </span>
             <Icon name="chevron-down" size="sm" class="text-muted-foreground" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="start">
+          <DropdownMenuContent
+            side="top"
+            align="start"
+            class="w-(--bits-dropdown-menu-anchor-width)"
+          >
             {#each accountItems as item (item.href)}
               <DropdownMenuItem>
                 {#snippet child({ props })}

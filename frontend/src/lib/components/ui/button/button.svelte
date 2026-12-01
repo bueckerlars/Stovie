@@ -6,9 +6,9 @@
     variants: {
       variant: {
         primary: 'bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover',
-        secondary: 'bg-muted text-foreground hover:shadow-sm',
+        secondary: 'bg-accent text-foreground hover:shadow-sm',
         outline: 'border-input bg-card text-foreground hover:shadow-sm',
-        ghost: 'bg-transparent text-foreground hover:bg-muted',
+        ghost: 'bg-transparent text-foreground hover:bg-accent',
         plum: 'bg-plum-soft text-plum-soft-foreground hover:shadow-sm',
         destructive: 'bg-destructive text-destructive-foreground hover:shadow-sm'
       },

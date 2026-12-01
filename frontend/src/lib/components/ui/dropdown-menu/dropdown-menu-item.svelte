@@ -3,15 +3,22 @@
   import { cn } from '$lib/utils';
 
   // Pass `child` to render a link (href navigation) instead of a div.
-  type Props = DropdownMenuPrimitive.ItemProps;
+  type Props = DropdownMenuPrimitive.ItemProps & { variant?: 'default' | 'destructive' };
 
-  let { class: className, ref = $bindable(null), children, ...rest }: Props = $props();
+  let {
+    class: className,
+    ref = $bindable(null),
+    variant = 'default',
+    children,
+    ...rest
+  }: Props = $props();
 </script>
 
 <DropdownMenuPrimitive.Item
   bind:ref
+  data-variant={variant}
   class={cn(
-    'flex h-11 cursor-pointer items-center gap-3 rounded-sm px-3 text-body-sm font-semibold text-foreground outline-none data-[highlighted]:bg-muted',
+    "relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-body-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:data-[highlighted]:bg-destructive/10 data-[variant=destructive]:data-[highlighted]:text-destructive pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 data-[variant=destructive]:[&_svg]:text-destructive [&_svg:not([class*='text-'])]:text-muted-foreground",
     className
   )}
   {...rest}
