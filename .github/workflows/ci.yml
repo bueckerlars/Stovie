@@ -3,6 +3,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+    inputs:
+      docker:
+        description: Also run the image build check (the release builds the image itself)
+        type: boolean
+        default: true
 
 jobs:
   backend:
@@ -38,6 +44,7 @@ jobs:
       - run: npm run build
 
   docker:
+    if: inputs.docker != false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
