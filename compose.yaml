@@ -5,8 +5,8 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "8000:8000"
-      - "127.0.0.1:8081:8081" # health, never expose publicly
+      - "${STOVIE_PORT:-8000}:8000"
+      - "127.0.0.1:${STOVIE_HEALTH_PORT:-8081}:8081" # health, never expose publicly
     volumes:
       - stovie-data:/data
     read_only: true
