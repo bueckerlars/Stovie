@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '../../../test-utils/a11y';
 import { api, type Recipe, type RecipeVersion, type RecipeVersionContent } from '$lib/api';
 import { capabilities } from '../capabilities.svelte';
+import { goto } from '$app/navigation';
+import { collectionFilters } from './collection-state.svelte';
 import RecipeDetail from './recipe-detail.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -180,5 +182,56 @@ describe('history dialog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Jetzt wiederherstellen' }));
     expect(restore).toHaveBeenCalledWith('r1', 'v1');
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+describe('recipe detail header', () => {
+  it('actions cluster: primary start link and three named icon buttons', async () => {
+    await open(recipe());
+    expect(screen.getByRole('link', { name: 'Kochen starten' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Als Favorit markieren' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    expect(screen.getByRole('button', { name: 'Teilen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Weitere Aktionen' })).toBeInTheDocument();
+    await expectNoA11yViolations(document.body);
+  });
+
+  it('owner sees visibility and source host; non-owner sees author and no owner items', async () => {
+    await open(recipe({ source_url: 'https://www.chefkoch.de/rezepte/1' }));
+    expect(screen.getByText('Privat')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /chefkoch\.de/ })[0]).toHaveAttribute(
+      'rel',
+      'noopener noreferrer'
+    );
+  });
+
+  it('non-owner: von <name>, no visibility', async () => {
+    await open(recipe({ is_owner: false }));
+    expect(screen.getByText('von Anna')).toBeInTheDocument();
+    expect(screen.queryByText('Privat')).not.toBeInTheDocument();
+  });
+
+  it('shows only the facts that have a value', async () => {
+    await open(recipe({ prep_min: 10, cook_min: null, servings: 2 }));
+    const terms = screen.getAllByRole('term').map((t) => t.textContent);
+    expect(terms).toEqual(['Gesamt', 'Vorbereitung', 'Portionen']);
+  });
+
+  it('no facts strip and no lead toggle without data', async () => {
+    await open(recipe({ prep_min: null, cook_min: null, servings: null as never }));
+    expect(screen.queryAllByRole('term')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Mehr anzeigen' })).not.toBeInTheDocument();
+  });
+
+  it('tags collapse after 5, expand with +N, and filter the collection', async () => {
+    const tags = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    const user = await open(recipe({ tags }));
+    expect(screen.queryByRole('button', { name: /Tag f filtern/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '2 weitere Tags anzeigen' }));
+    await user.click(screen.getByRole('button', { name: 'Sammlung nach Tag f filtern' }));
+    expect(collectionFilters.tags).toEqual(['f']);
+    expect(goto).toHaveBeenCalledWith('/');
   });
 });

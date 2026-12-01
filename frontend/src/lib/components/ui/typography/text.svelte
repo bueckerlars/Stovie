@@ -3,7 +3,7 @@
   import { cn } from '$lib/utils';
 
   type Props = HTMLAttributes<HTMLElement> & {
-    as?: 'p' | 'span' | 'div' | 'small';
+    as?: 'p' | 'span' | 'div' | 'small' | 'dt' | 'dd';
     variant?: 'body' | 'lg' | 'sm' | 'label' | 'caption' | 'mono' | 'cook';
     tone?: 'default' | 'muted' | 'primary' | 'herb' | 'destructive';
   };

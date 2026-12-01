@@ -1,13 +1,11 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { api, errorMessage, type Recipe } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
-  import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
   import { Card, CardSection } from '$lib/components/ui/card';
-  import { Chip } from '$lib/components/ui/chip';
   import { Container } from '$lib/components/ui/container';
   import {
     DropdownMenu,
@@ -28,6 +26,7 @@
   import { formatDateTime } from '$lib/utils';
   import Slot from '../slot.svelte';
   import { displayLines, formatMinutes } from '$lib/utils/display';
+  import { collectionFilters } from './collection-state.svelte';
   import FavoriteButton from './favorite-button.svelte';
   import StepText from './step-text.svelte';
   import { hostOf, safeHref } from '$lib/utils/url';
@@ -52,6 +51,29 @@
   let historyOpen = $state(false);
   let mobileTab = $state('zutaten');
   let request = 0;
+  let leadEl = $state<HTMLElement>();
+  let expanded = $state(false);
+  let overflows = $state(false);
+  let tagsExpanded = $state(false);
+
+  const iconBtn = 'size-10 rounded-full';
+  const tagClass =
+    'h-auto rounded-full bg-muted px-3 py-1 text-body-sm font-normal text-muted-foreground hover:bg-accent';
+
+  // Measure the clamped lead; only the collapsed state can tell whether text is cut off.
+  $effect(() => {
+    void recipe?.description;
+    if (expanded) return;
+    void tick().then(() => {
+      const el = leadEl?.firstElementChild;
+      overflows = !!el && el.scrollHeight > el.clientHeight + 1;
+    });
+  });
+
+  function filterByTag(tag: string) {
+    collectionFilters.tags = [tag];
+    void goto(resolve('/'));
+  }
 
   async function load(want?: number) {
     const mine = ++request;
@@ -118,6 +140,19 @@
 
   const lines = $derived(recipe ? displayLines(recipe) : []);
   const sourceHref = $derived(safeHref(recipe?.source_url));
+  const metaVisible = $derived(
+    !!recipe && (recipe.is_owner || !!recipe.created_by_name || !!sourceHref)
+  );
+  const facts = $derived.by(() => {
+    if (!recipe) return [];
+    const { prep_min: prep, cook_min: cook, servings: n } = recipe;
+    return [
+      { label: 'Gesamt', value: prep || cook ? formatMinutes((prep ?? 0) + (cook ?? 0)) : '' },
+      { label: 'Vorbereitung', value: prep ? formatMinutes(prep) : '' },
+      { label: 'Kochen', value: cook ? formatMinutes(cook) : '' },
+      { label: 'Portionen', value: n ? String(n) : '' }
+    ].filter((f) => f.value);
+  });
   const cookHref = $derived(
     `/recipes/${id}/cook${servings && servings !== baseServings ? `?servings=${servings}` : ''}`
   );
@@ -136,89 +171,144 @@
         <Link href="/" class="inline-flex w-fit items-center gap-1.5 text-body-sm">
           <Icon name="arrow-left" size="sm" />Sammlung
         </Link>
-        <Heading variant="display">{recipe.title}</Heading>
-        <Stack direction="row" gap={3} wrap align="center">
-          {#if recipe.is_owner}
-            <Badge variant={recipe.visibility === 'public' ? 'herb' : 'default'}>
-              <Icon name={recipe.visibility === 'public' ? 'globe' : 'lock'} size="sm" />
-              {recipe.visibility === 'public' ? 'Öffentlich' : 'Privat'}
-            </Badge>
-          {:else if recipe.created_by_name}
-            <Text as="span" variant="sm" tone="muted">von {recipe.created_by_name}</Text>
+        <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-6">
+          <Heading variant="h1" class="text-balance md:col-start-1">{recipe.title}</Heading>
+          {#if recipe.description}
+            <div bind:this={leadEl} class="max-w-prose md:col-span-2">
+              <Text
+                as="div"
+                tone="muted"
+                class={`whitespace-pre-line ${expanded ? '' : 'line-clamp-3'}`}
+              >
+                {recipe.description}
+              </Text>
+              {#if overflows || expanded}
+                <Button
+                  variant="ghost"
+                  class="mt-1 h-auto px-0 text-body-sm text-primary hover:bg-transparent"
+                  aria-expanded={expanded}
+                  onclick={() => (expanded = !expanded)}
+                >
+                  {expanded ? 'Weniger' : 'Mehr anzeigen'}
+                </Button>
+              {/if}
+            </div>
           {/if}
-          {#if recipe.prep_min || recipe.cook_min}
-            <Text as="span" variant="sm" tone="muted" class="flex items-center gap-1.5">
-              <Icon name="clock" size="sm" />
-              {#if recipe.prep_min}{formatMinutes(recipe.prep_min)} Vorbereitung{/if}
-              {#if recipe.prep_min && recipe.cook_min}·{/if}
-              {#if recipe.cook_min}{formatMinutes(recipe.cook_min)} Kochen{/if}
+          {#if metaVisible}
+            <Text
+              as="div"
+              variant="sm"
+              tone="muted"
+              class="flex flex-wrap items-center gap-x-2 gap-y-1 md:col-span-2"
+            >
+              {#if recipe.is_owner}
+                <span class="inline-flex items-center gap-1.5">
+                  <Icon name={recipe.visibility === 'public' ? 'globe' : 'lock'} size="sm" />
+                  {recipe.visibility === 'public' ? 'Öffentlich' : 'Privat'}
+                </span>
+              {:else if recipe.created_by_name}
+                <span>von {recipe.created_by_name}</span>
+              {/if}
+              {#if sourceHref}
+                {#if recipe.is_owner || recipe.created_by_name}<span aria-hidden="true">
+                    ·
+                  </span>{/if}
+                <Link
+                  variant="plain"
+                  href={sourceHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1.5 hover:underline"
+                >
+                  {hostOf(sourceHref)}<Icon name="external-link" size="sm" />
+                </Link>
+              {/if}
             </Text>
           {/if}
-          {#each recipe.tags as tag (tag)}<Chip>{tag}</Chip>{/each}
-        </Stack>
-        <Stack direction="row" gap={3} wrap align="center">
-          <Button href={cookHref}><Icon name="play" size="sm" />Kochen starten</Button>
-          <FavoriteButton favorite={recipe.is_favorite} onchange={toggleFavorite} />
-          <DropdownMenu>
-            <DropdownMenuTrigger>
-              {#snippet child({ props })}
-                <Button variant="outline" {...props}>
-                  <Icon name="share" size="sm" />Teilen
-                </Button>
-              {/snippet}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {#if recipe.is_owner}<Slot id="recipe.detail.share" props={{ recipe }} />{/if}
-              {#each exports as item (item.format)}
-                <DropdownMenuItem>
-                  {#snippet child({ props })}
-                    <Link
-                      variant="plain"
-                      href={api.exporting.one(id, item.format)}
-                      download
-                      {...props}
-                    >
-                      <Icon name="download" class="text-muted-foreground" />{item.label}
-                    </Link>
-                  {/snippet}
+          <div class="flex items-center gap-2 md:col-start-2 md:row-start-1 md:mt-1 md:self-start">
+            <Button href={cookHref} class="h-10 flex-1 md:flex-none">
+              <Icon name="play" size="sm" />Kochen starten
+            </Button>
+            <FavoriteButton
+              favorite={recipe.is_favorite}
+              onchange={toggleFavorite}
+              class={iconBtn}
+            />
+            <DropdownMenu>
+              <DropdownMenuTrigger>
+                {#snippet child({ props })}
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    class={iconBtn}
+                    aria-label="Teilen"
+                    title="Teilen"
+                    {...props}
+                  >
+                    <Icon name="share" />
+                  </Button>
+                {/snippet}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {#if recipe.is_owner}<Slot id="recipe.detail.share" props={{ recipe }} />{/if}
+                {#each exports as item (item.format)}
+                  <DropdownMenuItem>
+                    {#snippet child({ props })}
+                      <Link
+                        variant="plain"
+                        href={api.exporting.one(id, item.format)}
+                        download
+                        {...props}
+                      >
+                        <Icon name="download" class="text-muted-foreground" />{item.label}
+                      </Link>
+                    {/snippet}
+                  </DropdownMenuItem>
+                {/each}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger>
+                {#snippet child({ props })}
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    class={iconBtn}
+                    aria-label="Weitere Aktionen"
+                    title="Weitere Aktionen"
+                    {...props}
+                  >
+                    <Icon name="more" />
+                  </Button>
+                {/snippet}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {#if recipe.is_owner}
+                  <DropdownMenuItem>
+                    {#snippet child({ props })}
+                      <Link variant="plain" href={`/recipes/${id}/edit`} {...props}>
+                        <Icon name="pencil" class="text-muted-foreground" />Bearbeiten
+                      </Link>
+                    {/snippet}
+                  </DropdownMenuItem>
+                {/if}
+                <DropdownMenuItem onSelect={duplicate}>
+                  <Icon name="copy" class="text-muted-foreground" />Duplizieren
                 </DropdownMenuItem>
-              {/each}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger>
-              {#snippet child({ props })}
-                <Button variant="outline" size="icon" aria-label="Weitere Aktionen" {...props}>
-                  <Icon name="more" />
-                </Button>
-              {/snippet}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {#if recipe.is_owner}
-                <DropdownMenuItem>
-                  {#snippet child({ props })}
-                    <Link variant="plain" href={`/recipes/${id}/edit`} {...props}>
-                      <Icon name="pencil" class="text-muted-foreground" />Bearbeiten
-                    </Link>
-                  {/snippet}
-                </DropdownMenuItem>
-              {/if}
-              <DropdownMenuItem onSelect={duplicate}>
-                <Icon name="copy" class="text-muted-foreground" />Duplizieren
-              </DropdownMenuItem>
-              {#if recipe.is_owner}
-                <DropdownMenuItem onSelect={() => (historyOpen = true)}>
-                  <Icon name="history" class="text-muted-foreground" />Verlauf
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => (deleteOpen = true)}>
-                  <Icon name="trash" />Löschen
-                </DropdownMenuItem>
-              {/if}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Slot id="recipe.detail.actions" props={{ recipe }} />
-        </Stack>
+                {#if recipe.is_owner}
+                  <DropdownMenuItem onSelect={() => (historyOpen = true)}>
+                    <Icon name="history" class="text-muted-foreground" />Verlauf
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onSelect={() => (deleteOpen = true)}>
+                    <Icon name="trash" />Löschen
+                  </DropdownMenuItem>
+                {/if}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Slot id="recipe.detail.actions" props={{ recipe }} />
+          </div>
+        </div>
         {#if notice}<Alert>{notice}</Alert>{/if}
       </Stack>
 
@@ -239,7 +329,43 @@
         </Stack>
       {/if}
 
-      {#if recipe.description}<Text variant="lg">{recipe.description}</Text>{/if}
+      {#if facts.length > 0}
+        <dl class="grid grid-cols-2 gap-y-4 sm:flex sm:flex-wrap sm:gap-y-0">
+          {#each facts as fact (fact.label)}
+            <div
+              class="flex flex-col gap-1 pr-6 sm:border-r sm:border-border sm:px-6 sm:first:pl-0 sm:last:border-r-0"
+            >
+              <Text as="dt" variant="caption" tone="muted">{fact.label}</Text>
+              <Text as="dd" variant="lg" class="font-semibold">{fact.value}</Text>
+            </div>
+          {/each}
+        </dl>
+      {/if}
+
+      {#if recipe.tags.length > 0}
+        <Stack direction="row" gap={2} wrap align="center">
+          {#each tagsExpanded ? recipe.tags : recipe.tags.slice(0, 5) as tag (tag)}
+            <Button
+              variant="ghost"
+              class={tagClass}
+              aria-label={`Sammlung nach Tag ${tag} filtern`}
+              onclick={() => filterByTag(tag)}
+            >
+              {tag}
+            </Button>
+          {/each}
+          {#if !tagsExpanded && recipe.tags.length > 5}
+            <Button
+              variant="ghost"
+              class={tagClass}
+              aria-label={`${recipe.tags.length - 5} weitere Tags anzeigen`}
+              onclick={() => (tagsExpanded = true)}
+            >
+              +{recipe.tags.length - 5}
+            </Button>
+          {/if}
+        </Stack>
+      {/if}
 
       <div class="lg:hidden">
         <Tabs
