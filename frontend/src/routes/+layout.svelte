@@ -3,7 +3,15 @@
   import { page } from '$app/state';
   import { ModeWatcher } from 'mode-watcher';
   import { AppShell } from '$lib/components/patterns';
-  import { capabilities, features, isAuthPath, navItems, session, Slot } from '$lib/features';
+  import {
+    capabilities,
+    features,
+    isAuthPath,
+    logout,
+    navItems,
+    session,
+    Slot
+  } from '$lib/features';
 
   let { data, children } = $props();
 
@@ -31,7 +39,7 @@
 {#if isAuthPath(page.url.pathname)}
   {@render children()}
 {:else}
-  <AppShell {nav} {user} currentPath={page.url.pathname}>
+  <AppShell {nav} {user} onlogout={() => logout()} currentPath={page.url.pathname}>
     {#snippet navExtra()}<Slot id="nav.primary" />{/snippet}
     {@render children()}
   </AppShell>

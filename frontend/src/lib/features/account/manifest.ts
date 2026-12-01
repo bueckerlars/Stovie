@@ -10,7 +10,7 @@ export default defineFeature({
       icon: 'users',
       href: '/haushalt',
       order: 90,
-      section: 'footer'
+      section: 'account'
     }
   ]
 });

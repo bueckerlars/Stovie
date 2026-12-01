@@ -17,14 +17,19 @@
       shortLabel: 'Konto',
       icon: 'users',
       href: '/haushalt',
-      section: 'footer'
+      section: 'account'
     }
   ] as const;
 </script>
 
 <Story name="Sammlung (resize below 1024 px for the bottom nav)">
   {#snippet template()}
-    <AppShell nav={[...nav]} currentPath="/" user={{ name: 'Lars', detail: 'Admin' }}>
+    <AppShell
+      nav={[...nav]}
+      currentPath="/"
+      user={{ name: 'Lars', detail: 'Admin' }}
+      onlogout={() => {}}
+    >
       <div class="p-6">
         <EmptyState title="Noch keine Rezepte" description="Fang mit einem Lieblingsrezept an." />
       </div>

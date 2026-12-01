@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '../../../test-utils/a11y';
 import AppShell from './app-shell.svelte';
 
@@ -12,7 +13,7 @@ const nav = [
     shortLabel: 'Konto',
     icon: 'users',
     href: '/haushalt',
-    section: 'footer'
+    section: 'account'
   }
 ] as const;
 const children = createRawSnippet(() => ({ render: () => '<h1>Inhalt</h1>' }));
@@ -32,7 +33,11 @@ describe('AppShell', () => {
       within(sidebar)
         .getAllByRole('link')
         .map((l) => l.textContent?.trim())
-    ).toEqual(['Sammlung', 'Neues Rezept', 'Haushalt & Konto']);
+    ).toEqual(['Sammlung', 'Neues Rezept']);
+    expect(within(bottom).getByRole('link', { name: 'Konto' })).toHaveAttribute(
+      'href',
+      '/haushalt'
+    );
     expect(within(bottom).getByRole('link', { name: 'Neu' })).toHaveAttribute(
       'aria-current',
       'page'
@@ -43,5 +48,26 @@ describe('AppShell', () => {
     expect(within(sidebar).getByText('Lars')).toBeInTheDocument();
     expect(within(sidebar).getByText('Admin')).toBeInTheDocument();
     await expectNoA11yViolations(container);
+  });
+
+  it('opens the user menu with the account link and logout from the keyboard', async () => {
+    const onlogout = vi.fn();
+    render(AppShell, {
+      nav: [...nav],
+      currentPath: '/',
+      user: { name: 'Lars', detail: 'Admin' },
+      onlogout,
+      children
+    });
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: /Lars/ });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    // jsdom has no layout, so floating-ui leaves the menu visibility:hidden.
+    const [account] = await screen.findAllByRole('menuitem', { hidden: true });
+    expect(account).toHaveTextContent('Haushalt & Konto');
+    expect(account).toHaveAttribute('href', '/haushalt');
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onlogout).toHaveBeenCalled();
   });
 });

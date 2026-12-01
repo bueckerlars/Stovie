@@ -19,8 +19,8 @@ export type NavItem = {
   icon: IconName;
   href: string;
   order: number;
-  /** `footer` items sit at the bottom of the sidebar (default: `main`). */
-  section?: 'main' | 'footer';
+  /** `account` items live in the user menu on desktop and stay in the bottom nav on phones (default: `main`). */
+  section?: 'main' | 'account';
 };
 
 export type SlotEntry = {

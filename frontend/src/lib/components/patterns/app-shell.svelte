@@ -6,13 +6,19 @@
     shortLabel?: string;
     icon: IconName;
     href: string;
-    section?: 'main' | 'footer';
+    section?: 'main' | 'account';
   };
 </script>
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { Avatar } from '../ui/avatar';
+  import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger
+  } from '../ui/dropdown-menu';
   import { Icon } from '../ui/icon';
   import { Link } from '../ui/link';
   import { cn } from '$lib/utils';
@@ -25,13 +31,15 @@
     user?: { name: string; detail: string };
     /** Render point for the `nav.primary` slot. */
     navExtra?: Snippet;
+    /** Called by the "Abmelden" entry of the user menu. */
+    onlogout?: () => void;
     children: Snippet;
   };
 
-  let { nav, currentPath, user, navExtra, children }: Props = $props();
+  let { nav, currentPath, user, navExtra, onlogout, children }: Props = $props();
 
-  const mainItems = $derived(nav.filter((item) => item.section !== 'footer'));
-  const footerItems = $derived(nav.filter((item) => item.section === 'footer'));
+  const mainItems = $derived(nav.filter((item) => item.section !== 'account'));
+  const accountItems = $derived(nav.filter((item) => item.section === 'account'));
 
   const isCurrent = (href: string) =>
     href === '/' ? currentPath === '/' : currentPath === href || currentPath.startsWith(`${href}/`);
@@ -69,15 +77,33 @@
     {#each mainItems as item (item.href)}{@render sidebarLink(item)}{/each}
     {#if navExtra}{@render navExtra()}{/if}
     <div class="mt-auto flex flex-col gap-2">
-      {#each footerItems as item (item.href)}{@render sidebarLink(item)}{/each}
       {#if user}
-        <div class="flex items-center gap-3 border-t border-border px-2 pt-4">
-          <Avatar name={user.name} />
-          <div class="flex min-w-0 flex-col">
-            <span class="truncate text-body-sm font-semibold text-foreground">{user.name}</span>
-            <span class="text-body-sm text-muted-foreground">{user.detail}</span>
-          </div>
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            class="flex items-center gap-3 rounded-md border-t border-border px-2 py-3 text-left hover:bg-muted data-[state=open]:bg-muted"
+          >
+            <Avatar name={user.name} />
+            <span class="flex min-w-0 flex-1 flex-col">
+              <span class="truncate text-body-sm font-semibold text-foreground">{user.name}</span>
+              <span class="text-body-sm text-muted-foreground">{user.detail}</span>
+            </span>
+            <Icon name="chevron-down" size="sm" class="text-muted-foreground" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start">
+            {#each accountItems as item (item.href)}
+              <DropdownMenuItem>
+                {#snippet child({ props })}
+                  <Link variant="plain" href={item.href} {...props}>
+                    <Icon name={item.icon} class="text-muted-foreground" />{item.label}
+                  </Link>
+                {/snippet}
+              </DropdownMenuItem>
+            {/each}
+            <DropdownMenuItem onSelect={() => onlogout?.()}>
+              <Icon name="log-out" class="text-muted-foreground" />Abmelden
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       {/if}
     </div>
   </nav>
