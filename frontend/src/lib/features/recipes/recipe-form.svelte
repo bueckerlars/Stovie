@@ -1,8 +1,8 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { onMount } from 'svelte';
-  import { api, errorMessage, type RecipeInput } from '$lib/api';
+  import { onMount, tick } from 'svelte';
+  import { ApiError, api, errorMessage, type RecipeInput } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
   import { Card, CardSection } from '$lib/components/ui/card';
@@ -29,6 +29,7 @@
   import ImageManager from './image-manager.svelte';
   import IngredientEditor from './ingredient-editor.svelte';
   import StepEditor from './step-editor.svelte';
+  import { fieldProblems } from './save-errors';
 
   type Props = { mode: 'create' | 'edit'; id?: string };
 
@@ -40,7 +41,8 @@
   let editLoaded = $state(false);
   const loaded = $derived(mode === 'create' || editLoaded);
   let loadError = $state('');
-  let titleError = $state('');
+  /** Problems by element id of the offending control. */
+  let problems = $state<Record<string, string>>({});
   let error = $state('');
   let saving = $state(false);
   let changeSummary = $state('');
@@ -76,7 +78,7 @@
   function prefill(draft: RecipeInput, imageUrl: string | null) {
     values = valuesFromRecipe(draft);
     imported = { imageUrl };
-    titleError = '';
+    problems = {};
   }
   const sourceProps: CreateSourceProps = { onprefill: prefill };
 
@@ -138,8 +140,8 @@
 
   async function submit() {
     error = '';
-    titleError = values.title.trim() ? '' : 'Gib dem Rezept einen Titel.';
-    if (titleError) return;
+    problems = values.title.trim() ? {} : { 'recipe-title': errorMessage(titleRequired) };
+    if (Object.keys(problems).length) return showProblems();
     saving = true;
     try {
       const input = toInput(values);
@@ -166,10 +168,22 @@
         await goto(resolve('/recipes/[id]', { id: created.id }));
       }
     } catch (e) {
+      problems = fieldProblems(e);
       error = errorMessage(e);
+      await showProblems();
     } finally {
       saving = false;
     }
+  }
+
+  const titleRequired = new ApiError(422, { code: 'title_required' });
+
+  /** Marks the controls, then moves focus to the first invalid one (document order). */
+  async function showProblems() {
+    await tick();
+    const first = document.querySelector<HTMLElement>('[aria-invalid="true"]');
+    first?.scrollIntoView({ block: 'center' });
+    first?.focus({ preventScroll: true });
   }
 
   const cancelHref = $derived(mode === 'edit' && id ? `/recipes/${id}` : '/');
@@ -197,18 +211,31 @@
           <Slot id="recipe.create.sources" props={sourceProps} />
         {/if}
 
-        {#if error}<Alert>{error}</Alert>{/if}
+        {#if Object.keys(problems).length}
+          <Alert>
+            Das Rezept wurde noch nicht gespeichert:
+            <ul class="mt-1 list-disc pl-5 font-normal">
+              {#each Object.values(problems) as message (message)}<li>{message}</li>{/each}
+            </ul>
+          </Alert>
+        {:else if error}
+          <Alert>{error}</Alert>
+        {/if}
 
         <Card>
           <CardSection>
             <Stack gap={4}>
               <Heading variant="h2">Titel und Beschreibung</Heading>
-              <FormField label="Titel" id="recipe-title" error={titleError}>
+              <FormField label="Titel" id="recipe-title" error={problems['recipe-title']}>
                 {#snippet children(attrs)}
                   <Input {...attrs} bind:value={values.title} required maxlength={200} />
                 {/snippet}
               </FormField>
-              <FormField label="Beschreibung" id="recipe-description">
+              <FormField
+                label="Beschreibung"
+                id="recipe-description"
+                error={problems['recipe-description']}
+              >
                 {#snippet children(attrs)}
                   <Textarea {...attrs} bind:value={values.description} maxlength={5000} />
                 {/snippet}
@@ -245,7 +272,11 @@
             <Stack gap={4}>
               <Heading variant="h2">Eckdaten</Heading>
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <FormField label="Portionen" id="recipe-servings">
+                <FormField
+                  label="Portionen"
+                  id="recipe-servings"
+                  error={problems['recipe-servings']}
+                >
                   {#snippet children(attrs)}
                     <Input
                       {...attrs}
@@ -257,7 +288,11 @@
                     />
                   {/snippet}
                 </FormField>
-                <FormField label="Vorbereitung (min)" id="recipe-prep">
+                <FormField
+                  label="Vorbereitung (min)"
+                  id="recipe-prep"
+                  error={problems['recipe-prep']}
+                >
                   {#snippet children(attrs)}
                     <Input
                       {...attrs}
@@ -268,7 +303,7 @@
                     />
                   {/snippet}
                 </FormField>
-                <FormField label="Kochen (min)" id="recipe-cook">
+                <FormField label="Kochen (min)" id="recipe-cook" error={problems['recipe-cook']}>
                   {#snippet children(attrs)}
                     <Input
                       {...attrs}
@@ -294,6 +329,7 @@
                 <FormField
                   label="Quelle (Link)"
                   id="recipe-source-url"
+                  error={problems['recipe-source-url']}
                   help="Webadresse des Originals"
                 >
                   {#snippet children(attrs)}
@@ -309,6 +345,7 @@
                 <FormField
                   label="Quelle (Text)"
                   id="recipe-source-text"
+                  error={problems['recipe-source-text']}
                   help="z. B. „Omas Kochbuch, S. 42“"
                 >
                   {#snippet children(attrs)}
@@ -324,7 +361,7 @@
           <CardSection>
             <Stack gap={4}>
               <Heading variant="h2">Zutaten</Heading>
-              <IngredientEditor bind:rows={values.rows} />
+              <IngredientEditor bind:rows={values.rows} error={problems['ingredient-quick']} />
             </Stack>
           </CardSection>
         </Card>
@@ -342,7 +379,7 @@
           <CardSection>
             <Stack gap={4}>
               <Heading variant="h2">Notiz</Heading>
-              <FormField label="Eigene Notiz" id="recipe-note">
+              <FormField label="Eigene Notiz" id="recipe-note" error={problems['recipe-note']}>
                 {#snippet children(attrs)}
                   <Textarea {...attrs} bind:value={values.note} maxlength={5000} />
                 {/snippet}

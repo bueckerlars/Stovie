@@ -54,6 +54,10 @@ const MESSAGES: Record<string, string> = {
   fetch_failed: 'Die Seite konnte nicht abgerufen werden.',
   fetch_timeout: 'Die Seite hat zu lange gebraucht. Versuch es später noch einmal.',
   url_not_allowed: 'Diese Adresse darf nicht abgerufen werden.',
+  validation_error: 'Einige Angaben stimmen nicht. Prüfe die markierten Felder.',
+  title_required: 'Gib dem Rezept einen Titel.',
+  ingredient_empty: 'Eine Zutat braucht einen Namen.',
+  invalid_source_url: 'Die Quelle muss ein Link mit http:// oder https:// sein.',
   not_found: 'Das gibt es nicht (mehr).',
   forbidden: 'Dafür fehlt dir die Berechtigung.'
 };
