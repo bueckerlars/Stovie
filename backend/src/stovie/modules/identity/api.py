@@ -8,11 +8,18 @@ from uuid import UUID
 
 from fastapi import Depends
 
+from stovie.modules.identity.adapters.inbound.http import client_ip_dependency
 from stovie.modules.identity.domain.model import Actor, Role
-from stovie.platform.http.auth import require_actor
+from stovie.platform.http.auth import optional_actor, require_actor
 
 CurrentActor = Annotated[Actor, Depends(require_actor)]
 """Route parameter type: `actor: CurrentActor`. Authorization (role, ownership) belongs in use cases."""
+
+OptionalActor = Annotated[Actor | None, Depends(optional_actor)]
+"""For public routes whose answer depends on being logged in: `actor: OptionalActor` is None for guests."""
+
+ClientIp = Annotated[str, Depends(client_ip_dependency)]
+"""The client address, honouring trusted proxies (for rate limits on public routes)."""
 
 
 class UserDirectory(Protocol):
@@ -21,4 +28,4 @@ class UserDirectory(Protocol):
     def display_names(self, user_ids: Collection[UUID]) -> dict[UUID, str]: ...  # unknown ids are absent
 
 
-__all__ = ["Actor", "CurrentActor", "Role", "UserDirectory"]
+__all__ = ["Actor", "ClientIp", "CurrentActor", "OptionalActor", "Role", "UserDirectory"]

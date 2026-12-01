@@ -16,7 +16,7 @@ from stovie.modules.identity.application.use_cases import IdentityServices, buil
 from stovie.modules.identity.application.use_cases.common import Deps
 from stovie.modules.identity.domain.model import PasswordPolicy, RegistrationMode
 from stovie.platform.health.model import HealthCheck
-from stovie.platform.http.auth import csrf_guard, require_actor
+from stovie.platform.http.auth import csrf_guard, optional_actor, require_actor
 from stovie.platform.kernel.container import Container
 from stovie.platform.kernel.events import Subscription
 
@@ -43,6 +43,7 @@ class IdentityModule:
         container.provide(UserDirectory, SqlUserDirectory(sessions))
         container.provide(WebConfig, web_config(container.settings))
         container.dependency_overrides[require_actor] = http.actor_dependency
+        container.dependency_overrides[optional_actor] = http.optional_actor_dependency
         container.dependency_overrides[csrf_guard] = http.csrf_dependency
         container.capabilities.add_provider(
             lambda: {"auth.registration": services.get_mode.execute(None) is not RegistrationMode.CLOSED}

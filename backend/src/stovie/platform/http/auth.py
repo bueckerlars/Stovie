@@ -22,6 +22,11 @@ def require_actor() -> Any:
     raise UnauthenticatedError()
 
 
+def optional_actor() -> Any:
+    """Actor if the request is logged in, else None. Identity overrides it; for public routes that adapt."""
+    return None
+
+
 def csrf_guard() -> None:
     """Runs on every /api/v1 route. A no-op here; identity overrides it with the CSRF check."""
 

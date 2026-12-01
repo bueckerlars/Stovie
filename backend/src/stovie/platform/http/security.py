@@ -23,12 +23,14 @@ class SecurityHeadersMiddleware:
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
-                headers = [(k, v) for k, v in message["headers"] if k.decode().lower() not in _LOWER]
-                headers += [(k.lower().encode(), v.encode()) for k, v in SECURITY_HEADERS.items()]
-                message = {**message, "headers": headers}
+                # a route may set its own stricter value (e.g. Referrer-Policy on share links)
+                have = {k.decode().lower() for k, _ in message["headers"]}
+                extra = [
+                    (k.lower().encode(), v.encode())
+                    for k, v in SECURITY_HEADERS.items()
+                    if k.lower() not in have
+                ]
+                message = {**message, "headers": [*message["headers"], *extra]}
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
-
-
-_LOWER = {k.lower() for k in SECURITY_HEADERS}

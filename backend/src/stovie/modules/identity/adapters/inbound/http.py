@@ -197,6 +197,16 @@ def _page[R, O](rows: list[R], limit: int, to_out: Any) -> Page[O]:
     return Page[O](items=items, next_cursor=encode_cursor({"id": rows[limit - 1].id.hex}) if more else None)  # type: ignore[attr-defined]
 
 
+def optional_actor_dependency(request: Request, services: Services, cfg: Cfg) -> Actor | None:
+    """Replaces `platform.http.auth.optional_actor`."""
+    ctx = services.authenticate.execute(request.cookies.get(cfg.session_cookie))
+    return None if ctx is None else ctx.actor
+
+
+def client_ip_dependency(client: Client) -> str:
+    return client.ip
+
+
 def public_router() -> PublicRouter:
     r = PublicRouter(prefix="/auth", tags=["auth"])
 
