@@ -20,3 +20,10 @@ backend/tests
 *.db
 *.db-wal
 *.db-shm
+
+**/*.test.ts
+**/*.stories.*
+**/coverage
+backend/data
+compose.yaml
+Dockerfile
