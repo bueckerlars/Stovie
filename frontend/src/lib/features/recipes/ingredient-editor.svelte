@@ -11,14 +11,16 @@
   import { moveItem } from '$lib/utils/move';
   import { groupRow, ingredientRow, parsedToRows, type Row } from './form-model';
 
-  type Props = { rows: Row[] };
+  type Props = { rows: Row[]; error?: string };
 
-  let { rows = $bindable() }: Props = $props();
+  let { rows = $bindable(), error }: Props = $props();
 
   let quick = $state('');
   let bulkOpen = $state(false);
   let bulk = $state('');
   let parsing = $state(false);
+  /** Enter can be pressed again while the parser still runs: keep the lines in order. */
+  let queue: Promise<void> = Promise.resolve();
 
   /** One line per ingredient; the server splits quantity, unit, name and note. */
   async function addLines(lines: string[]) {
@@ -108,20 +110,24 @@
   <Stack direction="row" gap={2} align="center">
     <Input
       bind:value={quick}
+      id="ingredient-quick"
       aria-label="Zutat eingeben"
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? 'ingredient-quick-error' : undefined}
       placeholder="Zutat eingeben, z. B. „2 EL Olivenöl, kalt gepresst“"
       class="border-dashed"
-      disabled={parsing}
+      readonly={parsing}
       onkeydown={(e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
           const line = quick;
           quick = '';
-          void addLines([line]);
+          queue = queue.then(() => addLines([line]));
         }
       }}
     />
   </Stack>
+  {#if error}<Text id="ingredient-quick-error" variant="sm" tone="destructive">{error}</Text>{/if}
   <Text variant="sm" tone="muted">
     Menge, Einheit und Notiz werden automatisch erkannt und lassen sich korrigieren.
   </Text>
