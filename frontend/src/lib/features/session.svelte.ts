@@ -20,7 +20,16 @@ export function applyStatus(status: AuthStatus) {
 /** Fetches the status once, later calls reuse it. Pass `force` after setup, login or logout. */
 export async function loadSession(force = false): Promise<void> {
   if (session.loaded && !force) return;
-  applyStatus(await api.auth.status());
+  let status = await api.auth.status();
+  // The session cookie lives 15 min, the refresh cookie days: renew once before treating the user as logged out.
+  if (!status.user && !status.setup_required) {
+    const renewed = await api.auth.refresh().then(
+      () => true,
+      () => false
+    );
+    if (renewed) status = await api.auth.status();
+  }
+  applyStatus(status);
 }
 
 export async function logout(everywhere = false) {

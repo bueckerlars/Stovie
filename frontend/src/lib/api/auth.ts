@@ -23,6 +23,7 @@ export type Credentials = { email: string; password: string; display_name: strin
 
 export const auth = {
   status: () => client.request<AuthStatus>('/auth/status'),
+  refresh: () => client.request<void>('/auth/refresh', { method: 'POST' }),
   setup: (body: Credentials) =>
     client.request<{ ok: boolean }>('/auth/setup', { method: 'POST', body }),
   register: (body: Credentials & { invite_token?: string }) =>
