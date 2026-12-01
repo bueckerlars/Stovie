@@ -2,6 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "backend",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd backend && APP_SECRET_KEY=$(openssl rand -hex 32) APP_ENV=dev APP_BASE_URL=http://localhost:5173 APP_DATA_DIR=\"$PWD/data\" exec uv run python -m stovie.bootstrap.api_main"],
+      "port": 8000
+    },
+    {
       "name": "frontend",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--prefix", "frontend", "--", "--port", "5173", "--strictPort"],
