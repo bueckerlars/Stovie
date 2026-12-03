@@ -144,3 +144,26 @@ describe('scaling display', () => {
     expect(groupLines(displayLines(base)).map((g) => g.title)).toEqual([null, 'Soße']);
   });
 });
+
+describe('step images', () => {
+  it('stay with their step and are not sent as part of the recipe input', () => {
+    const image = { id: 'img', url: '/api/v1/media/img' };
+    const values = valuesFromRecipe({ ...stepImageRecipe, step_images: [null, image] });
+    expect(values.steps.map((s) => s.image)).toEqual([undefined, image]);
+    expect(toInput(values)).not.toHaveProperty('step_images');
+  });
+});
+
+const stepImageRecipe = {
+  title: 'x',
+  description: null,
+  servings: null,
+  prep_min: null,
+  cook_min: null,
+  ingredients: [],
+  steps: ['a', 'b'],
+  tags: [],
+  source_url: null,
+  source_text: null,
+  note: null
+};

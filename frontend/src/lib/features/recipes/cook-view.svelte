@@ -6,6 +6,7 @@
   import { Card, CardSection } from '$lib/components/ui/card';
   import { Chip } from '$lib/components/ui/chip';
   import { Icon } from '$lib/components/ui/icon';
+  import { Image } from '$lib/components/ui/image';
   import { Stack } from '$lib/components/ui/stack';
   import { Stepper } from '$lib/components/ui/stepper';
   import { Heading, Text } from '$lib/components/ui/typography';
@@ -19,7 +20,7 @@
   type CookRecipe = Pick<
     Recipe,
     'title' | 'servings' | 'steps' | 'ingredients' | 'scaled_ingredients'
-  >;
+  > & { step_images?: ({ url: string } | null)[] };
   type Props = {
     load: (servings?: number) => Promise<CookRecipe>;
     backHref: string;
@@ -63,6 +64,7 @@
   const steps = $derived(recipe?.steps ?? []);
   const lines = $derived(recipe ? displayLines(recipe) : []);
   const mentions = $derived(findTimeMentions(steps[current] ?? ''));
+  const image = $derived(recipe?.step_images?.[current]);
   const last = $derived(current >= steps.length - 1);
 
   const go = (to: number) => (current = Math.min(Math.max(to, 0), Math.max(steps.length - 1, 0)));
@@ -137,9 +139,9 @@
     {/if}
 
     <div
-      class="flex flex-1 flex-col gap-4 p-4 md:grid md:grid-cols-[minmax(18rem,2fr)_3fr] md:items-start md:gap-6"
+      class="flex flex-1 flex-col gap-4 p-4 md:grid md:min-h-0 md:grid-cols-[minmax(18rem,2fr)_3fr] md:grid-rows-[minmax(0,1fr)] md:gap-6"
     >
-      <Stack gap={3} class="order-2 md:order-1">
+      <Stack gap={3} class="order-2 md:order-1 md:min-h-0 md:overflow-y-auto">
         <Chip
           class="md:hidden"
           pressed={showIngredients}
@@ -147,7 +149,7 @@
         >
           <Icon name="check" size="sm" />Zutaten {showIngredients ? 'ausblenden' : 'anzeigen'}
         </Chip>
-        <Card class={showIngredients ? '' : 'hidden md:block'}>
+        <Card class={showIngredients ? 'shrink-0' : 'hidden shrink-0 md:block'}>
           <CardSection>
             <Stack gap={4}>
               <Stack direction="row" gap={3} wrap justify="between" align="center">
@@ -171,11 +173,23 @@
             </Stack>
           </CardSection>
         </Card>
+        {#if image}
+          <!-- Takes the height left under the ingredients, so the picture never needs scrolling. -->
+          <div class="relative hidden min-h-40 flex-1 md:block">
+            {#key image.url}
+              <Image
+                src={image.url}
+                alt={`Bild zu Schritt ${current + 1}`}
+                class="absolute inset-0 aspect-auto h-full object-contain object-top"
+              />
+            {/key}
+          </div>
+        {/if}
       </Stack>
 
       <Stack
         gap={4}
-        class="order-1 md:order-2"
+        class="order-1 md:order-2 md:min-h-0 md:overflow-y-auto"
         ontouchstart={(e: TouchEvent) => (touchX = e.touches[0].clientX)}
         ontouchend={(e: TouchEvent) => {
           if (touchX === null) return;
@@ -191,6 +205,15 @@
           <Text variant="cook" class="whitespace-pre-line md:font-sans md:text-h2 md:font-medium">
             <StepText text={steps[current]} />
           </Text>
+          {#if image}
+            {#key image.url}
+              <Image
+                src={image.url}
+                alt={`Bild zu Schritt ${current + 1}`}
+                class="aspect-auto max-h-[35vh] object-contain md:hidden"
+              />
+            {/key}
+          {/if}
 
           {#each mentions as mention (mention.start)}
             <Card tone="butter">

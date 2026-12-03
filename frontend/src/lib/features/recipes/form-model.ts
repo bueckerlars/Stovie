@@ -12,7 +12,9 @@ export type IngredientRow = {
 export type GroupRow = { id: string; kind: 'group'; title: string };
 export type Row = IngredientRow | GroupRow;
 export type ImageItem = { id: string; url: string };
-export type StepRow = { id: string; text: string };
+/** `blob` is a picked image that is not uploaded yet; `id` is set once it is stored. */
+export type StepImageDraft = { id?: string; url: string; blob?: Blob };
+export type StepRow = { id: string; text: string; image?: StepImageDraft };
 
 /** Everything the form edits, as plain strings (inputs) and rows (sortable lists). */
 export type FormValues = {
@@ -112,7 +114,7 @@ export function valuesFromRecipe(
     | 'source_url'
     | 'source_text'
     | 'note'
-  >
+  > & { step_images?: ({ id: string; url: string } | string | null)[] }
 ): FormValues {
   return {
     title: r.title,
@@ -121,7 +123,12 @@ export function valuesFromRecipe(
     prep: r.prep_min?.toString() ?? '',
     cook: r.cook_min?.toString() ?? '',
     rows: rowsFromLines(r.ingredients),
-    steps: r.steps.length ? r.steps.map((text) => ({ id: newId(), text })) : emptyValues().steps,
+    steps: r.steps.length
+      ? r.steps.map((text, i) => {
+          const image = r.step_images?.[i];
+          return { id: newId(), text, ...(image && typeof image === 'object' ? { image } : {}) };
+        })
+      : emptyValues().steps,
     tags: [...r.tags],
     sourceUrl: r.source_url ?? '',
     sourceText: r.source_text ?? '',
@@ -157,6 +164,9 @@ export function toIngredients(rows: Row[]): Partial<IngredientLine>[] {
   return out;
 }
 
+/** The steps that get saved, in saving order (empty ones are dropped). */
+export const filledSteps = (steps: StepRow[]) => steps.filter((s) => s.text.trim());
+
 export function toInput(v: FormValues): RecipeInput {
   return {
     title: v.title.trim(),
@@ -165,7 +175,7 @@ export function toInput(v: FormValues): RecipeInput {
     prep_min: toNumber(v.prep),
     cook_min: toNumber(v.cook),
     ingredients: toIngredients(v.rows),
-    steps: v.steps.map((s) => s.text.trim()).filter(Boolean),
+    steps: filledSteps(v.steps).map((s) => s.text.trim()),
     tags: v.tags,
     source_url: orNull(v.sourceUrl),
     source_text: orNull(v.sourceText),
