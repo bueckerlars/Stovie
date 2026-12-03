@@ -33,11 +33,12 @@ export class TimerSet {
     return id;
   }
 
-  startStopwatch() {
+  startStopwatch(): number {
     const now = Date.now();
+    const id = this.#next++;
     this.now = now;
     this.timers.push({
-      id: this.#next++,
+      id,
       label: 'Stoppuhr',
       seconds: 0,
       endsAt: now,
@@ -45,6 +46,7 @@ export class TimerSet {
       stopwatch: true
     });
     this.#run();
+    return id;
   }
 
   elapsed(timer: RunningTimer): number {

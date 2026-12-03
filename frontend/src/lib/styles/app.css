@@ -51,7 +51,7 @@
   background: var(--popover);
 }
 ::view-transition-group(own-timer) {
-  animation-duration: 500ms;
+  animation-duration: 300ms;
   animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 ::view-transition-old(new-timer),
@@ -62,10 +62,10 @@
   mix-blend-mode: normal;
 }
 ::view-transition-old(new-timer) {
-  animation: 160ms ease-out both timer-content-out;
+  animation: 90ms ease-out both timer-content-out;
 }
 ::view-transition-new(new-timer) {
-  animation: 320ms 120ms ease-out both timer-content-in;
+  animation: 180ms 80ms ease-out both timer-content-in;
 }
 @keyframes timer-content-out {
   to {

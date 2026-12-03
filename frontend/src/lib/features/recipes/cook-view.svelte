@@ -17,6 +17,7 @@
   import { displayLines } from '$lib/utils/display';
   import { matchIngredients, stepParagraphs } from './cook';
   import { flyToTimer } from './fly-to-timer';
+  import { implode } from './implode';
   import StepText from './step-text.svelte';
   import { TimerSet } from './timer-set.svelte';
   import { formatClock, type StartMention } from './timers';
@@ -45,6 +46,8 @@
   let adding = $state(false);
   let ownMinutes = $state('');
   let touchX: number | null = null;
+  let openTimer = $state<number | null>(null);
+  let ownPopup = $state<HTMLElement | null>(null);
 
   const timers = new TimerSet();
   const wake = new WakeLock();
@@ -95,24 +98,41 @@
     void load(value);
   }
 
-  function startOwn() {
-    const minutes = Number(ownMinutes);
-    if (!(minutes > 0 && minutes <= 1440)) return;
-    timers.start(`Eigener Timer: ${minutes} min`, Math.round(minutes * 60));
-    ownMinutes = '';
-    adding = false;
-  }
-
-  /** Starts a timer from the step text; the popup flies into its new box in the timer bar. */
-  const startMention: StartMention = (text, seconds, popup, close) => {
-    const label = `Schritt ${current + 1}: ${text}`;
+  /** Starts a timer from `popup`, which flies into its new box in the timer bar. */
+  function launch(popup: HTMLElement | null, close: () => void, start: () => number) {
     flyToTimer(popup, async () => {
       close();
-      const id = timers.start(label, seconds);
+      const id = start();
       await tick();
       return document.querySelector<HTMLElement>(`[data-timer="${id}"]`);
     });
+  }
+
+  function closeOwn() {
+    adding = false;
+    ownMinutes = '';
+  }
+
+  function startOwn() {
+    const minutes = Number(ownMinutes);
+    if (!(minutes > 0 && minutes <= 1440)) return;
+    launch(ownPopup, closeOwn, () =>
+      timers.start(`Eigener Timer: ${minutes} min`, Math.round(minutes * 60))
+    );
+  }
+
+  const startMention: StartMention = (text, seconds, popup, close) => {
+    const label = `Schritt ${current + 1}: ${text}`;
+    launch(popup, close, () => timers.start(label, seconds));
   };
+
+  function dismiss(id: number) {
+    openTimer = null;
+    implode(document.querySelector<HTMLElement>(`[data-timer="${id}"]`), async () => {
+      timers.remove(id);
+      await tick();
+    });
+  }
 
   function stepOwn(delta: number) {
     ownMinutes = String(Math.min(1440, Math.max(1, (Number(ownMinutes) || 0) + delta)));
@@ -311,7 +331,9 @@
         class="order-first flex w-full min-w-0 gap-2 overflow-x-auto md:order-2 md:w-auto md:flex-1"
       >
         {#each timers.timers as timer (timer.id)}
-          <Popover>
+          <Popover
+            bind:open={() => openTimer === timer.id, (open) => (openTimer = open ? timer.id : null)}
+          >
             <PopoverTrigger>
               {#snippet child({ props })}
                 <Button
@@ -381,7 +403,7 @@
                 {/if}
                 <Button
                   variant={timer.done ? 'primary' : 'destructive'}
-                  onclick={() => timers.remove(timer.id)}
+                  onclick={() => dismiss(timer.id)}
                 >
                   <Icon name={timer.done ? 'check' : timer.stopwatch ? 'trash' : 'stop'} />
                   {timer.done ? 'Okay' : timer.stopwatch ? 'Entfernen' : 'Stoppen'}
@@ -403,7 +425,7 @@
               </Button>
             {/snippet}
           </PopoverTrigger>
-          <PopoverContent side="top">
+          <PopoverContent bind:ref={ownPopup} side="top">
             <Stack gap={3}>
               <Form onsubmit={startOwn}>
                 <Stack gap={2}>
@@ -443,10 +465,7 @@
               </Form>
               <Button
                 variant="outline"
-                onclick={() => {
-                  timers.startStopwatch();
-                  adding = false;
-                }}
+                onclick={() => launch(ownPopup, closeOwn, () => timers.startStopwatch())}
               >
                 <Icon name="play" />Stoppuhr starten
               </Button>

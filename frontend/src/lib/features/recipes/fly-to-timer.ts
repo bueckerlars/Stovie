@@ -35,6 +35,7 @@ export function flyToTimer(popup: HTMLElement | null, render: () => Promise<HTML
   }
   const from = popup.getBoundingClientRect();
   let box: HTMLElement | null = null;
+  let path: Animation | undefined;
   popup.style.viewTransitionName = 'new-timer';
   const transition = document.startViewTransition(async () => {
     popup.style.viewTransitionName = '';
@@ -46,8 +47,8 @@ export function flyToTimer(popup: HTMLElement | null, render: () => Promise<HTML
   void transition.ready.then(
     () => {
       if (!box) return;
-      document.documentElement.animate(flight(from, box.getBoundingClientRect()), {
-        duration: 520,
+      path = document.documentElement.animate(flight(from, box.getBoundingClientRect()), {
+        duration: 300,
         easing: 'linear',
         fill: 'both',
         pseudoElement: '::view-transition-group(new-timer)'
@@ -56,6 +57,8 @@ export function flyToTimer(popup: HTMLElement | null, render: () => Promise<HTML
     () => {} // Skipped transition: the timer is already there.
   );
   void transition.finished.finally(() => {
+    // Filling animations on a pseudo element would pile up and affect the next flight.
+    path?.cancel();
     if (!box) return;
     box.style.viewTransitionName = '';
     // A short glint confirms where it landed.
@@ -64,7 +67,7 @@ export function flyToTimer(popup: HTMLElement | null, render: () => Promise<HTML
         { boxShadow: 'inset 0 0 0 2px var(--primary)' },
         { boxShadow: 'inset 0 0 0 2px transparent' }
       ],
-      { duration: 600, easing: 'ease-out' }
+      { duration: 350, easing: 'ease-out' }
     );
   });
 }

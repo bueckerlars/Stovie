@@ -6,7 +6,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ### Changed
 
-- Cook view: timers for times in a step start from a popup on the text (with a choice for ranges; the popup animates into the new timer) instead of preset boxes in the timer bar; the own-timer button is icon only and has minus and plus buttons.
+- Cook view: a removed timer implodes into sparks and its neighbours slide into the gap.
+- Cook view: timers for times in a step start from a popup on the text (with a choice for ranges); new timers fly from their popup into the timer bar instead of preset boxes in the timer bar; the own-timer button is icon only and has minus and plus buttons.
 - Cook view: tidier timer popover with a clearly marked stop button.
 - Cook view: a running timer shows its progress as the background of its box.
 
