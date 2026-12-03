@@ -5,7 +5,16 @@ export type TimeMention = {
   text: string;
   /** Duration to run; for a range ("1–2 Stunden") the lower bound. */
   seconds: number;
+  /** Upper bound of a range. */
+  maxSeconds?: number;
 };
+
+export type StartMention = (
+  text: string,
+  seconds: number,
+  popup: HTMLElement | null,
+  close: () => void
+) => void;
 
 const FRACTIONS: Record<string, number> = { '¼': 0.25, '½': 0.5, '¾': 0.75 };
 const NUM = String.raw`(?:\d+(?:[.,]\d+)?(?:\s?[¼½¾]|\s\d/\d)?|[¼½¾]|\d+/\d+)`;
@@ -40,7 +49,14 @@ export function findTimeMentions(step: string): TimeMention[] {
   for (const m of step.matchAll(PATTERN)) {
     const seconds = Math.round(toNumber(m[1]) * perUnit(m[3]));
     if (!(seconds > 0)) continue;
-    const mention = { start: m.index, end: m.index + m[0].length, text: m[0], seconds };
+    const mention: TimeMention = {
+      start: m.index,
+      end: m.index + m[0].length,
+      text: m[0],
+      seconds
+    };
+    const max = m[2] ? Math.round(toNumber(m[2]) * perUnit(m[3])) : 0;
+    if (max > seconds) mention.maxSeconds = max;
     const prev = found.at(-1);
     // "1 Std. 30 Min": hours directly followed by minutes become one timer.
     if (
@@ -53,7 +69,8 @@ export function findTimeMentions(step: string): TimeMention[] {
         start: prev.start,
         end: mention.end,
         text: step.slice(prev.start, mention.end),
-        seconds: prev.seconds + seconds
+        seconds: prev.seconds + seconds,
+        maxSeconds: mention.maxSeconds && prev.seconds + mention.maxSeconds
       };
     } else {
       found.push(mention);

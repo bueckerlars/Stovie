@@ -24,7 +24,7 @@ APP_SECRET_KEY=<output of: openssl rand -hex 32>
 APP_BASE_URL=https://stovie.example.com   # the public origin, exactly as typed in the browser
 ```
 
-Then start it. The image `ghcr.io/bueckerlars/stovie` is published for `linux/amd64` and `linux/arm64` (Raspberry Pi 4 and newer). Tags: `0.1.0` (exact), `0.1` (latest patch of that minor) and `latest` (latest stable release). `compose.yaml` pins the exact version.
+Then start it. The image `ghcr.io/bueckerlars/stovie` is published for `linux/amd64` and `linux/arm64` (Raspberry Pi 4 and newer). Tags: `0.1.2` (exact), `0.1` (latest patch of that minor) and `latest` (latest stable release). `compose.yaml` pins the exact version.
 
 ```sh
 docker compose up -d

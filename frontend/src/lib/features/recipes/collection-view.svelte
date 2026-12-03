@@ -12,10 +12,15 @@
   import { EmptyState, ErrorState, PageHeader } from '$lib/components/patterns';
   import { capabilities } from '../capabilities.svelte';
   import { features } from '../features';
+  import { session } from '../session.svelte';
   import { slotEntries } from '../registry';
   import Slot from '../slot.svelte';
   import CollectionFilters from './collection-filters.svelte';
-  import { collectionFilters as filters, sortParam } from './collection-state.svelte';
+  import {
+    collectionCache as cache,
+    collectionFilters as filters,
+    sortParam
+  } from './collection-state.svelte';
   import RecipeCard from './recipe-card.svelte';
 
   type Props = { favoritesOnly?: boolean };
@@ -27,7 +32,8 @@
   let status = $state<'loading' | 'ready' | 'error'>('loading');
   let loadingMore = $state(false);
   let error = $state('');
-  let tagNames = $state<string[]>([]);
+  const user = session.user?.id ?? '';
+  let tagNames = $state<string[]>(cache.tags.get(user) ?? []);
   let term = $state(filters.q);
   let appliedTerm = $state(filters.q);
   let request = 0;
@@ -50,7 +56,10 @@
   onMount(() => {
     api.recipes
       .tags()
-      .then((page) => (tagNames = page.items.slice(0, 12).map((t) => t.name)))
+      .then((page) => {
+        tagNames = page.items.slice(0, 12).map((t) => t.name);
+        cache.tags.set(user, tagNames);
+      })
       .catch(() => {});
   });
 
@@ -64,13 +73,21 @@
     return () => clearTimeout(id);
   });
 
+  const keyOf = (q: typeof query) => `${user}:${JSON.stringify(q)}`;
+
   async function load(cursor?: string) {
     const mine = ++request;
+    const key = keyOf(query);
     if (cursor) loadingMore = true;
-    else status = 'loading';
+    else {
+      const seen = cache.pages.get(key);
+      if (seen) ({ items, next } = seen);
+      status = seen ? 'ready' : 'loading';
+    }
     try {
       const page = await api.recipes.list({ ...query, cursor });
       if (mine !== request) return;
+      if (!cursor) cache.pages.set(key, { items: page.items, next: page.next_cursor });
       items = cursor ? [...items, ...page.items] : page.items;
       next = page.next_cursor;
       status = 'ready';
@@ -88,6 +105,17 @@
     untrack(() => load());
   });
 
+  // Fetch the other collection ahead, so that the first switch has its cards too.
+  onMount(() => {
+    const other = { ...query, favorite: favoritesOnly ? undefined : true };
+    const key = keyOf(other);
+    if (cache.pages.has(key)) return;
+    api.recipes
+      .list(other)
+      .then((page) => cache.pages.set(key, { items: page.items, next: page.next_cursor }))
+      .catch(() => {});
+  });
+
   async function toggleFavorite(recipe: RecipeListItem, favorite: boolean) {
     const previous = items;
     items =
@@ -95,6 +123,7 @@
         ? items.filter((i) => i.id !== recipe.id)
         : items.map((i) => (i.id === recipe.id ? { ...i, is_favorite: favorite } : i));
     try {
+      cache.pages.clear();
       await api.recipes.setFavorite(recipe.id, favorite);
     } catch (e) {
       items = previous;
@@ -119,10 +148,7 @@
 
 <Container padded>
   <Stack gap={6}>
-    <PageHeader
-      {title}
-      description={favoritesOnly ? 'Deine Lieblingsrezepte auf einen Blick.' : undefined}
-    >
+    <PageHeader {title}>
       {#snippet middle()}
         <Stack class="relative w-full">
           <Icon

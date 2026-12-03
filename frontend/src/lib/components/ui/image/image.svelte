@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HTMLImgAttributes } from 'svelte/elements';
+  import type { HTMLAttributes, HTMLImgAttributes } from 'svelte/elements';
   import { cn } from '$lib/utils';
 
   type Props = Omit<HTMLImgAttributes, 'src'> & {
@@ -26,6 +26,7 @@
   />
 {:else}
   <div
+    {...rest as HTMLAttributes<HTMLDivElement>}
     role={alt ? 'img' : undefined}
     aria-label={alt || undefined}
     aria-hidden={alt ? undefined : 'true'}

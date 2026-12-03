@@ -18,6 +18,7 @@
   import { Text } from '$lib/components/ui/typography';
   import Slot from '../slot.svelte';
   import FilterPill from './filter-pill.svelte';
+  import { morphCards } from './page-transition';
   import {
     collectionFilters as filters,
     SORT_FIELDS,
@@ -231,6 +232,12 @@
     class="col-start-3 row-start-1 justify-self-end"
     label="Ansicht"
     options={views}
-    bind:value={() => filters.view, (v) => (filters.view = v === 'list' ? 'list' : 'grid')}
+    bind:value={
+      () => filters.view,
+      (v) => {
+        const view = v === 'list' ? 'list' : 'grid';
+        morphCards(view, () => (filters.view = view));
+      }
+    }
   />
 </div>

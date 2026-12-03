@@ -1,4 +1,4 @@
-# ADR-0019: MCP server with scoped API tokens
+# ADR-0020: MCP server with scoped API tokens
 
 - Status: accepted
 - Date: 2026-12-03

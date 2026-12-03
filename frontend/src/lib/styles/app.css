@@ -35,3 +35,188 @@
   width: 1px;
   height: 1px;
 }
+
+/* Cook view: the time popup flies into its box in the timer bar (path: fly-to-timer.ts). */
+html[data-vt='timer']::view-transition-old(root),
+html[data-vt='timer']::view-transition-new(root) {
+  animation: none;
+}
+html[data-vt='timer']::view-transition-old(root) {
+  display: none;
+}
+::view-transition-group(new-timer) {
+  animation: none;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--popover);
+}
+::view-transition-group(own-timer) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(new-timer),
+::view-transition-new(new-timer) {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  mix-blend-mode: normal;
+}
+::view-transition-old(new-timer) {
+  animation: 90ms ease-out both timer-content-out;
+}
+::view-transition-new(new-timer) {
+  animation: 180ms 80ms ease-out both timer-content-in;
+}
+@keyframes timer-content-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes timer-content-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A recipe card grows into its page and back (page-transition.ts). */
+::view-transition-group(recipe-box),
+::view-transition-group(recipe-image) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-group(recipe-box) {
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--background);
+}
+::view-transition-group(recipe-image) {
+  overflow: hidden;
+  border-radius: 0.75rem;
+}
+::view-transition-old(recipe-box),
+::view-transition-new(recipe-box) {
+  height: auto;
+  width: 100%;
+  mix-blend-mode: normal;
+}
+::view-transition-old(recipe-image),
+::view-transition-new(recipe-image) {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  mix-blend-mode: normal;
+}
+
+/* Only named during a timer flight, so that it does not float above other transitions. */
+html[data-vt='timer'] [data-own-timer] {
+  view-transition-name: own-timer;
+}
+
+/* Cook view: a circle opens out of "Kochen starten" and closes into it (page-transition.ts). */
+html[data-vt^='cook']::view-transition-old(root),
+html[data-vt^='cook']::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-vt='cook-stop']::view-transition-old(root) {
+  z-index: 1;
+}
+
+/* Grid <-> list (page-transition.ts). The page itself is the live one, so that the switch marker
+   keeps sliding. */
+html[data-vt^='cards']::view-transition-old(root) {
+  display: none;
+}
+html[data-vt^='cards']::view-transition-new(root) {
+  animation: none;
+}
+html[data-vt^='cards']::view-transition-group(*) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+/* Surface and picture follow the box: stretched, or cropped to it. */
+::view-transition-group(*.card-surface) {
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+}
+/* The picture's corners go from one layout's to the other's, so nothing snaps at the end: in the
+   grid the card rounds only its top, in the list the picture is rounded all around. */
+::view-transition-image-pair(*.card-image) {
+  overflow: hidden;
+}
+html[data-vt='cards-list']::view-transition-image-pair(*.card-image) {
+  animation: 340ms cubic-bezier(0.2, 0, 0, 1) both card-to-list;
+}
+html[data-vt='cards-grid']::view-transition-image-pair(*.card-image) {
+  animation: 340ms cubic-bezier(0.2, 0, 0, 1) both card-to-grid;
+}
+@keyframes card-to-list {
+  from {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  to {
+    border-radius: var(--radius-md);
+  }
+}
+@keyframes card-to-grid {
+  from {
+    border-radius: var(--radius-md);
+  }
+  to {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}
+::view-transition-old(*.card-surface),
+::view-transition-new(*.card-surface),
+::view-transition-old(*.card-image),
+::view-transition-new(*.card-image) {
+  height: 100%;
+  width: 100%;
+}
+::view-transition-old(*.card-image),
+::view-transition-new(*.card-image) {
+  object-fit: cover;
+}
+/* The picture passes over the texts, never under them; the heart stays on top of both. */
+::view-transition-group(*.card-image) {
+  z-index: 1;
+}
+::view-transition-group(*.card-heart) {
+  z-index: 2;
+}
+/* Texts and heart are never scaled. */
+::view-transition-old(*.card-title),
+::view-transition-new(*.card-title),
+::view-transition-old(*.card-meta),
+::view-transition-new(*.card-meta),
+::view-transition-old(*.card-heart),
+::view-transition-new(*.card-heart) {
+  height: auto;
+  width: auto;
+}
+/* The heart looks the same on both sides: one picture, no fading. */
+::view-transition-old(*.card-heart) {
+  display: none;
+}
+::view-transition-new(*.card-heart) {
+  animation: none;
+}
+/* Texts wrap differently: the old one leaves before the new one shows, no double print. */
+::view-transition-old(*.card-title),
+::view-transition-old(*.card-meta) {
+  animation: 90ms ease-out both card-text-out;
+}
+::view-transition-new(*.card-title),
+::view-transition-new(*.card-meta) {
+  animation: 180ms 160ms ease-out both card-text-in;
+}
+@keyframes card-text-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes card-text-in {
+  from {
+    opacity: 0;
+  }
+}

@@ -30,7 +30,7 @@ class InvitePurpose(StrEnum):
 
 
 class ApiScope(StrEnum):
-    """What an API token may do (ADR-0019). Stored as text."""
+    """What an API token may do (ADR-0020). Stored as text."""
 
     MCP_READ = "mcp:read"
     MCP_CREATE = "mcp:create"

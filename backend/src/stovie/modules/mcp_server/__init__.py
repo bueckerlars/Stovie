@@ -1,1 +1,1 @@
-"""MCP server (ADR-0019): the tools another AI client may call, filtered by token."""
+"""MCP server (ADR-0020): the tools another AI client may call, filtered by token."""

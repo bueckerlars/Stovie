@@ -1,15 +1,29 @@
 <script lang="ts">
   import { Button } from '$lib/components/ui/button';
+  import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger
+  } from '$lib/components/ui/dropdown-menu';
+  import { Dropzone } from '$lib/components/ui/dropzone';
   import { Icon } from '$lib/components/ui/icon';
+  import { Image } from '$lib/components/ui/image';
   import { Sortable } from '$lib/components/ui/sortable';
   import { Stack } from '$lib/components/ui/stack';
   import { Textarea } from '$lib/components/ui/textarea';
   import { moveItem } from '$lib/utils/move';
   import { newId, type StepRow } from './form-model';
+  import { downscale } from './image-resize';
 
   type Props = { steps: StepRow[] };
 
   let { steps = $bindable() }: Props = $props();
+
+  async function pick(step: StepRow, file: File) {
+    const blob = await downscale(file);
+    step.image = { url: URL.createObjectURL(blob), blob };
+  }
 </script>
 
 <Stack gap={4}>
@@ -28,14 +42,50 @@
           {index + 1}
         </span>
         <Textarea bind:value={step.text} aria-label={`Schritt ${index + 1}`} rows={2} />
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Schritt ${index + 1} entfernen`}
-          onclick={() => (steps = steps.filter((s) => s.id !== step.id))}
-        >
-          <Icon name="trash" />
-        </Button>
+        <!-- Both actions share one narrow column, so a step is no taller with or without an image. -->
+        <Stack gap={1} align="center">
+          {#if step.image}
+            <DropdownMenu>
+              <DropdownMenuTrigger>
+                {#snippet child({ props })}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    class="overflow-hidden p-0"
+                    aria-label={`Bild zu Schritt ${index + 1} ansehen oder entfernen`}
+                    {...props}
+                  >
+                    <Image src={step.image?.url} alt="" class="size-11 rounded-md" />
+                  </Button>
+                {/snippet}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <Image
+                  src={step.image.url}
+                  alt={`Bild zu Schritt ${index + 1}`}
+                  class="w-64 rounded-md"
+                />
+                <DropdownMenuItem onSelect={() => (step.image = undefined)}>
+                  <Icon name="trash" class="text-muted-foreground" />Bild entfernen
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          {:else}
+            <Dropzone
+              compact
+              label={`Bild zu Schritt ${index + 1} (optional)`}
+              onfiles={(files) => void pick(step, files[0])}
+            />
+          {/if}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Schritt ${index + 1} entfernen`}
+            onclick={() => (steps = steps.filter((s) => s.id !== step.id))}
+          >
+            <Icon name="trash" />
+          </Button>
+        </Stack>
       </Stack>
     {/snippet}
   </Sortable>

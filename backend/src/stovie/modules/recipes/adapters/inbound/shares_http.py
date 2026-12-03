@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from stovie.modules.identity.api import Actor, ClientIp, CurrentActor, OptionalActor
 from stovie.modules.recipes.adapters.inbound.http import IngredientOut, ScaledOut
 from stovie.modules.recipes.application.shares import SharedRecipe, ShareInfo, ShareService
-from stovie.modules.recipes.domain.model import ShareKind
+from stovie.modules.recipes.domain.model import RecipeImage, ShareKind
 from stovie.platform.http.app import API_PREFIX, get_container
 from stovie.platform.http.auth import PublicRouter
 from stovie.platform.kernel.container import Container
@@ -90,6 +90,7 @@ class SharedRecipeBody(BaseModel):
     ingredients: list[IngredientOut]
     scaled_ingredients: list[ScaledOut] | None
     steps: list[str]
+    step_images: list[SharedImageOut | None]  # one per step
     tags: list[str]
     source_url: str | None
     source_text: str | None
@@ -105,6 +106,11 @@ class SharedOut(BaseModel):
     @classmethod
     def of(cls, s: SharedRecipe, slug: str, logged_in: bool) -> SharedOut:
         r, c = s.view.recipe, s.view.version.content
+
+        def image(i: RecipeImage) -> SharedImageOut:
+            url = f"{API_PREFIX}/shares/{slug}/media/{i.id}"
+            return SharedImageOut(id=i.id, url=url, width=i.width, height=i.height)
+
         body = SharedRecipeBody(
             id=r.id if logged_in else None, title=r.title, description=c.description, servings=c.servings,
             prep_min=c.prep_min, cook_min=c.cook_min,
@@ -112,12 +118,8 @@ class SharedOut(BaseModel):
             scaled_ingredients=None if s.scaled is None else [ScaledOut.of(x) for x in s.scaled],
             steps=list(c.steps), tags=r.tags, source_url=r.source_url, source_text=r.source_text,
             note=c.note if s.is_owner else None,
-            images=[
-                SharedImageOut(
-                    id=i.id, url=f"{API_PREFIX}/shares/{slug}/media/{i.id}", width=i.width, height=i.height
-                )
-                for i in s.view.images
-            ],
+            images=[image(i) for i in s.view.images],
+            step_images=[None if i is None else image(i) for i in s.view.step_images()],
         )  # fmt: skip
         return cls(kind=s.kind, logged_in=logged_in, recipe=body)
 

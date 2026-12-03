@@ -1,25 +1,33 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import { fly } from 'svelte/transition';
   import { errorMessage, type Recipe } from '$lib/api';
-  import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
   import { Card, CardSection } from '$lib/components/ui/card';
   import { Chip } from '$lib/components/ui/chip';
+  import { Dialog, DialogContent, DialogTitle } from '$lib/components/ui/dialog';
   import { Icon } from '$lib/components/ui/icon';
+  import { Form } from '$lib/components/ui/form';
+  import { Image } from '$lib/components/ui/image';
+  import { Input } from '$lib/components/ui/input';
+  import { Popover, PopoverContent, PopoverTrigger } from '$lib/components/ui/popover';
   import { Stack } from '$lib/components/ui/stack';
   import { Stepper } from '$lib/components/ui/stepper';
-  import { Heading, Text } from '$lib/components/ui/typography';
+  import { Text } from '$lib/components/ui/typography';
   import { ErrorState, IngredientList } from '$lib/components/patterns';
   import { displayLines } from '$lib/utils/display';
+  import { matchIngredients, stepParagraphs } from './cook';
+  import { flyToTimer } from './fly-to-timer';
+  import { implode } from './implode';
   import StepText from './step-text.svelte';
   import { TimerSet } from './timer-set.svelte';
-  import { findTimeMentions, formatClock } from './timers';
+  import { formatClock, type StartMention } from './timers';
   import { WakeLock } from './wake-lock.svelte';
 
   type CookRecipe = Pick<
     Recipe,
     'title' | 'servings' | 'steps' | 'ingredients' | 'scaled_ingredients'
-  >;
+  > & { step_images?: ({ url: string } | null)[] };
   type Props = {
     load: (servings?: number) => Promise<CookRecipe>;
     backHref: string;
@@ -35,7 +43,15 @@
   let current = $state(0);
   let showIngredients = $state(false);
   let checked = $state<string[]>([]);
+  let enlarged = $state(false);
+  let adding = $state(false);
+  let ownMinutes = $state('');
   let touchX: number | null = null;
+  /** 1 forwards, -1 back: the side the next step slides in from. */
+  let heading = $state(1);
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let openTimer = $state<number | null>(null);
+  let ownPopup = $state<HTMLElement | null>(null);
 
   const timers = new TimerSet();
   const wake = new WakeLock();
@@ -62,14 +78,72 @@
 
   const steps = $derived(recipe?.steps ?? []);
   const lines = $derived(recipe ? displayLines(recipe) : []);
-  const mentions = $derived(findTimeMentions(steps[current] ?? ''));
+  const image = $derived(recipe?.step_images?.[current]);
+  const paragraphs = $derived(stepParagraphs(steps[current] ?? ''));
+  const used = $derived(
+    matchIngredients(
+      steps[current] ?? '',
+      lines.map((l) => l.name)
+    )
+  );
+  const unused = $derived(used.map((u) => !u));
+  const anyUsed = $derived(used.some(Boolean));
+  const doneTimers = $derived(timers.timers.filter((t) => t.done));
+  /** Short steps without a picture can afford large type. */
+  const large = $derived(!image && (steps[current]?.length ?? 0) < 160);
+  /** Very long steps step down a size, so they fit without scrolling more often. */
+  const long = $derived((steps[current]?.length ?? 0) > 350);
   const last = $derived(current >= steps.length - 1);
 
-  const go = (to: number) => (current = Math.min(Math.max(to, 0), Math.max(steps.length - 1, 0)));
+  function go(to: number) {
+    const next = Math.min(Math.max(to, 0), Math.max(steps.length - 1, 0));
+    heading = next < current ? -1 : 1;
+    current = next;
+  }
 
   function scale(value: number) {
     servings = value;
     void load(value);
+  }
+
+  /** Starts a timer from `popup`, which flies into its new box in the timer bar. */
+  function launch(popup: HTMLElement | null, close: () => void, start: () => number) {
+    flyToTimer(popup, async () => {
+      close();
+      const id = start();
+      await tick();
+      return document.querySelector<HTMLElement>(`[data-timer="${id}"]`);
+    });
+  }
+
+  function closeOwn() {
+    adding = false;
+    ownMinutes = '';
+  }
+
+  function startOwn() {
+    const minutes = Number(ownMinutes);
+    if (!(minutes > 0 && minutes <= 1440)) return;
+    launch(ownPopup, closeOwn, () =>
+      timers.start(`Eigener Timer: ${minutes} min`, Math.round(minutes * 60))
+    );
+  }
+
+  const startMention: StartMention = (text, seconds, popup, close) => {
+    const label = `Schritt ${current + 1}: ${text}`;
+    launch(popup, close, () => timers.start(label, seconds));
+  };
+
+  function dismiss(id: number) {
+    openTimer = null;
+    implode(document.querySelector<HTMLElement>(`[data-timer="${id}"]`), async () => {
+      timers.remove(id);
+      await tick();
+    });
+  }
+
+  function stepOwn(delta: number) {
+    ownMinutes = String(Math.min(1440, Math.max(1, (Number(ownMinutes) || 0) + delta)));
   }
 
   function toggle(key: string) {
@@ -96,7 +170,7 @@
 <svelte:head><title>{recipe?.title ?? 'Kochansicht'} · Stovie</title></svelte:head>
 
 <!-- Covers the app shell: the cook view is full screen (design: Kochansicht). -->
-<div class="fixed inset-0 z-45 flex flex-col overflow-y-auto bg-background">
+<div class="fixed inset-0 z-45 flex flex-col bg-background">
   {#if error}
     <div class="p-4">
       <ErrorState message={error} onretry={() => load(servings ?? undefined)} />
@@ -104,78 +178,103 @@
   {:else if !recipe}
     <Text tone="muted" role="status" class="p-4">Rezept wird geladen …</Text>
   {:else}
-    <header class="flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-3">
-      <Button variant="ghost" size="icon" href={backHref} aria-label="Kochansicht schließen">
-        <Icon name="x" size="lg" />
-      </Button>
-      <Stack gap={0} class="min-w-0 flex-1">
-        <Text variant="label" class="truncate">{recipe.title}</Text>
-        <Text variant="sm" tone="muted" class="flex items-center gap-1.5" role="status">
-          <Icon name="sun" size="sm" />{wakeText}
+    <header data-cook class="border-b border-border bg-card">
+      <div class="flex items-center gap-2 px-3 pt-1">
+        <Button variant="ghost" size="icon" href={backHref} aria-label="Kochansicht schließen">
+          <Icon name="x" size="lg" />
+        </Button>
+        <Stack gap={0} class="min-w-0 flex-1">
+          <Text variant="label" class="truncate">{recipe.title}</Text>
+          <Text variant="sm" tone="muted" class="flex items-center gap-1.5" role="status">
+            <Icon name="sun" size="sm" />{wakeText}
+          </Text>
+        </Stack>
+        <Text as="span" variant="label" class="whitespace-nowrap tabular-nums">
+          {#if steps.length > 0}Schritt {current + 1} von {steps.length}{/if}
         </Text>
-      </Stack>
-      <Text as="span" variant="label" class="tabular-nums">
-        {#if steps.length > 0}{current + 1} / {steps.length}{/if}
-      </Text>
+      </div>
+      {#if steps.length > 1}
+        <nav aria-label="Schritte" class="flex gap-1 px-3">
+          {#each steps as step, i (`${i}:${step.length}`)}
+            <Button
+              variant="ghost"
+              class="h-6 flex-1 px-0 hover:bg-transparent"
+              aria-label={`Schritt ${i + 1}`}
+              aria-current={i === current ? 'step' : undefined}
+              onclick={() => go(i)}
+            >
+              <span
+                class="h-1 w-full rounded-full transition-colors duration-300 {i <= current
+                  ? 'bg-primary'
+                  : 'bg-border'}"
+              ></span>
+            </Button>
+          {/each}
+        </nav>
+      {/if}
     </header>
 
-    {#if steps.length > 1}
-      <nav aria-label="Schritte" class="flex gap-1 px-4 pt-3">
-        {#each steps as step, i (`${i}:${step.length}`)}
-          <Button
-            variant="ghost"
-            class="h-11 flex-1 px-0 hover:bg-transparent"
-            aria-label={`Schritt ${i + 1}`}
-            aria-current={i === current ? 'step' : undefined}
-            onclick={() => go(i)}
-          >
-            <span class="h-1.5 w-full rounded-full {i <= current ? 'bg-primary' : 'bg-border'}"
-            ></span>
-          </Button>
-        {/each}
-      </nav>
-    {/if}
-
-    <div
-      class="flex flex-1 flex-col gap-4 p-4 md:grid md:grid-cols-[minmax(18rem,2fr)_3fr] md:items-start md:gap-6"
-    >
-      <Stack gap={3} class="order-2 md:order-1">
+    <div class="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+      <aside
+        aria-label="Zutaten"
+        class="order-2 flex shrink-0 flex-col gap-3 p-4 md:order-1 md:w-72 md:overflow-y-auto md:border-r md:border-border"
+      >
         <Chip
-          class="md:hidden"
+          class="self-start md:hidden"
           pressed={showIngredients}
           onclick={() => (showIngredients = !showIngredients)}
         >
-          <Icon name="check" size="sm" />Zutaten {showIngredients ? 'ausblenden' : 'anzeigen'}
+          <Icon name="list" size="sm" />Alle Zutaten {showIngredients ? 'ausblenden' : 'anzeigen'}
         </Chip>
-        <Card class={showIngredients ? '' : 'hidden md:block'}>
-          <CardSection>
-            <Stack gap={4}>
-              <Stack direction="row" gap={3} wrap justify="between" align="center">
-                <Heading variant="h3" level={2}>Zutaten</Heading>
-                {#if servings !== null}
-                  <Stepper
-                    label="Portionen"
-                    value={servings}
-                    format={(v) => `${v} ${v === 1 ? 'Portion' : 'Portionen'}`}
-                    onchange={scale}
-                  />
-                {/if}
-              </Stack>
+        <div class="flex-col gap-3 md:flex {showIngredients ? 'flex' : 'hidden'}">
+          {#if servings !== null}
+            <Stepper
+              label="Portionen"
+              value={servings}
+              format={(v) => `${v} ${v === 1 ? 'Portion' : 'Portionen'}`}
+              onchange={scale}
+            />
+          {/if}
+          {#if anyUsed}
+            <Text variant="caption" tone="primary">Für diesen Schritt</Text>
+            {#key current}
+              <div
+                class="animate-in duration-300 fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none"
+              >
+                <Card>
+                  <CardSection class="p-3 lg:p-3">
+                    <IngredientList
+                      {lines}
+                      only={used}
+                      checkable
+                      checked={new Set(checked)}
+                      ontoggle={toggle}
+                      size="large"
+                    />
+                  </CardSection>
+                </Card>
+              </div>
+            {/key}
+          {/if}
+          {#if unused.some(Boolean)}
+            <Text variant="caption" tone="muted">{anyUsed ? 'Übrige' : 'Zutaten'}</Text>
+            <div class="px-3">
               <IngredientList
                 {lines}
+                only={unused}
                 checkable
                 checked={new Set(checked)}
                 ontoggle={toggle}
-                size="large"
               />
-            </Stack>
-          </CardSection>
-        </Card>
-      </Stack>
+            </div>
+          {/if}
+        </div>
+      </aside>
 
-      <Stack
-        gap={4}
-        class="order-1 md:order-2"
+      <div
+        role="group"
+        aria-label="Aktueller Schritt"
+        class="order-1 min-w-0 flex-1 overflow-x-hidden p-4 md:order-2 md:overflow-y-auto md:p-6"
         ontouchstart={(e: TouchEvent) => (touchX = e.touches[0].clientX)}
         ontouchend={(e: TouchEvent) => {
           if (touchX === null) return;
@@ -184,81 +283,239 @@
           if (Math.abs(dx) > 70) go(current + (dx < 0 ? 1 : -1));
         }}
       >
-        {#if steps.length === 0}
-          <Text tone="muted">Dieses Rezept hat noch keine Schritte.</Text>
-        {:else}
-          <Text variant="caption" tone="primary">Schritt {current + 1}</Text>
-          <Text variant="cook" class="whitespace-pre-line md:font-sans md:text-h2 md:font-medium">
-            <StepText text={steps[current]} />
-          </Text>
-
-          {#each mentions as mention (mention.start)}
-            <Card tone="butter">
-              <CardSection class="flex flex-wrap items-center gap-3 p-4 lg:p-4">
-                <Icon name="timer" size="lg" />
-                <Text as="span" variant="label" class="flex-1">
-                  Timer aus dem Schritt: {mention.text}
-                </Text>
-                <Text as="span" variant="mono">{formatClock(mention.seconds)}</Text>
-                <Button
-                  aria-label={`Timer ${mention.text} starten`}
-                  onclick={() =>
-                    timers.start(`Schritt ${current + 1}: ${mention.text}`, mention.seconds)}
-                >
-                  Starten
-                </Button>
-              </CardSection>
-            </Card>
-          {/each}
-        {/if}
-
-        {#if timers.timers.length > 0}
-          <Stack gap={2} aria-label="Laufende Timer" role="group">
-            {#each timers.timers as timer (timer.id)}
-              {#if timer.done}
-                <Alert tone="butter" aria-live="assertive">
-                  <Stack direction="row" gap={3} align="center" wrap>
-                    <span>Timer abgelaufen: {timer.label}</span>
-                    <Button size="sm" variant="outline" onclick={() => timers.remove(timer.id)}>
-                      Okay
-                    </Button>
-                  </Stack>
-                </Alert>
+        {#key current}
+          <div
+            class="flex flex-col gap-4 min-[900px]:flex-row min-[900px]:items-start"
+            in:fly={{ x: heading * 56, duration: still ? 0 : 280 }}
+          >
+            {#if image}
+              <Button
+                variant="ghost"
+                class="h-44 w-full shrink-0 overflow-hidden rounded-xl p-0 min-[900px]:order-2 min-[900px]:size-72"
+                aria-label={`Bild zu Schritt ${current + 1} vergrößern`}
+                onclick={() => (enlarged = true)}
+              >
+                {#key image.url}
+                  <Image src={image.url} alt="" class="aspect-auto h-full" />
+                {/key}
+              </Button>
+              <Dialog bind:open={enlarged}>
+                <DialogContent class="max-w-3xl">
+                  <DialogTitle>Schritt {current + 1}</DialogTitle>
+                  <Image
+                    src={image.url}
+                    alt={`Bild zu Schritt ${current + 1}`}
+                    class="aspect-auto max-h-[75dvh] object-contain"
+                  />
+                </DialogContent>
+              </Dialog>
+            {/if}
+            <Stack gap={long ? 2 : 3} class="min-w-0 flex-1">
+              {#if steps.length === 0}
+                <Text tone="muted">Dieses Rezept hat noch keine Schritte.</Text>
               {:else}
-                <Card>
-                  <CardSection class="flex flex-wrap items-center gap-3 p-3 lg:p-3">
-                    <Icon name="bell" />
-                    <Text as="span" variant="sm" class="flex-1">{timer.label}</Text>
-                    <Text as="span" variant="mono" aria-label="Restzeit">
-                      {formatClock(timers.remaining(timer))}
-                    </Text>
-                    <Button size="sm" variant="ghost" onclick={() => timers.remove(timer.id)}>
-                      Stoppen
-                    </Button>
-                  </CardSection>
-                </Card>
+                <Text variant="caption" tone="primary">Schritt {current + 1}</Text>
+                {#if anyUsed}
+                  <ul
+                    aria-label="Zutaten für diesen Schritt"
+                    class="flex flex-wrap gap-2 md:hidden"
+                  >
+                    {#each lines as line, i (i)}
+                      {#if used[i]}
+                        <li>
+                          <Chip>
+                            {[line.quantity, line.unit, line.name].filter(Boolean).join(' ')}
+                          </Chip>
+                        </li>
+                      {/if}
+                    {/each}
+                  </ul>
+                {/if}
+                {#each paragraphs as paragraph, i (`${current}:${i}`)}
+                  <Text
+                    variant={long ? 'lg' : 'cook'}
+                    class={large ? 'md:font-sans md:text-h1 md:font-medium' : ''}
+                  >
+                    <StepText text={paragraph} onstart={startMention} />
+                  </Text>
+                {/each}
               {/if}
-            {/each}
-          </Stack>
-        {/if}
-      </Stack>
+            </Stack>
+          </div>
+        {/key}
+      </div>
     </div>
 
-    <footer class="sticky bottom-0 flex gap-3 border-t border-border bg-card p-4">
+    <p class="sr-only" aria-live="assertive">
+      {#each doneTimers as timer (timer.id)}Timer abgelaufen: {timer.label}.
+      {/each}
+    </p>
+
+    <footer class="flex flex-wrap items-center gap-3 border-t border-border bg-card p-3">
+      <div
+        role="group"
+        aria-label="Timer"
+        class="order-first flex w-full min-w-0 gap-2 overflow-x-auto md:order-2 md:w-auto md:flex-1"
+      >
+        {#each timers.timers as timer (timer.id)}
+          <Popover
+            bind:open={() => openTimer === timer.id, (open) => (openTimer = open ? timer.id : null)}
+          >
+            <PopoverTrigger>
+              {#snippet child({ props })}
+                <Button
+                  variant={timer.done ? 'primary' : 'outline'}
+                  class="relative h-14 min-w-48 shrink-0 flex-col items-start gap-0 overflow-hidden px-3"
+                  aria-label={`Timer ${timer.label} anpassen`}
+                  data-timer={timer.id}
+                  {...props}
+                >
+                  {#if !timer.stopwatch && !timer.done}
+                    <!-- SVG attribute instead of an inline style, which the CSP forbids. -->
+                    <svg
+                      class="absolute inset-0 size-full fill-primary/35"
+                      viewBox="0 0 100 1"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <!-- The transition bridges the 250 ms timer ticks. -->
+                      <rect
+                        class="transition-[width] duration-300 ease-linear motion-reduce:transition-none"
+                        width={timers.progress(timer) * 100}
+                        height="1"
+                      />
+                    </svg>
+                  {/if}
+                  <span class="relative flex items-center gap-2 font-mono">
+                    <Icon name={timer.stopwatch ? 'timer' : 'bell'} size="sm" />
+                    {timer.stopwatch
+                      ? formatClock(timers.elapsed(timer))
+                      : timer.done
+                        ? 'fertig'
+                        : formatClock(timers.remaining(timer))}
+                  </span>
+                  <span class="relative text-body-sm font-normal">
+                    {timer.label}{timer.pausedAt !== undefined ? ' · angehalten' : ''}
+                  </span>
+                </Button>
+              {/snippet}
+            </PopoverTrigger>
+            <PopoverContent side="top" class="w-(--bits-popover-anchor-width) rounded-xl p-2">
+              <Stack gap={2}>
+                {#if timer.stopwatch}
+                  <Button class="px-2" variant="outline" onclick={() => timers.toggle(timer.id)}>
+                    <Icon name={timer.pausedAt === undefined ? 'pause' : 'play'} />
+                    {timer.pausedAt === undefined ? 'Anhalten' : 'Weiter laufen'}
+                  </Button>
+                {:else}
+                  <div class="grid gap-2 {timer.done ? '' : 'grid-cols-2'}">
+                    {#if !timer.done}
+                      <Button
+                        class="px-2"
+                        variant="outline"
+                        disabled={timers.remaining(timer) <= 60}
+                        onclick={() => timers.adjust(timer.id, -60)}
+                      >
+                        <Icon name="minus" />1 Min
+                      </Button>
+                    {/if}
+                    <Button
+                      class="px-2"
+                      variant="outline"
+                      onclick={() => timers.adjust(timer.id, 60)}
+                    >
+                      <Icon name="plus" />1 Min
+                    </Button>
+                  </div>
+                {/if}
+                <Button
+                  variant={timer.done ? 'primary' : 'destructive'}
+                  onclick={() => dismiss(timer.id)}
+                >
+                  <Icon name={timer.done ? 'check' : timer.stopwatch ? 'trash' : 'stop'} />
+                  {timer.done ? 'Okay' : timer.stopwatch ? 'Entfernen' : 'Stoppen'}
+                </Button>
+              </Stack>
+            </PopoverContent>
+          </Popover>
+        {/each}
+        <Popover bind:open={adding}>
+          <PopoverTrigger>
+            {#snippet child({ props })}
+              <Button
+                variant="outline"
+                class="order-first h-14 w-14 shrink-0 px-0 md:order-none"
+                aria-label="Eigener Timer oder Stoppuhr"
+                data-own-timer
+                {...props}
+              >
+                <Icon name="timer" size="lg" />
+              </Button>
+            {/snippet}
+          </PopoverTrigger>
+          <PopoverContent bind:ref={ownPopup} side="top">
+            <Stack gap={3}>
+              <Form onsubmit={startOwn}>
+                <Stack gap={2}>
+                  <Stack direction="row" gap={2}>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="1 Minute weniger"
+                      disabled={!(Number(ownMinutes) > 1)}
+                      onclick={() => stepOwn(-1)}
+                    >
+                      <Icon name="minus" />
+                    </Button>
+                    <Input
+                      bind:value={ownMinutes}
+                      type="number"
+                      inputmode="decimal"
+                      min={1}
+                      max={1440}
+                      step="any"
+                      required
+                      class="min-w-0 flex-1 [appearance:textfield] text-center [&::-webkit-inner-spin-button]:appearance-none"
+                      aria-label="Dauer in Minuten"
+                      placeholder="Minuten"
+                    />
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="1 Minute mehr"
+                      onclick={() => stepOwn(1)}
+                    >
+                      <Icon name="plus" />
+                    </Button>
+                  </Stack>
+                  <Button type="submit"><Icon name="play" />Timer starten</Button>
+                </Stack>
+              </Form>
+              <Button
+                variant="outline"
+                onclick={() => launch(ownPopup, closeOwn, () => timers.startStopwatch())}
+              >
+                <Icon name="play" />Stoppuhr starten
+              </Button>
+            </Stack>
+          </PopoverContent>
+        </Popover>
+      </div>
       <Button
         variant="outline"
-        class="h-14 flex-1"
+        class="h-14 w-16 md:order-1"
+        aria-label="Zurück"
         disabled={current === 0}
         onclick={() => go(current - 1)}
       >
-        <Icon name="chevron-left" size="lg" />Zurück
+        <Icon name="chevron-left" size="lg" />
       </Button>
       {#if last}
-        <Button class="h-14 flex-1" href={backHref}>
+        <Button class="h-14 flex-1 md:order-3 md:w-40 md:flex-none" href={backHref}>
           <Icon name="check" size="lg" />Fertig
         </Button>
       {:else}
-        <Button class="h-14 flex-1" onclick={() => go(current + 1)}>
+        <Button class="h-14 flex-1 md:order-3 md:w-40 md:flex-none" onclick={() => go(current + 1)}>
           Weiter<Icon name="chevron-right" size="lg" />
         </Button>
       {/if}

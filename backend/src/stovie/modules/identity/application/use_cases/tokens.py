@@ -1,4 +1,4 @@
-"""Personal API tokens for MCP clients (ADR-0019): own tokens, the admin's per-user ceiling, and
+"""Personal API tokens for MCP clients (ADR-0020): own tokens, the admin's per-user ceiling, and
 authentication of a presented token."""
 
 from __future__ import annotations

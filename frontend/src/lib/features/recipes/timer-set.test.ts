@@ -19,3 +19,57 @@ describe('TimerSet', () => {
     timers.stop();
   });
 });
+
+describe('TimerSet.adjust', () => {
+  it('shifts a running timer and restarts a finished one', () => {
+    const timers = new TimerSet();
+    timers.start('Teig', 120);
+    const [timer] = timers.timers;
+    timers.adjust(timer.id, 60);
+    expect(Math.round(timers.remaining(timer))).toBe(180);
+
+    vi.advanceTimersByTime(181_000);
+    expect(timer.done).toBe(true);
+    timers.adjust(timer.id, 60);
+    expect(timer.done).toBe(false);
+    expect(Math.round(timers.remaining(timer))).toBe(60);
+    vi.advanceTimersByTime(61_000);
+    expect(timer.done).toBe(true);
+    timers.stop();
+  });
+});
+
+describe('TimerSet.progress', () => {
+  it('follows the elapsed share, including added time and a restart', () => {
+    const timers = new TimerSet();
+    timers.start('Reis', 100);
+    const [timer] = timers.timers;
+    vi.advanceTimersByTime(50_000);
+    expect(timers.progress(timer)).toBeCloseTo(0.5, 2);
+    timers.adjust(timer.id, 100);
+    expect(timers.progress(timer)).toBeCloseTo(0.25, 2);
+    vi.advanceTimersByTime(151_000);
+    expect(timers.progress(timer)).toBe(1);
+    timers.adjust(timer.id, 60);
+    expect(timers.progress(timer)).toBeCloseTo(0, 2);
+    timers.stop();
+  });
+});
+
+describe('TimerSet stopwatch', () => {
+  it('counts up, keeps its time while paused and never rings', () => {
+    const timers = new TimerSet();
+    timers.startStopwatch();
+    const [watch] = timers.timers;
+    vi.advanceTimersByTime(5_000);
+    expect(timers.elapsed(watch)).toBe(5);
+    timers.toggle(watch.id);
+    vi.advanceTimersByTime(10_000);
+    expect(timers.elapsed(watch)).toBe(5);
+    timers.toggle(watch.id);
+    vi.advanceTimersByTime(2_000);
+    expect(timers.elapsed(watch)).toBe(7);
+    expect(watch.done).toBe(false);
+    timers.stop();
+  });
+});

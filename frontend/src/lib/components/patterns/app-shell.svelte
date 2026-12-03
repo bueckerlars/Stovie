@@ -23,6 +23,7 @@
   import { Icon } from '../ui/icon';
   import { Link } from '../ui/link';
   import { cn } from '$lib/utils';
+  import { createGlide } from '$lib/utils/glide';
 
   type Props = {
     nav: ShellNavItem[];
@@ -44,6 +45,8 @@
 
   const isCurrent = (href: string) =>
     href === '/' ? currentPath === '/' : currentPath === href || currentPath.startsWith(`${href}/`);
+
+  const glide = createGlide();
 </script>
 
 {#snippet sidebarLink(item: ShellNavItem)}
@@ -52,10 +55,13 @@
     href={item.href}
     aria-current={isCurrent(item.href) ? 'page' : undefined}
     class={cn(
-      'flex h-11 items-center gap-3 rounded-md px-3 text-body-sm font-semibold text-foreground hover:bg-muted',
-      isCurrent(item.href) && 'bg-muted'
+      'relative flex h-11 items-center gap-3 rounded-md px-3 text-body-sm font-semibold text-foreground',
+      !isCurrent(item.href) && 'hover:bg-muted/50'
     )}
   >
+    {#if isCurrent(item.href)}
+      <span use:glide class="absolute inset-0 -z-10 rounded-md bg-muted" aria-hidden="true"></span>
+    {/if}
     <Icon name={item.icon} class="text-muted-foreground" />
     {item.label}
   </Link>
@@ -65,7 +71,7 @@
   <!-- Desktop: sidebar -->
   <nav
     aria-label="Hauptnavigation"
-    class="sticky top-0 hidden h-dvh flex-col gap-2 border-r border-border bg-card p-4 lg:flex"
+    class="sticky top-0 isolate hidden h-dvh flex-col gap-2 border-r border-border bg-card p-4 lg:flex"
   >
     <div class="flex items-center gap-3 px-2 pt-2 pb-6">
       <span

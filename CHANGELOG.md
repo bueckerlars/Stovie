@@ -6,7 +6,31 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ### Added
 
-- MCP server at `/mcp` (ADR-0019): personal API tokens with per-token permissions, a per-user limit set by the admin, audit of write calls. Setup in [docs/mcp.md](docs/mcp.md).
+- MCP server at `/mcp` (ADR-0020): personal API tokens with per-token permissions, a per-user limit set by the admin, audit of write calls. Setup in [docs/mcp.md](docs/mcp.md).
+
+## [0.1.2] - 2026-12-03
+
+### Added
+
+- The selection in the sidebar and in segmented switches (e.g. grid/list) slides to the newly selected item.
+- Switching between grid and list morphs the recipe cards.
+- A recipe card grows into its page and shrinks back; steps in the cook view slide in with their direction; the cook view opens and closes as a circle from its button; liking a recipe makes the heart beat; Sammlung and Favoriten no longer jump while loading or switching (the Favoriten subtitle is gone); the search field stays centred.
+
+### Changed
+
+- Cook view: a removed timer implodes into sparks and its neighbours slide into the gap.
+- Cook view: timers for times in a step start from a popup on the text (with a choice for ranges) instead of preset boxes in the timer bar; new timers fly from their popup into the bar; the own-timer button is icon only and has minus and plus buttons.
+- Cook view: tidier timer popover with a clearly marked stop button.
+- Cook view: a running timer shows its progress as the background of its box.
+
+## [0.1.1] - 2026-12-03
+
+### Added
+
+- Cook view: own timers and a stopwatch from the timer bar.
+- Redesigned cook view: ingredients of the current step first, timer bar that stays across steps, paragraphs, tap to enlarge the step image.
+- Cook view timers can be adjusted by minutes before and while running; a finished timer can be extended.
+- Optional image per step, shown in the cook view (also via share links), kept by history restore and duplicate, included in the ZIP export (ADR-0019, migration `f7b3d0a9c215`).
 
 ## [0.1.0] - 2026-12-02
 

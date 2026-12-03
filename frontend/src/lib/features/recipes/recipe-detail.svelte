@@ -166,7 +166,7 @@
   {:else if !recipe}
     <Text tone="muted" role="status">Rezept wird geladen …</Text>
   {:else}
-    <Stack gap={6}>
+    <div data-recipe-page class="flex flex-col gap-6">
       <Stack gap={3}>
         <Link href="/" class="inline-flex w-fit items-center gap-1.5 text-body-sm">
           <Icon name="arrow-left" size="sm" />Sammlung
@@ -314,7 +314,12 @@
 
       {#if recipe.images.length > 0}
         <Stack gap={3}>
-          <Image src={recipe.images[0].url} alt={recipe.title} class="aspect-auto h-56 lg:h-72" />
+          <Image
+            src={recipe.images[0].url}
+            alt={recipe.title}
+            data-recipe-image
+            class="aspect-auto h-56 lg:h-72"
+          />
           {#if recipe.images.length > 1}
             <Grid min="sm" gap={2}>
               {#each recipe.images.slice(1) as image (image.id)}
@@ -467,7 +472,7 @@
       {/if}
 
       <Slot id="recipe.detail.aside" props={{ recipe }} />
-    </Stack>
+    </div>
 
     <Slot id="recipe.detail.overlays" props={{ recipe }} />
     {#if recipe.is_owner}
