@@ -1,6 +1,6 @@
 services:
   stovie:
-    image: ghcr.io/bueckerlars/stovie:0.1.1 # or :latest
+    image: ghcr.io/bueckerlars/stovie:0.1.2 # or :latest
     # To build from source instead, uncomment and run: docker compose up -d --build
     # build: .
     restart: unless-stopped
