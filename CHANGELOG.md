@@ -4,6 +4,27 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-03
+
+### Added
+
+- Finished timers open a popup that grows out of the timer, beep until stopped (30 s at most) and send a browser notification while Stovie is in the background.
+- Cook view: Escape leaves it, Space goes to the next step. Leaving asks first when something would be lost.
+- "Würfel" is recognised as a unit.
+- Cards glide into place when sorting, and a change of servings is animated.
+
+### Changed
+
+- A new recipe asks before its input is discarded, also on Escape.
+- The notice about rescaled quantities is gone.
+
+### Fixed
+
+- Long ingredient names fit in the cook view.
+- Sorting by name lists A–Z above Z–A.
+- 3/8 and other fifths, sixths and eighths show as fractions instead of decimals.
+- Cleaner switch between grid and list with many recipes.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added
