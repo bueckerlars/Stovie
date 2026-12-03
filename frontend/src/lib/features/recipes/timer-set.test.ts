@@ -39,6 +39,23 @@ describe('TimerSet.adjust', () => {
   });
 });
 
+describe('TimerSet.progress', () => {
+  it('follows the elapsed share, including added time and a restart', () => {
+    const timers = new TimerSet();
+    timers.start('Reis', 100);
+    const [timer] = timers.timers;
+    vi.advanceTimersByTime(50_000);
+    expect(timers.progress(timer)).toBeCloseTo(0.5, 2);
+    timers.adjust(timer.id, 100);
+    expect(timers.progress(timer)).toBeCloseTo(0.25, 2);
+    vi.advanceTimersByTime(151_000);
+    expect(timers.progress(timer)).toBe(1);
+    timers.adjust(timer.id, 60);
+    expect(timers.progress(timer)).toBeCloseTo(0, 2);
+    timers.stop();
+  });
+});
+
 describe('TimerSet stopwatch', () => {
   it('counts up, keeps its time while paused and never rings', () => {
     const timers = new TimerSet();

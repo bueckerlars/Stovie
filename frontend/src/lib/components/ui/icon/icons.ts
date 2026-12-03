@@ -27,6 +27,8 @@ import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 import List from '@lucide/svelte/icons/list';
 import Minus from '@lucide/svelte/icons/minus';
 import Pencil from '@lucide/svelte/icons/pencil';
+import Pause from '@lucide/svelte/icons/pause';
+import Square from '@lucide/svelte/icons/square';
 import Play from '@lucide/svelte/icons/play';
 import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 import Sun from '@lucide/svelte/icons/sun';
@@ -40,6 +42,8 @@ import History from '@lucide/svelte/icons/history';
 import SortDesc from '@lucide/svelte/icons/arrow-down-wide-narrow';
 import SortAsc from '@lucide/svelte/icons/arrow-up-narrow-wide';
 export const icons = {
+  pause: Pause,
+  stop: Square,
   share: Share,
   'sort-desc': SortDesc,
   'sort-asc': SortAsc,

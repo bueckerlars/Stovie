@@ -4,6 +4,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- Cook view: tidier timer popover with a clearly marked stop button.
+- Cook view: a running timer shows its progress as the background of its box.
+
 ## [0.1.1] - 2026-12-03
 
 ### Added

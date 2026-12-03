@@ -303,11 +303,27 @@
               {#snippet child({ props })}
                 <Button
                   variant={timer.done ? 'primary' : 'outline'}
-                  class="h-14 shrink-0 flex-col items-start gap-0 px-3"
+                  class="relative h-14 min-w-48 shrink-0 flex-col items-start gap-0 overflow-hidden px-3"
                   aria-label={`Timer ${timer.label} anpassen`}
                   {...props}
                 >
-                  <span class="flex items-center gap-2 font-mono">
+                  {#if !timer.stopwatch && !timer.done}
+                    <!-- SVG attribute instead of an inline style, which the CSP forbids. -->
+                    <svg
+                      class="absolute inset-0 size-full fill-primary/35"
+                      viewBox="0 0 100 1"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <!-- The transition bridges the 250 ms timer ticks. -->
+                      <rect
+                        class="transition-[width] duration-300 ease-linear motion-reduce:transition-none"
+                        width={timers.progress(timer) * 100}
+                        height="1"
+                      />
+                    </svg>
+                  {/if}
+                  <span class="relative flex items-center gap-2 font-mono">
                     <Icon name={timer.stopwatch ? 'timer' : 'bell'} size="sm" />
                     {timer.stopwatch
                       ? formatClock(timers.elapsed(timer))
@@ -315,33 +331,45 @@
                         ? 'fertig'
                         : formatClock(timers.remaining(timer))}
                   </span>
-                  <span class="text-body-sm font-normal">
+                  <span class="relative text-body-sm font-normal">
                     {timer.label}{timer.pausedAt !== undefined ? ' · angehalten' : ''}
                   </span>
                 </Button>
               {/snippet}
             </PopoverTrigger>
-            <PopoverContent side="top">
-              <Stack direction="row" gap={2} wrap>
+            <PopoverContent side="top" class="w-(--bits-popover-anchor-width) rounded-xl p-2">
+              <Stack gap={2}>
                 {#if timer.stopwatch}
-                  <Button variant="outline" onclick={() => timers.toggle(timer.id)}>
+                  <Button class="px-2" variant="outline" onclick={() => timers.toggle(timer.id)}>
+                    <Icon name={timer.pausedAt === undefined ? 'pause' : 'play'} />
                     {timer.pausedAt === undefined ? 'Anhalten' : 'Weiter laufen'}
                   </Button>
-                {:else if !timer.done}
-                  <Button
-                    variant="outline"
-                    disabled={timers.remaining(timer) <= 60}
-                    onclick={() => timers.adjust(timer.id, -60)}
-                  >
-                    −1 Min
-                  </Button>
+                {:else}
+                  <div class="grid gap-2 {timer.done ? '' : 'grid-cols-2'}">
+                    {#if !timer.done}
+                      <Button
+                        class="px-2"
+                        variant="outline"
+                        disabled={timers.remaining(timer) <= 60}
+                        onclick={() => timers.adjust(timer.id, -60)}
+                      >
+                        <Icon name="minus" />1 Min
+                      </Button>
+                    {/if}
+                    <Button
+                      class="px-2"
+                      variant="outline"
+                      onclick={() => timers.adjust(timer.id, 60)}
+                    >
+                      <Icon name="plus" />1 Min
+                    </Button>
+                  </div>
                 {/if}
-                {#if !timer.stopwatch}
-                  <Button variant="outline" onclick={() => timers.adjust(timer.id, 60)}>
-                    +1 Min
-                  </Button>
-                {/if}
-                <Button variant="ghost" onclick={() => timers.remove(timer.id)}>
+                <Button
+                  variant={timer.done ? 'primary' : 'destructive'}
+                  onclick={() => timers.remove(timer.id)}
+                >
+                  <Icon name={timer.done ? 'check' : timer.stopwatch ? 'trash' : 'stop'} />
                   {timer.done ? 'Okay' : timer.stopwatch ? 'Entfernen' : 'Stoppen'}
                 </Button>
               </Stack>

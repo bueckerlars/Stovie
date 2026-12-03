@@ -73,6 +73,7 @@ export class TimerSet {
     if (!timer || timer.stopwatch || (timer.done && delta <= 0)) return;
     const now = Date.now();
     timer.endsAt = (timer.done ? now : timer.endsAt) + delta * 1000;
+    timer.seconds = timer.done ? delta : timer.seconds + delta;
     timer.done = false;
     this.#run();
     this.tick(now);
@@ -80,6 +81,11 @@ export class TimerSet {
 
   remaining(timer: RunningTimer): number {
     return timer.done ? 0 : Math.max(0, (timer.endsAt - this.now) / 1000);
+  }
+
+  /** Elapsed share of a countdown, 0 to 1. */
+  progress(timer: RunningTimer): number {
+    return Math.min(1, Math.max(0, 1 - this.remaining(timer) / timer.seconds));
   }
 
   stop() {
