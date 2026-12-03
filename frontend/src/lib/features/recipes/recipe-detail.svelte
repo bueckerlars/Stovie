@@ -400,11 +400,6 @@
                   />
                 {/if}
               </Stack>
-              {#if servings !== null && servings !== baseServings}
-                <Alert tone="herb">
-                  Mengen für {servings} statt {baseServings} Portionen umgerechnet.
-                </Alert>
-              {/if}
               {#if lines.length > 0}
                 <IngredientList {lines} />
               {:else}
