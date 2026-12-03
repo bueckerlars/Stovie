@@ -38,7 +38,8 @@ const view = (over: Partial<SharedView> = {}, id: string | null = null): SharedV
     source_url: null,
     source_text: 'Oma',
     note: null,
-    images: []
+    images: [],
+    step_images: [null, null]
   },
   ...over
 });

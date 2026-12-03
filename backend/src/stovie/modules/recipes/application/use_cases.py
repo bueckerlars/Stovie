@@ -34,6 +34,7 @@ from stovie.modules.recipes.application.formatting import scale_line
 from stovie.modules.recipes.application.ports import ImageProcessor, RecipesUow, UserNames
 from stovie.modules.recipes.domain.model import (
     MAX_IMAGES,
+    MAX_STEP_IMAGES,
     Content,
     IngredientLine,
     Recipe,
@@ -75,8 +76,18 @@ def to_line(i: IngredientInput) -> IngredientLine:
     return IngredientLine(p.raw_text, p.name or raw, p.quantity, p.quantity_max, p.unit, p.note, group)
 
 
-def _clean_steps(steps: Sequence[str]) -> tuple[str, ...]:
-    return tuple(s.strip() for s in steps if s.strip())
+def _clean_steps(
+    steps: Sequence[str], images: Sequence[UUID | None] = ()
+) -> tuple[tuple[str, ...], tuple[UUID | None, ...]]:
+    """Drops empty steps together with their image slot."""
+    if images and len(images) != len(steps):
+        raise ValidationFailed(
+            "Schritte und Schrittbilder passen nicht zusammen.", code="invalid_step_images"
+        )
+    slots = list(images) or [None] * len(steps)
+    kept = [(s.strip(), i) for s, i in zip(steps, slots, strict=True) if s.strip()]
+    ids = tuple(i for _, i in kept)
+    return tuple(s for s, _ in kept), ids if any(ids) else ()
 
 
 def _content(d: RecipeDraft) -> Content:
@@ -90,7 +101,7 @@ def _content(d: RecipeDraft) -> Content:
         prep_min=d.prep_min,
         cook_min=d.cook_min,
         ingredients=tuple(to_line(i) for i in d.ingredients),
-        steps=_clean_steps(d.steps),
+        steps=_clean_steps(d.steps)[0],
         note=d.note,
     )
 
@@ -117,10 +128,24 @@ class RecipeService:
 
     # --- writes -----------------------------------------------------------------------------------
 
-    def create(self, draft: RecipeDraft, by: UUID) -> UUID:
+    def create(self, draft: RecipeDraft, by: UUID, step_images: Sequence[RecipeImage | None] = ()) -> UUID:
+        """`step_images` (one per step, used by duplicate) are copied into the new recipe."""
         now = self._clock.now()
         recipe_id, version_id = self._ids.new_id(), self._ids.new_id()
         content = _content(draft)
+        copies = [
+            None
+            if i is None
+            else replace(
+                i,
+                id=self._ids.new_id(),
+                recipe_id=recipe_id,
+                blob_path=self._blobs.put(self._blobs.get(i.blob_path)),
+            )
+            for i in step_images
+        ]
+        if any(copies):
+            content = replace(content, step_images=tuple(None if c is None else c.id for c in copies))
         version = next_version(
             None,
             version_id=version_id,
@@ -145,6 +170,8 @@ class RecipeService:
         )
         with self._uow() as uow:
             uow.recipes.add(RecipeView(recipe, version))
+            for image in filter(None, copies):
+                uow.recipes.add_image(image)
             uow.collect(RecipeCreated(recipe_id=recipe_id, version_id=version_id))
             uow.commit()
         return recipe_id
@@ -166,14 +193,22 @@ class RecipeService:
                 content["source_text"] = (changes["source_text"] or "").strip() or None
             if "ingredients" in content:
                 content["ingredients"] = tuple(to_line(i) for i in content["ingredients"] or [])
-            if "steps" in content:
-                content["steps"] = _clean_steps(content["steps"] or [])
+            if "steps" in content or "step_images" in changes:
+                old = view.version.content
+                steps = (content.get("steps") or []) if "steps" in content else list(old.steps)
+                images = changes.get("step_images")
+                if images is None:  # not sent: keep them only while the steps stay the same
+                    images = old.step_images if _clean_steps(steps)[0] == old.steps else ()
+                known = {i.id for i in view.step_files}
+                if any(i is not None and i not in known for i in images):
+                    raise ValidationFailed("Unbekanntes Schrittbild.", code="invalid_step_images")
+                content["steps"], content["step_images"] = _clean_steps(steps, images)
             version = self._new_version(uow, view, apply_changes(view.version.content, content), summary, by)
             uow.collect(
                 RecipeVersionCreated(recipe_id=r.id, version_id=version.id, version_no=version.version_no)
             )
             uow.commit()
-            return self._named(RecipeView(r, version, view.images))
+            return self._named(replace(view, version=version))
 
     def restore(self, recipe_id: UUID, version_id: UUID, actor: Actor) -> RecipeView:
         """Copies an old version into a new one; history is never rewritten. Owner only."""
@@ -194,7 +229,7 @@ class RecipeService:
                 RecipeRestored(recipe_id=recipe_id, version_id=version.id, restored_from_version_id=old.id)
             )
             uow.commit()
-            return self._named(RecipeView(view.recipe, version, view.images))
+            return self._named(replace(view, version=version))
 
     def _new_version(
         self, uow: RecipesUow, view: RecipeView, content: Content, summary: str | None, by: UUID
@@ -234,6 +269,7 @@ class RecipeService:
                 **{k: getattr(src.version.content, k) for k in keep if k != "ingredients"},
             ),
             by,
+            src.step_images(),
         )
         for img in src.images:
             self._store_image(new_id, self._blobs.get(img.blob_path), img.mime, img.width, img.height)
@@ -275,12 +311,36 @@ class RecipeService:
         p = self._images.process(data)
         return self._store_image(recipe_id, p.data, p.mime, p.width, p.height)
 
-    def _store_image(self, recipe_id: UUID, data: bytes, mime: str, width: int, height: int) -> RecipeImage:
+    def add_step_image(self, recipe_id: UUID, data: bytes, actor: Actor) -> RecipeImage:
+        """Stored unattached; a PATCH with `step_images` puts it on a step. Never deleted, because old
+        versions point at it.
+        shortcut: replaced images stay on disk, add a cleanup once storage matters."""
+        with self._uow() as uow:
+            view = owned(uow, recipe_id, actor)
+            if len(data) > MAX_IMAGE_BYTES:
+                raise ValidationFailed("Das Bild ist größer als 15 MB.", code="image_too_large")
+            if len(view.step_files) >= MAX_STEP_IMAGES:
+                raise ValidationFailed("Zu viele Schrittbilder für dieses Rezept.", code="too_many_images")
+        p = self._images.process(data)
+        return self._store_image(recipe_id, p.data, p.mime, p.width, p.height, is_step=True)
+
+    def _store_image(
+        self, recipe_id: UUID, data: bytes, mime: str, width: int, height: int, *, is_step: bool = False
+    ) -> RecipeImage:
         key = self._blobs.put(data)
         try:
             with self._uow() as uow:
                 view = self._get(uow, recipe_id)
-                image = RecipeImage(self._ids.new_id(), recipe_id, key, mime, width, height, len(view.images))
+                image = RecipeImage(
+                    self._ids.new_id(),
+                    recipe_id,
+                    key,
+                    mime,
+                    width,
+                    height,
+                    len(view.step_files if is_step else view.images),
+                    is_step,
+                )
                 uow.recipes.add_image(image)
                 uow.commit()
         except Exception:
@@ -423,12 +483,35 @@ class RecipeService:
                     path = f"images/{rid}/{n}.{_IMAGE_EXT.get(img.mime, 'bin')}"
                     z.writestr(path, data)
                     paths.append(path)
+                step_paths: list[str | None] = []
+                for n, step_img in enumerate(v.step_images(), 1):
+                    step_path: str | None = None
+                    if step_img is not None:
+                        try:
+                            data = self._blobs.get(step_img.blob_path)
+                            step_path = f"images/{rid}/step-{n}.{_IMAGE_EXT.get(step_img.mime, 'bin')}"
+                            z.writestr(step_path, data)
+                        except KeyError:
+                            pass
+                    step_paths.append(step_path)
                 file = f"recipes/{slug(v.recipe.title)}-{rid[:8]}.jsonld"
                 # recipe files sit one level down, so image urls are relative to them
                 z.writestr(
-                    file, json.dumps(to_jsonld(v, [f"../{p}" for p in paths]), ensure_ascii=False, indent=2)
+                    file,
+                    json.dumps(
+                        to_jsonld(v, [f"../{p}" for p in paths], [p and f"../{p}" for p in step_paths]),
+                        ensure_ascii=False,
+                        indent=2,
+                    ),
                 )
-                entries.append({"id": rid, "title": v.recipe.title, "file": file, "images": paths})
+                entries.append(
+                    {
+                        "id": rid,
+                        "title": v.recipe.title,
+                        "file": file,
+                        "images": paths + [p for p in step_paths if p],
+                    }
+                )
             manifest = {
                 "stovie_export_version": EXPORT_VERSION,
                 "exported_at": self._clock.now().isoformat(),

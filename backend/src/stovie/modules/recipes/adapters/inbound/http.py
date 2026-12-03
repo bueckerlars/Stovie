@@ -117,6 +117,7 @@ class RecipePatchIn(Req):
     source_text: str | None = Field(None, max_length=500)
     note: str | None = Field(None, max_length=5000)
     change_summary: str | None = Field(None, max_length=300)
+    step_images: list[UUID | None] | None = Field(None, max_length=100)  # parallel to steps
 
     def changes(self) -> dict[str, Any]:
         out = self.model_dump(exclude_unset=True)
@@ -188,6 +189,11 @@ class ImageOut(BaseModel):
         )
 
 
+class StepImageOut(BaseModel):
+    id: UUID
+    url: str
+
+
 class RecipeOut(BaseModel):
     id: UUID
     title: str
@@ -198,6 +204,7 @@ class RecipeOut(BaseModel):
     ingredients: list[IngredientOut]  # as stored (original quantities)
     scaled_ingredients: list[ScaledOut] | None = None  # only with ?servings=N
     steps: list[str]
+    step_images: list[StepImageOut | None]  # one per step
     tags: list[str]
     source_url: str | None
     source_text: str | None
@@ -221,7 +228,10 @@ class RecipeOut(BaseModel):
             id=r.id, title=r.title, description=c.description, servings=c.servings, prep_min=c.prep_min,
             cook_min=c.cook_min, ingredients=[IngredientOut.of(i) for i in c.ingredients],
             scaled_ingredients=None if scaled is None else [ScaledOut.of(s) for s in scaled],
-            steps=list(c.steps), tags=r.tags, source_url=r.source_url, source_text=r.source_text,
+            steps=list(c.steps),
+            step_images=[None if i is None else StepImageOut(id=i.id, url=f"{API_PREFIX}/media/{i.id}")
+                         for i in v.step_images()],
+            tags=r.tags, source_url=r.source_url, source_text=r.source_text,
             note=c.note if owner else None,  # the note is the owner's
             origin=r.origin, is_favorite=r.is_favorite, created_at=r.created_at,
             last_viewed_at=r.last_viewed_at, visibility=r.visibility, is_owner=owner,
@@ -278,6 +288,7 @@ class VersionContentOut(VersionOut):
     cook_min: int | None
     ingredients: list[IngredientOut]
     steps: list[str]
+    step_image_ids: list[UUID | None]  # () = no step has one
     tags: list[str]
     source_url: str | None
     source_text: str | None
@@ -289,7 +300,8 @@ class VersionContentOut(VersionOut):
         return cls(
             **vars(d.info), description=c.description, servings=c.servings, prep_min=c.prep_min,
             cook_min=c.cook_min, ingredients=[IngredientOut.of(i) for i in c.ingredients],
-            steps=list(c.steps), tags=list(c.tags), source_url=c.source_url, source_text=c.source_text,
+            steps=list(c.steps), step_image_ids=list(c.step_images),
+            tags=list(c.tags), source_url=c.source_url, source_text=c.source_text,
             created_by_name=d.info.editor_name,
         )  # fmt: skip
 
@@ -391,6 +403,13 @@ def _recipes_router() -> APIRouter:
     ) -> ImageOut:
         data = file.file.read(MAX_IMAGE_BYTES + 1)  # never more than the limit into memory
         return ImageOut.of(svc.add_image(recipe_id, data, actor))
+
+    @router.post("/{recipe_id}/step-images", status_code=201)
+    def add_step_image(
+        recipe_id: UUID, actor: CurrentActor, svc: Svc, file: Annotated[UploadFile, File()]
+    ) -> StepImageOut:
+        image = svc.add_step_image(recipe_id, file.file.read(MAX_IMAGE_BYTES + 1), actor)
+        return StepImageOut(id=image.id, url=f"{API_PREFIX}/media/{image.id}")
 
     @router.delete("/{recipe_id}/images/{image_id}", status_code=204)
     def delete_image(recipe_id: UUID, image_id: UUID, actor: CurrentActor, svc: Svc) -> Response:

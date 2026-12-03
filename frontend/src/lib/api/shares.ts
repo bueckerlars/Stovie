@@ -34,6 +34,7 @@ export type SharedRecipe = {
   ingredients: IngredientLine[];
   scaled_ingredients: ScaledLine[] | null;
   steps: string[];
+  step_images: ({ id: string; url: string } | null)[];
   tags: string[];
   source_url: string | null;
   source_text: string | null;

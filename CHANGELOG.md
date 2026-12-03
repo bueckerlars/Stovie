@@ -4,6 +4,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- Optional image per step, shown in the cook view (also via share links), kept by history restore and duplicate, included in the ZIP export (ADR-0019, migration `f7b3d0a9c215`).
+
 ## [0.1.0] - 2026-12-02
 
 ### Added

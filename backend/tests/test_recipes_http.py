@@ -457,3 +457,38 @@ def test_restore_reindexes_search_with_restored_title(api):
     assert api.post(f"/recipes/{rid}/versions/{v1}/restore").status_code == 200
     found = lambda q: [i["id"] for i in listing(api, q=q)["items"]]  # noqa: E731
     assert found("Gulasch") == [rid] and found("Risotto") == []
+
+
+def test_step_images(api):
+    rid = new(api, steps=["Anbraten", "Schmoren"])["id"]
+    other = new(api)["id"]
+
+    def step_upload(recipe_id):
+        r = api.post(f"/recipes/{recipe_id}/step-images", files={"file": ("s.png", png(), "image/png")})
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    img = step_upload(rid)
+    patch = lambda body: api.patch(f"/recipes/{rid}", body)  # noqa: E731
+    foreign = patch({"step_images": [step_upload(other), None]})
+    assert foreign.status_code == 422 and foreign.json()["code"] == "invalid_step_images"
+    assert patch({"step_images": [img]}).status_code == 422  # wrong length
+
+    r = patch({"steps": ["Anbraten", " ", "Schmoren"], "step_images": [None, None, img]}).json()
+    assert r["steps"] == ["Anbraten", "Schmoren"]
+    assert r["step_images"][0] is None and r["step_images"][1]["id"] == img
+    assert r["images"] == [] and listing(api)["items"][-1]["cover_image_url"] is None
+    assert api.get(f"/media/{img}").status_code == 200
+    with_image = r["version_id"]
+    assert patch({"title": "Neu"}).json()["step_images"][1]["id"] == img  # untouched steps keep it
+
+    copy = api.post(f"/recipes/{rid}/duplicate").json()
+    copied = copy["step_images"][1]
+    assert copied["id"] != img and api.get(f"/media/{copied['id']}").status_code == 200
+
+    z = zipfile.ZipFile(io.BytesIO(api.get("/export/all").content))
+    assert any(n.endswith("step-2.webp") for n in z.namelist())
+
+    assert patch({"steps": ["Alles neu"]}).json()["step_images"] == [None]
+    restored = api.post(f"/recipes/{rid}/versions/{with_image}/restore").json()
+    assert restored["step_images"][1]["id"] == img

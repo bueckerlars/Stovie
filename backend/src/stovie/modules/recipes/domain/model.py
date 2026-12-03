@@ -13,6 +13,7 @@ from stovie.platform.kernel.errors import ValidationFailed
 
 MAX_IMAGES = 10
 MAX_TITLE = 200
+MAX_STEP_IMAGES = 500  # per recipe, replaced and unused ones included
 
 
 class Origin(StrEnum):
@@ -51,6 +52,7 @@ class Content:
     cook_min: int | None = None
     ingredients: tuple[IngredientLine, ...] = ()
     steps: tuple[str, ...] = ()
+    step_images: tuple[UUID | None, ...] = ()  # parallel to `steps`; () = none
     note: str | None = None
 
 
@@ -98,6 +100,7 @@ class RecipeImage:
     width: int
     height: int
     position: int
+    is_step: bool = False  # belongs to a step: not in the gallery, kept for old versions
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +111,14 @@ class RecipeView:
     version: RecipeVersion
     images: list[RecipeImage] = field(default_factory=list)
     owner_name: str | None = None  # filled by the service for responses
+    step_files: list[RecipeImage] = field(default_factory=list)  # all step images of the recipe
+
+    def step_images(self) -> list[RecipeImage | None]:
+        """One entry per step of the current version."""
+        by_id = {i.id: i for i in self.step_files}
+        ids = self.version.content.step_images
+        return [by_id.get(i) if (i := ids[n] if n < len(ids) else None) else None
+                for n in range(len(self.version.content.steps))]  # fmt: skip
 
 
 def clean_title(title: str) -> str:
