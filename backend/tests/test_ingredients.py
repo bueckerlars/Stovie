@@ -207,3 +207,8 @@ def test_http_parse_requires_auth():
 def test_eighths_keep_their_fraction() -> None:
     line = api.parse_line("3/8 l Milch")
     assert api.format_quantity(line.quantity) == "⅜"
+
+
+def test_yeast_cube_is_a_unit() -> None:
+    line = api.parse_line("1 Würfel Hefe")
+    assert (line.unit, line.name) == ("Würfel", "Hefe")

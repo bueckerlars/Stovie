@@ -21,6 +21,7 @@ _GROUPS: dict[str, str] = {
     "Scheibe": "scheibe scheiben slice slices",
     "Becher": "becher",
     "Schuss": "schuss",
+    "Würfel": "würfel würfeln",
     "Handvoll": "handvoll handful",
     "Zweig": "zweig zweige sprig sprigs",
     "Stange": "stange stangen stalk stalks",
