@@ -8,19 +8,26 @@ export type RunningTimer = {
   /** Stopwatch: counts up from `endsAt - seconds` and never rings. */
   stopwatch?: boolean;
   pausedAt?: number;
+  /** Finished and not yet acknowledged: shows the popout. */
+  alert?: boolean;
 };
 
-/** Several kitchen timers at once. Rings (sound + vibration) when one ends. */
+const RING_LIMIT = 30_000;
+
+/** Several kitchen timers at once. A finished one notifies and rings until stopped, 30 s at most. */
 export class TimerSet {
   timers = $state<RunningTimer[]>([]);
   now = $state(Date.now());
   #next = 1;
   #interval: ReturnType<typeof setInterval> | undefined;
   #audio: AudioContext | undefined;
+  #alarm: ReturnType<typeof setInterval> | undefined;
+  #ringUntil = 0;
 
   /** Call from a tap so the audio context may start (autoplay rules). */
   start(label: string, seconds: number): number {
     this.#unlockAudio();
+    this.#askToNotify();
     const id = this.#next++;
     this.timers.push({
       id,
@@ -69,6 +76,7 @@ export class TimerSet {
 
   remove(id: number) {
     this.timers = this.timers.filter((t) => t.id !== id);
+    this.#quietIfIdle();
   }
 
   /** Adds or takes time from a timer; a finished one starts again with the added time. */
@@ -79,8 +87,16 @@ export class TimerSet {
     timer.endsAt = (timer.done ? now : timer.endsAt) + delta * 1000;
     timer.seconds = timer.done ? delta : timer.seconds + delta;
     timer.done = false;
+    timer.alert = false;
+    this.#quietIfIdle();
     this.#run();
     this.tick(now);
+  }
+
+  /** Stops the ringing; finished timers stay until removed. */
+  silence() {
+    for (const timer of this.timers) timer.alert = false;
+    this.#quietIfIdle();
   }
 
   remaining(timer: RunningTimer): number {
@@ -95,6 +111,7 @@ export class TimerSet {
   stop() {
     clearInterval(this.#interval);
     this.#interval = undefined;
+    this.#quiet();
     void this.#audio?.close();
   }
 
@@ -108,7 +125,9 @@ export class TimerSet {
     for (const timer of this.timers) {
       if (!timer.done && !timer.stopwatch && at >= timer.endsAt) {
         timer.done = true;
-        this.#ring();
+        timer.alert = true;
+        void this.#notify(timer);
+        this.#startAlarm();
       }
     }
     if (this.timers.every((t) => t.done || t.pausedAt !== undefined)) {
@@ -124,6 +143,45 @@ export class TimerSet {
     } catch {
       // No Web Audio: the visible alert and vibration still work.
     }
+  }
+
+  #askToNotify() {
+    if (globalThis.Notification?.permission === 'default') void Notification.requestPermission();
+  }
+
+  async #notify(timer: RunningTimer) {
+    // In the foreground the popout is enough.
+    if (!document.hidden && document.hasFocus()) return;
+    if (globalThis.Notification?.permission !== 'granted') return;
+    const options = { body: timer.label, tag: `timer-${timer.id}` };
+    try {
+      // Android only allows notifications through the service worker.
+      const worker = await navigator.serviceWorker?.getRegistration();
+      if (worker) await worker.showNotification('Timer abgelaufen', options);
+      else new Notification('Timer abgelaufen', options);
+    } catch {
+      // The popout and sound still work.
+    }
+  }
+
+  #startAlarm() {
+    this.#ringUntil = Date.now() + RING_LIMIT;
+    if (this.#alarm) return;
+    this.#ring();
+    this.#alarm = setInterval(() => {
+      if (Date.now() >= this.#ringUntil) this.#quiet();
+      else this.#ring();
+    }, 1500);
+  }
+
+  #quietIfIdle() {
+    if (!this.timers.some((t) => t.alert)) this.#quiet();
+  }
+
+  #quiet() {
+    clearInterval(this.#alarm);
+    this.#alarm = undefined;
+    navigator.vibrate?.(0);
   }
 
   #ring() {

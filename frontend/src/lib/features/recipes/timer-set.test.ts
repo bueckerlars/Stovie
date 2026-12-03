@@ -73,3 +73,34 @@ describe('TimerSet stopwatch', () => {
     timers.stop();
   });
 });
+
+describe('TimerSet alarm', () => {
+  const run = () => {
+    const vibrate = vi.fn();
+    vi.stubGlobal('navigator', { vibrate });
+    const timers = new TimerSet();
+    timers.start('Ei', 1);
+    vi.advanceTimersByTime(1_000);
+    const rings = () => vibrate.mock.calls.filter(([p]) => p !== 0).length;
+    return { timers, rings };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps ringing and gives up after 30 s, the popout stays', () => {
+    const { timers, rings } = run();
+    vi.advanceTimersByTime(60_000);
+    expect(rings()).toBeGreaterThan(15);
+    expect(rings()).toBeLessThanOrEqual(20);
+    expect(timers.timers[0].alert).toBe(true);
+    timers.stop();
+  });
+
+  it('stops at once when silenced', () => {
+    const { timers, rings } = run();
+    timers.silence();
+    vi.advanceTimersByTime(10_000);
+    expect(rings()).toBe(1);
+    expect(timers.timers[0].alert).toBe(false);
+    timers.stop();
+  });
+});

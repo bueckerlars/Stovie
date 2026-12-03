@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { fly } from 'svelte/transition';
   import { errorMessage, type Recipe } from '$lib/api';
   import { Button } from '$lib/components/ui/button';
@@ -52,6 +52,7 @@
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let openTimer = $state<number | null>(null);
   let ownPopup = $state<HTMLElement | null>(null);
+  let alertPopup = $state<HTMLElement | null>(null);
 
   const timers = new TimerSet();
   const wake = new WakeLock();
@@ -89,11 +90,31 @@
   const unused = $derived(used.map((u) => !u));
   const anyUsed = $derived(used.some(Boolean));
   const doneTimers = $derived(timers.timers.filter((t) => t.done));
+  const alerts = $derived(timers.timers.filter((t) => t.alert));
   /** Short steps without a picture can afford large type. */
   const large = $derived(!image && (steps[current]?.length ?? 0) < 160);
   /** Very long steps step down a size, so they fit without scrolling more often. */
   const long = $derived((steps[current]?.length ?? 0) > 350);
   const last = $derived(current >= steps.length - 1);
+
+  // The popout grows out of the ringing timer's box in the bar.
+  $effect(() => {
+    const popup = alertPopup;
+    const box = untrack(() => document.querySelector(`[data-timer="${alerts[0]?.id}"]`));
+    if (!popup?.animate || !box || still) return;
+    const from = box.getBoundingClientRect();
+    const to = popup.getBoundingClientRect();
+    const dx = from.x + from.width / 2 - (to.x + to.width / 2);
+    const dy = from.y + from.height / 2 - (to.y + to.height / 2);
+    const scale = `${from.width / to.width}, ${from.height / to.height}`;
+    popup.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0.4 },
+        { transform: 'none', opacity: 1 }
+      ],
+      { duration: 450, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.15)' }
+    );
+  });
 
   function go(to: number) {
     const next = Math.min(Math.max(to, 0), Math.max(steps.length - 1, 0));
@@ -345,6 +366,31 @@
         {/key}
       </div>
     </div>
+
+    <Dialog bind:open={() => alerts.length > 0, (open) => !open && timers.silence()}>
+      <DialogContent
+        bind:ref={alertPopup}
+        class="items-center border-2 border-primary text-center data-[state=open]:animate-none"
+      >
+        <span class="animate-bounce text-primary motion-reduce:animate-none">
+          <Icon name="bell" class="size-20" />
+        </span>
+        <DialogTitle>Timer abgelaufen</DialogTitle>
+        {#each alerts as timer (timer.id)}
+          <Stack gap={2} class="w-full">
+            <Text variant="lg">{timer.label}</Text>
+            <div class="grid grid-cols-2 gap-2">
+              <Button class="h-14" variant="outline" onclick={() => timers.adjust(timer.id, 60)}>
+                <Icon name="plus" />1 Min
+              </Button>
+              <Button class="h-14" onclick={() => timers.remove(timer.id)}>
+                <Icon name="stop" />Stopp
+              </Button>
+            </div>
+          </Stack>
+        {/each}
+      </DialogContent>
+    </Dialog>
 
     <p class="sr-only" aria-live="assertive">
       {#each doneTimers as timer (timer.id)}Timer abgelaufen: {timer.label}.
