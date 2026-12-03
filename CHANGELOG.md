@@ -4,6 +4,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-03
+
 ### Added
 
 - Cook view: own timers and a stopwatch from the timer bar.
