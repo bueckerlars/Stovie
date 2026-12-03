@@ -15,7 +15,7 @@
   import { Stack } from '$lib/components/ui/stack';
   import { Stepper } from '$lib/components/ui/stepper';
   import { Text } from '$lib/components/ui/typography';
-  import { ErrorState, IngredientList } from '$lib/components/patterns';
+  import { ConfirmDialog, ErrorState, IngredientList } from '$lib/components/patterns';
   import { displayLines } from '$lib/utils/display';
   import { matchIngredients, stepParagraphs } from './cook';
   import { flyToTimer } from './fly-to-timer';
@@ -172,13 +172,31 @@
     checked = checked.includes(key) ? checked.filter((k) => k !== key) : [...checked, key];
   }
 
+  let leaveOpen = $state(false);
+  const timerRunning = $derived(timers.timers.some((t) => !t.done));
+  /** Leaving loses ticks, timers and the place: ask if there is any of that to lose. */
+  const unfinished = $derived(checked.length > 0 || timerRunning || (current > 0 && !last));
+
+  function exit() {
+    // backHref comes resolved from the route.
+    // eslint-disable-next-line svelte/no-navigation-without-resolve
+    void goto(backHref);
+  }
+
+  /** For the links out: holds them back while the question is open. */
+  function ask(event: MouseEvent, needed: boolean) {
+    if (!needed) return;
+    event.preventDefault();
+    leaveOpen = true;
+  }
+
   function onkeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       // An open popup takes Escape for itself.
       if (document.querySelector('[role="dialog"]')) return;
-      // backHref comes resolved from the route.
-      // eslint-disable-next-line svelte/no-navigation-without-resolve
-      void goto(backHref);
+      event.preventDefault();
+      if (unfinished) leaveOpen = true;
+      else exit();
       return;
     }
     const target = event.target as HTMLElement;
@@ -214,7 +232,13 @@
   {:else}
     <header data-cook class="border-b border-border bg-card">
       <div class="flex items-center gap-2 px-3 pt-1">
-        <Button variant="ghost" size="icon" href={backHref} aria-label="Kochansicht schließen">
+        <Button
+          variant="ghost"
+          size="icon"
+          href={backHref}
+          aria-label="Kochansicht schließen"
+          onclick={(e: MouseEvent) => ask(e, unfinished)}
+        >
           <Icon name="x" size="lg" />
         </Button>
         <Stack gap={0} class="min-w-0 flex-1">
@@ -405,6 +429,16 @@
       </DialogContent>
     </Dialog>
 
+    <ConfirmDialog
+      bind:open={leaveOpen}
+      title="Kochansicht verlassen?"
+      description="Abgehakte Zutaten, Timer und dein Schritt gehen verloren."
+      confirmLabel="Verlassen"
+      cancelLabel="Weiter kochen"
+      destructive
+      onconfirm={exit}
+    />
+
     <p class="sr-only" aria-live="assertive">
       {#each doneTimers as timer (timer.id)}Timer abgelaufen: {timer.label}.
       {/each}
@@ -570,7 +604,12 @@
         <Icon name="chevron-left" size="lg" />
       </Button>
       {#if last}
-        <Button class="h-14 flex-1 md:order-3 md:w-40 md:flex-none" href={backHref}>
+        <!-- "Fertig" is meant: only a running timer is worth a question. -->
+        <Button
+          class="h-14 flex-1 md:order-3 md:w-40 md:flex-none"
+          href={backHref}
+          onclick={(e: MouseEvent) => ask(e, timerRunning)}
+        >
           <Icon name="check" size="lg" />Fertig
         </Button>
       {:else}
