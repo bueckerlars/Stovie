@@ -9,6 +9,8 @@
     disabled?: boolean;
     onfiles: (files: File[]) => void;
     class?: string;
+    /** Icon-only square; the label stays as the accessible name. */
+    compact?: boolean;
   };
 
   let {
@@ -17,7 +19,8 @@
     multiple = false,
     disabled,
     onfiles,
-    class: className
+    class: className,
+    compact = false
   }: Props = $props();
 
   let over = $state(false);
@@ -30,8 +33,10 @@
 
 <!-- A real file input (visually hidden, keyboard reachable) inside the label: click, Enter and drop all work. -->
 <label
+  title={compact ? label : undefined}
   class={cn(
     'flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-input bg-card px-4 py-5 text-center text-body-sm font-semibold text-muted-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+    compact && 'size-11 min-h-0 shrink-0 border px-0 py-0',
     over && 'border-primary bg-primary-soft text-primary-soft-foreground',
     disabled && 'pointer-events-none opacity-50',
     className
@@ -48,7 +53,7 @@
   }}
 >
   <Icon name="image-plus" />
-  {label}
+  <span class={compact ? 'sr-only' : undefined}>{label}</span>
   <input
     bind:this={input}
     type="file"

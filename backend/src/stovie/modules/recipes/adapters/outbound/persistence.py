@@ -121,6 +121,7 @@ class RecipeVersionRow(Base):
     prep_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cook_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
     steps: Mapped[list[str]] = mapped_column(JSON)
+    step_images: Mapped[list[str | None] | None] = mapped_column(JSON, nullable=True)
     # nullable only for the expand migration; every write sets them
     title: Mapped[str | None] = mapped_column(String(200), nullable=True)
     tags: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
@@ -157,6 +158,7 @@ class RecipeImageRow(Base):
     width: Mapped[int] = mapped_column(Integer)
     height: Mapped[int] = mapped_column(Integer)
     position: Mapped[int] = mapped_column(Integer)
+    is_step: Mapped[bool] = mapped_column(Boolean, server_default="0")
 
 
 class RecipeShareRow(Base):
@@ -178,7 +180,7 @@ def _title_key(title: str) -> str:
 
 
 def _image(r: RecipeImageRow) -> RecipeImage:
-    return RecipeImage(r.id, r.recipe_id, r.blob_path, r.mime, r.width, r.height, r.position)
+    return RecipeImage(r.id, r.recipe_id, r.blob_path, r.mime, r.width, r.height, r.position, r.is_step)
 
 
 def _version(r: RecipeVersionRow, lines: list[RecipeIngredientRow]) -> RecipeVersion:
@@ -188,7 +190,8 @@ def _version(r: RecipeVersionRow, lines: list[RecipeIngredientRow]) -> RecipeVer
     )
     content = Content(
         r.title or "", tuple(r.tags or ()), r.source_url, r.source_text, r.description, r.servings,
-        r.prep_min, r.cook_min, ingredients, tuple(r.steps), r.note,
+        r.prep_min, r.cook_min, ingredients, tuple(r.steps),
+        tuple(None if i is None else UUID(i) for i in r.step_images or ()), r.note,
     )  # fmt: skip
     return RecipeVersion(
         r.id,
@@ -280,7 +283,13 @@ class SqlRecipeRepository:
             .order_by(RecipeImageRow.position)
         )
         state = None if viewer is None else self.s.get(RecipeUserStateRow, (recipe_id, viewer))
-        return RecipeView(_recipe(row, state), _version(v, lines), [_image(i) for i in images])
+        found = [_image(i) for i in images]
+        return RecipeView(
+            _recipe(row, state),
+            _version(v, lines),
+            [i for i in found if not i.is_step],
+            step_files=[i for i in found if i.is_step],
+        )
 
     def update_recipe(self, view: RecipeView) -> None:
         r, row = view.recipe, self._row(view.recipe.id)
@@ -298,7 +307,8 @@ class SqlRecipeRepository:
                 id=v.id, recipe_id=v.recipe_id, version_no=v.version_no,
                 parent_version_id=v.parent_version_id,
                 description=c.description, servings=c.servings, prep_min=c.prep_min, cook_min=c.cook_min,
-                steps=list(c.steps), title=c.title, tags=list(c.tags), source_url=c.source_url,
+                steps=list(c.steps), step_images=[None if i is None else str(i) for i in c.step_images],
+                title=c.title, tags=list(c.tags), source_url=c.source_url,
                 source_text=c.source_text, note=c.note, change_summary=v.change_summary,
                 created_by=v.created_by, created_at=v.created_at,
             )
@@ -345,7 +355,7 @@ class SqlRecipeRepository:
         self.s.add(
             RecipeImageRow(
                 id=i.id, recipe_id=i.recipe_id, blob_path=i.blob_path, mime=i.mime, width=i.width,
-                height=i.height, position=i.position,
+                height=i.height, position=i.position, is_step=i.is_step,
             )
         )  # fmt: skip
 
@@ -415,7 +425,7 @@ class SqlRecipeRepository:
         ids = [r.RecipeRow.id for r in rows]
         for rid, img in self.s.execute(
             select(RecipeImageRow.recipe_id, RecipeImageRow.id)
-            .where(RecipeImageRow.recipe_id.in_(ids))
+            .where(RecipeImageRow.recipe_id.in_(ids), RecipeImageRow.is_step.is_(False))
             .order_by(RecipeImageRow.position.desc())
         ):
             covers[rid] = img  # descending order, so the lowest position is written last

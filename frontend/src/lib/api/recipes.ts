@@ -28,6 +28,8 @@ export type RecipeImage = {
   position: number;
 };
 
+export type StepImage = { id: string; url: string };
+
 export type Visibility = 'private' | 'public';
 
 export type Recipe = {
@@ -40,6 +42,8 @@ export type Recipe = {
   ingredients: IngredientLine[];
   scaled_ingredients: ScaledLine[] | null;
   steps: string[];
+  /** One entry per step. */
+  step_images: (StepImage | null)[];
   tags: string[];
   source_url: string | null;
   source_text: string | null;
@@ -83,8 +87,10 @@ export type RecipeVersion = {
 };
 
 /** One stored version with its content (owner only). */
-export type RecipeVersionContent = RecipeVersion &
-  Pick<
+export type RecipeVersionContent = RecipeVersion & {
+  /** Empty when no step has an image. */
+  step_image_ids: (string | null)[];
+} & Pick<
     Recipe,
     | 'description'
     | 'servings'
@@ -123,6 +129,8 @@ export type RecipeInput = {
   cook_min: number | null;
   ingredients: Partial<IngredientLine>[];
   steps: string[];
+  /** Update only: image id per step. */
+  step_images?: (string | null)[];
   tags: string[];
   source_url: string | null;
   source_text: string | null;
@@ -166,6 +174,11 @@ export const recipes = {
     const form = new FormData();
     form.append('file', file, name);
     return client.request<RecipeImage>(`/recipes/${id}/images`, { method: 'POST', body: form });
+  },
+  addStepImage: (id: string, file: Blob, name = 'bild.jpg') => {
+    const form = new FormData();
+    form.append('file', file, name);
+    return client.request<StepImage>(`/recipes/${id}/step-images`, { method: 'POST', body: form });
   },
   removeImage: (id: string, imageId: string) =>
     client.request<void>(`/recipes/${id}/images/${imageId}`, { method: 'DELETE' }),

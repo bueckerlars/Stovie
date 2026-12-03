@@ -29,7 +29,12 @@ class FakeRepo:
         if v is None or v.recipe.deleted_at:
             return None
         imgs = sorted((i for i in self.images.values() if i.recipe_id == recipe_id), key=lambda i: i.position)
-        return RecipeView(v.recipe, self.versions_[v.recipe.current_version_id], imgs)
+        return RecipeView(
+            v.recipe,
+            self.versions_[v.recipe.current_version_id],
+            [i for i in imgs if not i.is_step],
+            step_files=[i for i in imgs if i.is_step],
+        )
 
     def update_recipe(self, view: RecipeView) -> None:
         self.recipes[view.recipe.id] = view

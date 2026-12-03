@@ -141,7 +141,9 @@ class ShareService:
     def media(self, slug: str, image_id: UUID, logged_in: bool) -> tuple[bytes, str]:
         with self._uow() as uow:
             _, view = self._open(uow, slug, logged_in)
-        image: RecipeImage | None = next((i for i in view.images if i.id == image_id), None)
+        image: RecipeImage | None = next(
+            (i for i in [*view.images, *view.step_images()] if i is not None and i.id == image_id), None
+        )
         if image is None:
             raise NotFoundError()
         try:

@@ -17,7 +17,10 @@ type Content = Pick<
   | 'source_text'
   | 'ingredients'
   | 'steps'
->;
+> & {
+  step_image_ids?: (string | null)[];
+  step_images?: ({ id: string } | null)[];
+};
 
 const minutes = (m: number | null) => (m ? formatMinutes(m) : '');
 
@@ -40,6 +43,13 @@ export function diffVersions(before: Content, after: Content): VersionDiff {
   const fields = scalars(after).flatMap(([label, value], i) =>
     old[i][1] === value ? [] : [{ label, before: old[i][1], after: value }]
   );
+  // Versions carry ids, the current recipe carries image objects.
+  const imageIds = (c: Content) =>
+    c.steps.map((_, i) => c.step_image_ids?.[i] ?? c.step_images?.[i]?.id ?? null);
+  const count = (ids: (string | null)[]) => String(ids.filter(Boolean).length);
+  const [a, b] = [imageIds(before), imageIds(after)];
+  if (a.filter(Boolean).join() !== b.filter(Boolean).join())
+    fields.push({ label: 'Schrittbilder', before: count(a), after: count(b) });
   return {
     fields,
     ingredients: lineDiff(ingredientTexts(before), ingredientTexts(after)),

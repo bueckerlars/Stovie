@@ -21,7 +21,9 @@ def _iso_minutes(m: int | None) -> str | None:
     return None if m is None else f"PT{m}M"
 
 
-def to_jsonld(view: RecipeView, images: list[str] | None = None) -> dict[str, Any]:
+def to_jsonld(
+    view: RecipeView, images: list[str] | None = None, step_images: list[str | None] | None = None
+) -> dict[str, Any]:
     """`images`: urls to put into `image` (relative paths inside a ZIP, or none)."""
     r, c = view.recipe, view.version.content
     total = None if c.prep_min is None and c.cook_min is None else (c.prep_min or 0) + (c.cook_min or 0)
@@ -35,7 +37,11 @@ def to_jsonld(view: RecipeView, images: list[str] | None = None) -> dict[str, An
         "cookTime": _iso_minutes(c.cook_min),
         "totalTime": _iso_minutes(total),
         "recipeIngredient": [format_line(i) for i in c.ingredients],
-        "recipeInstructions": [{"@type": "HowToStep", "text": s} for s in c.steps],
+        "recipeInstructions": [
+            {"@type": "HowToStep", "text": s}
+            | ({"image": step_images[n]} if step_images and step_images[n] else {})
+            for n, s in enumerate(c.steps)
+        ],
         "keywords": ", ".join(r.tags) or None,
         "isBasedOn": r.source_url,
         "dateCreated": r.created_at.isoformat(),

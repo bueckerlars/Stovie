@@ -21,6 +21,7 @@
   import { takeImport } from '../contracts';
   import {
     emptyValues,
+    filledSteps,
     toInput,
     valuesFromRecipe,
     type FormValues,
@@ -154,15 +155,36 @@
     }
   }
 
+  /** Uploads newly picked step images and returns the image id per saved step. */
+  async function uploadStepImages(recipeId: string): Promise<(string | null)[]> {
+    const ids: (string | null)[] = [];
+    for (const step of filledSteps(values.steps)) {
+      const image = step.image;
+      if (image?.blob && !image.id) {
+        image.id = (await api.recipes.addStepImage(recipeId, image.blob)).id;
+      }
+      ids.push(image?.id ?? null);
+    }
+    return ids;
+  }
+
   async function submit() {
     error = '';
     problems = values.title.trim() ? {} : { 'recipe-title': errorMessage(titleRequired) };
+    const orphan = values.steps.findIndex((s) => s.image && !s.text.trim());
+    if (orphan >= 0)
+      problems['recipe-steps'] = `Schritt ${orphan + 1} hat ein Bild, aber keinen Text.`;
     if (Object.keys(problems).length) return showProblems();
     saving = true;
     try {
       const input = toInput(values);
       if (mode === 'edit' && id) {
-        await api.recipes.update(id, { ...input, change_summary: changeSummary.trim() || null });
+        const step_images = await uploadStepImages(id);
+        await api.recipes.update(id, {
+          ...input,
+          step_images,
+          change_summary: changeSummary.trim() || null
+        });
         if (visibility !== savedVisibility) await api.recipes.setVisibility(id, visibility);
         await goto(resolve('/recipes/[id]', { id }));
         return;
@@ -177,6 +199,15 @@
       for (const image of pending) {
         try {
           await api.recipes.addImage(created.id, image.blob);
+        } catch (e) {
+          imageError = errorMessage(e);
+        }
+      }
+      if (filledSteps(values.steps).some((s) => s.image)) {
+        try {
+          // Needs the recipe to exist first, so this is its second version.
+          const step_images = await uploadStepImages(created.id);
+          await api.recipes.update(created.id, { steps: input.steps, step_images });
         } catch (e) {
           imageError = errorMessage(e);
         }
