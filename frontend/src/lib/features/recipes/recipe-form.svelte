@@ -16,7 +16,7 @@
   import { Stack } from '$lib/components/ui/stack';
   import { Textarea } from '$lib/components/ui/textarea';
   import { Heading, Text } from '$lib/components/ui/typography';
-  import { ErrorState, FormField, PageHeader } from '$lib/components/patterns';
+  import { ConfirmDialog, ErrorState, FormField, PageHeader } from '$lib/components/patterns';
   import { moveItem } from '$lib/utils/move';
   import { takeImport } from '../contracts';
   import {
@@ -238,10 +238,61 @@
   }
 
   const cancelHref = $derived(mode === 'edit' && id ? `/recipes/${id}` : '/');
+  let discardOpen = $state(false);
+  // A new recipe is lost on leaving, so "Abbrechen" and Escape ask first once something is entered.
+  const askBeforeLeaving = $derived(mode === 'create');
+
+  /** Reads the fields too: text not yet added as an ingredient or tag counts. */
+  function hasInput() {
+    return (
+      !!imported ||
+      pending.length > 0 ||
+      values.rows.length > 0 ||
+      values.tags.length > 0 ||
+      values.steps.length > 1 ||
+      values.steps.some((s) => s.image) ||
+      [...document.querySelectorAll<HTMLInputElement>('form input, form textarea')].some(
+        (el) => !['radio', 'checkbox', 'file'].includes(el.type) && el.value.trim()
+      )
+    );
+  }
+
+  function leave() {
+    if (hasInput()) discardOpen = true;
+    else void goto(resolve('/'));
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || !askBeforeLeaving || event.defaultPrevented) return;
+    // An open popup takes Escape for itself.
+    if (document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')) return;
+    event.preventDefault();
+    leave();
+  }
+
   const title = $derived(mode === 'edit' ? 'Rezept bearbeiten' : 'Neues Rezept');
 </script>
 
+<svelte:window {onkeydown} />
 <svelte:head><title>{title} · Stovie</title></svelte:head>
+
+{#snippet cancel()}
+  {#if askBeforeLeaving}
+    <Button variant="ghost" onclick={leave}>Abbrechen</Button>
+  {:else}
+    <Button variant="ghost" href={cancelHref}>Abbrechen</Button>
+  {/if}
+{/snippet}
+
+<ConfirmDialog
+  bind:open={discardOpen}
+  title="Neues Rezept verwerfen?"
+  description="Deine Eingaben gehen verloren."
+  confirmLabel="Verwerfen"
+  cancelLabel="Weiter bearbeiten"
+  destructive
+  onconfirm={() => goto(resolve('/'))}
+/>
 
 <Container padded>
   {#if loadError}
@@ -253,7 +304,7 @@
       <Stack gap={6}>
         <PageHeader {title}>
           {#snippet actions()}
-            <Button variant="ghost" href={cancelHref}>Abbrechen</Button>
+            {@render cancel()}
             <Button type="submit" disabled={saving}>{saving ? 'Speichert …' : 'Speichern'}</Button>
           {/snippet}
         </PageHeader>
@@ -477,7 +528,7 @@
         </Card>
 
         <Stack direction="row" gap={3} justify="end">
-          <Button variant="ghost" href={cancelHref}>Abbrechen</Button>
+          {@render cancel()}
           <Button type="submit" disabled={saving}>
             <Icon name="check" size="sm" />{saving ? 'Speichert …' : 'Speichern'}
           </Button>
