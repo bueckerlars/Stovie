@@ -217,7 +217,7 @@
     <div class="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
       <aside
         aria-label="Zutaten"
-        class="order-2 flex shrink-0 flex-col gap-3 p-4 md:order-1 md:w-72 md:overflow-y-auto md:border-r md:border-border"
+        class="order-2 flex shrink-0 flex-col gap-3 p-4 md:order-1 md:w-80 md:overflow-y-auto md:border-r md:border-border"
       >
         <Chip
           class="self-start md:hidden"

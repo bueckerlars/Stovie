@@ -58,12 +58,14 @@
             <svelte:element
               this={checkable ? 'label' : 'div'}
               for={checkable ? `ing-${key}` : undefined}
-              class="grid flex-1 grid-cols-[6rem_1fr] gap-x-3 {size === 'large'
+              class="grid min-w-0 flex-1 gap-x-3 {checkable
+                ? 'grid-cols-[minmax(3.5rem,max-content)_minmax(0,1fr)]'
+                : 'grid-cols-[6rem_minmax(0,1fr)]'} {size === 'large'
                 ? 'text-body-lg'
                 : 'text-body'} {checked.has(key) ? 'text-muted-foreground line-through' : ''}"
             >
               <span class="text-right font-semibold tabular-nums">{amount(line)}</span>
-              <span>
+              <span class="wrap-break-word hyphens-auto">
                 {line.name}{#if line.note}<Text as="span" variant="sm" tone="muted">
                     , {line.note}
                   </Text>{/if}
