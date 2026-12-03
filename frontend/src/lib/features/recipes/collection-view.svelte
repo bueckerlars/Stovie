@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { flip } from 'svelte/animate';
   import { api, errorMessage, type RecipeListItem } from '$lib/api';
   import { Button } from '$lib/components/ui/button';
   import { Container } from '$lib/components/ui/container';
@@ -10,6 +11,7 @@
   import { Stack } from '$lib/components/ui/stack';
   import { Text } from '$lib/components/ui/typography';
   import { EmptyState, ErrorState, PageHeader } from '$lib/components/patterns';
+  import { motion } from '$lib/utils/motion';
   import { capabilities } from '../capabilities.svelte';
   import { features } from '../features';
   import { session } from '../session.svelte';
@@ -228,13 +230,17 @@
       {#if filters.view === 'grid'}
         <Grid>
           {#each items as recipe (recipe.id)}
-            <RecipeCard {recipe} onfavorite={toggleFavorite} />
+            <div class="grid" animate:flip={{ duration: motion(340) }}>
+              <RecipeCard {recipe} onfavorite={toggleFavorite} />
+            </div>
           {/each}
         </Grid>
       {:else}
         <Stack gap={2}>
           {#each items as recipe (recipe.id)}
-            <RecipeCard {recipe} view="list" onfavorite={toggleFavorite} />
+            <div animate:flip={{ duration: motion(340) }}>
+              <RecipeCard {recipe} view="list" onfavorite={toggleFavorite} />
+            </div>
           {/each}
         </Stack>
       {/if}
