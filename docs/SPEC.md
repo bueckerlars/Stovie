@@ -1,6 +1,8 @@
 # Stovie – Projekt-Spec (High-Level)
 
-> Projektname: **Stovie** · Status: Entwurf v0.8 · Stand: 30.11.2026
+> Projektname: **Stovie** · Status: Entwurf v0.9 · Stand: 03.12.2026
+>
+> **Änderung in v0.9:** Neues Release **0.2.0 MCP** (3.8, ADR-0019). Alle späteren Releases rücken um eine Nummer nach hinten. Die Notizen zu v0.7 und v0.8 nennen noch die alten Nummern.
 >
 > **Änderung in v0.8:** Neuer Abschnitt 5.2 „Modularer Monolith“ (D13): Module, Erweiterungspunkte, Events, Daten- und API-Evolution. Jedes spätere Release dockt als eigenes Modul an. Das Frontend bekommt Feature-Manifeste und Slots (5.4a).
 >
@@ -11,15 +13,16 @@
 | Release | Thema | Inhalt |
 |---------|-------|--------|
 | **0.1.0 (MVP)** | **Reine Rezept-App** | Auth & Nutzerverwaltung (3.7), Rezepte anlegen/bearbeiten/löschen, Bilder, Tags, Volltextsuche & Filter, Portionen skalieren, Kochansicht, Import per Link **nur über schema.org/JSON-LD** (ohne LLM), Export/Backup, Health-Service, responsive Web-App |
-| **0.2.0** | **KI** | ModelRegistry + Logfire, Worker + ImportJob-Pipeline, KI-Import (Link-Fallback, Screenshot, Foto/Handschrift, Text, PDF), Teilen vom Handy (Share Target, iOS-Kurzbefehl, API-Tokens), Zutatenkatalog mit LLM-Mapping, „Was kann ich kochen?“, KI-Generierung |
-| **0.3.0** | **Playground** | Kochprotokolle, neue Version aus Protokoll, Diff, Timeline, KI-Review der Protokolle |
-| **0.4.0** | **Einkaufen** | Einkaufsliste aus Rezepten, Zusammenführung, Bring!-Integration |
+| **0.2.0** | **MCP** | MCP-Server unter `/mcp`, persönliche API-Tokens mit Rechten je Token, Obergrenze je Nutzer durch den Admin (3.8) |
+| **0.3.0** | **KI** | ModelRegistry + Logfire, Worker + ImportJob-Pipeline, KI-Import (Link-Fallback, Screenshot, Foto/Handschrift, Text, PDF), Teilen vom Handy (Share Target, iOS-Kurzbefehl mit Token-Scope `imports:create`), Zutatenkatalog mit LLM-Mapping, „Was kann ich kochen?“, KI-Generierung |
+| **0.4.0** | **Playground** | Kochprotokolle, neue Version aus Protokoll, Diff, Timeline, KI-Review der Protokolle |
+| **0.5.0** | **Einkaufen** | Einkaufsliste aus Rezepten, Zusammenführung, Bring!-Integration |
 
-Die Reihenfolge ab 0.3.0 ist vorläufig. Playground und Einkaufsliste brauchen keine KI und könnten auch vorgezogen werden.
+Die Reihenfolge ab 0.4.0 ist vorläufig. Playground und Einkaufsliste brauchen keine KI und könnten auch vorgezogen werden.
 
 **Was 0.1.0 bewusst schon vorbereitet, damit später nichts migriert werden muss**
 - **Versionen im Datenmodell:** Jede Bearbeitung legt intern eine neue `RecipeVersion` an. In 0.1.0 gibt es dafür den „Verlauf“ (Dialog im Menü „Mehr“) mit einem einfachen Diff gegen die aktuelle Fassung und Wiederherstellen. Kochprotokolle, der Zwei-Versionen-Diff und KI-Review kommen mit dem Playground
-- **Strukturierte Zutaten:** Ein regelbasierter Parser zerlegt Zeilen in Menge, Einheit, Zutat und Notiz (Voraussetzung fürs Skalieren). Das Mapping auf den Zutatenkatalog kommt in 0.2.0
+- **Strukturierte Zutaten:** Ein regelbasierter Parser zerlegt Zeilen in Menge, Einheit, Zutat und Notiz (Voraussetzung fürs Skalieren). Das Mapping auf den Zutatenkatalog kommt in 0.3.0
 - **Modul-Gerüst** wie in 5.2: Kernel, Event-Bus, Capabilities und `/api/v1` gibt es ab 0.1.0. Spätere Releases docken als eigene Module an, ohne fertige Module umzubauen
 
 ## 1. Vision
@@ -45,15 +48,15 @@ Primär: ein Haushalt (1–4 Nutzer), technisch versiert, betreibt einen Homelab
 |---|----------|---------|
 | UC1 | Rezept manuell anlegen, bearbeiten, löschen (mit Bildern, Tags) | **0.1.0** |
 | UC2a | Rezept per Link importieren (schema.org/JSON-LD, ohne KI) | **0.1.0** |
-| UC2b | Rezept importieren: Link-Fallback per KI, Screenshot, Foto (auch Handschrift), Text, PDF, Teilen vom Handy | 0.2.0 |
+| UC2b | Rezept importieren: Link-Fallback per KI, Screenshot, Foto (auch Handschrift), Text, PDF, Teilen vom Handy | 0.3.0 |
 | UC3 | Rezepte durchsuchen und filtern (Volltext, Tags, Zeit) | **0.1.0** |
 | UC3a | Rezept kochen: Kochansicht, Portionen skalieren | **0.1.0** |
-| UC4 | „Was kann ich kochen?“: Zutaten eingeben, passende Rezepte aus der eigenen Sammlung finden | 0.2.0 |
-| UC5 | KI generiert ein neues Rezept aus den vorhandenen Zutaten (+ Vorgaben) | 0.2.0 |
-| UC6 | **Playground:** Kochvorgang protokollieren (Änderungen, Notizen, Bewertung) | 0.3.0 |
-| UC7 | **Playground:** aus einem Protokoll eine neue Rezeptversion erzeugen, Versionen vergleichen | 0.3.0 |
-| UC8 | KI schlägt Verbesserungen für die nächste Iteration vor (auf Basis der Protokolle) | 0.3.0 |
-| UC9 | Einkaufsliste aus Rezepten erzeugen und an **Bring!** übergeben | 0.4.0 |
+| UC4 | „Was kann ich kochen?“: Zutaten eingeben, passende Rezepte aus der eigenen Sammlung finden | 0.3.0 |
+| UC5 | KI generiert ein neues Rezept aus den vorhandenen Zutaten (+ Vorgaben) | 0.3.0 |
+| UC6 | **Playground:** Kochvorgang protokollieren (Änderungen, Notizen, Bewertung) | 0.4.0 |
+| UC7 | **Playground:** aus einem Protokoll eine neue Rezeptversion erzeugen, Versionen vergleichen | 0.4.0 |
+| UC8 | KI schlägt Verbesserungen für die nächste Iteration vor (auf Basis der Protokolle) | 0.4.0 |
+| UC9 | Einkaufsliste aus Rezepten erzeugen und an **Bring!** übergeben | 0.5.0 |
 | UC10 | Import aus Video-Links (YouTube, Instagram, TikTok), Massenimport aus anderen Apps | später |
 | UC11 | Vorrat/Pantry dauerhaft pflegen, Wochenplan | später |
 
@@ -65,7 +68,7 @@ Jeder Abschnitt nennt das Release, in dem er umgesetzt wird. Was mit **0.1.0** m
 - Felder: Titel, Beschreibung, Portionen, Zeiten (Vorbereitung/Kochen), Zutatenliste (Menge, Einheit, Zutat, Notiz), optionale Zutatengruppen („Für den Teig“), Schritte, Tags, Quelle (URL oder Freitext, z. B. „Omas Kochbuch S. 42“), Bild(er), eigene Notiz
 - **Besitz & Sichtbarkeit** (ADR-0017): Jedes Rezept gehört seinem Ersteller und ist **privat** (Standard, nur der Ersteller sieht es) oder **öffentlich** (alle angemeldeten Nutzer der Instanz sehen es, nur lesend). **Nur der Ersteller bearbeitet**: ändern, löschen, Fassung wiederherstellen, Sichtbarkeit ändern, Bilder hochladen und löschen, Links verwalten. Admins haben darüber hinaus keine Rechte an Rezepten (Admin heißt Nutzerverwaltung). Lesende (Ersteller, bei öffentlichen Rezepten jeder Angemeldete) dürfen ansehen, in der Kochansicht öffnen, skalieren, favorisieren und duplizieren; die Kopie ist ein neues privates Rezept des Duplizierenden (ohne die Notiz des Erstellers). Favorit und „zuletzt angesehen“ gelten pro Nutzer. Die eigene Notiz sieht nur der Ersteller, ebenso der „Verlauf“. Ein nicht lesbares Rezept liefert dieselbe 404 wie ein nicht vorhandenes (nie Existenz verraten); ein lesbares, aber fremdes Rezept liefert bei Schreibversuchen 403 `not_owner`. Sammlung, Suche, Tags, Favoriten und „zuletzt angesehen“ zeigen nur Lesbares; die Sammlung lässt sich auf „Meine“ einschränken (`scope=mine`)
 - Anlegen, bearbeiten, duplizieren, löschen (mit Bestätigung). Zutaten- und Schrittliste per Drag & Drop sortierbar. Mehrere Zutatenzeilen können auf einmal eingefügt werden (eine Zeile pro Zutat)
-- Zutaten werden **strukturiert** gespeichert: Ein regelbasierter Parser (Schritt 1 aus 3.1a) zerlegt jede Zeile in Menge, Einheit, Zutatenname und Notiz. Der Name bleibt in 0.1.0 Freitext. Das Mapping auf den Zutatenkatalog kommt in 0.2.0
+- Zutaten werden **strukturiert** gespeichert: Ein regelbasierter Parser (Schritt 1 aus 3.1a) zerlegt jede Zeile in Menge, Einheit, Zutatenname und Notiz. Der Name bleibt in 0.1.0 Freitext. Das Mapping auf den Zutatenkatalog kommt in 0.3.0
 - **Sammlung:** Raster- und Listenansicht, Sortierung (hinzugefügt, Name, zuletzt angesehen; jeweils auf- oder absteigend umkehrbar), Favoriten
 - **Suche & Filter:** Volltext über Titel, Zutaten, Schritte und Tags (SQLite FTS5), Filter nach Tags, Gesamtzeit und Favorit
 - **Portionen skalieren** in der Ansicht, mit sinnvollem Runden (½, ¼) und Einheiten-Umrechnung bei großen Mengen (1000 g → 1 kg)
@@ -74,7 +77,7 @@ Jeder Abschnitt nennt das Release, in dem er umgesetzt wird. Was mit **0.1.0** m
 - **Teilen per Link** (ADR-0016): Zu jedem Rezept kann es mehrere Links geben. Art **intern** („Konto nötig“): Öffnen verlangt ein Login auf dieser Instanz; jeder angemeldete Nutzer sieht das Rezept über den Link, auch wenn es privat ist. Art **öffentlich**: jeder mit dem Link, ohne Login, nur lesend. Der Link-Name ist standardmäßig zufällig, optional frei wählbar (3 bis 64 Zeichen, `a-z`, `0-9`, `-`, nicht reserviert, nie wiederverwendbar). Links sind immer nur lesend, eine Berechtigung „Mitarbeiten“ gibt es nicht; bearbeiten kann nur der Ersteller. Verwalten (anlegen, ändern, widerrufen) darf ebenfalls nur der Ersteller. Optional: Bezeichnung und Ablaufdatum; Links lassen sich widerrufen. Gäste sehen weder die Notiz noch die Rezept-ID (die Notiz sieht nur der Ersteller) und die Ansicht zählt nicht als „zuletzt angesehen“. Ungültige, widerrufene, abgelaufene Links und gelöschte Rezepte liefern dieselbe 404. Antworten sind `noindex`, ohne Referrer und nicht cachebar; anonyme Aufrufe sind pro IP ratenbegrenzt
 - **Export/Backup:** einzelnes Rezept als JSON-LD oder Markdown, alle **eigenen** Rezepte als ZIP (JSON-LD + Bilder)
 
-### 3.1a Zutatennormalisierung (D3: regelbasiert + LLM) · Parser **0.1.0**, Rest 0.2.0
+### 3.1a Zutatennormalisierung (D3: regelbasiert + LLM) · Parser **0.1.0**, Rest 0.3.0
 Ziel: Jede Rezeptzeile wird zu `(Menge, Einheit, Zutat aus dem Katalog, Notiz)`.
 1. **Parser (Regeln):** Menge (auch Brüche, Spannen „1–2“, „eine Prise“), Einheit (Alias-Tabelle: EL/Esslöffel/tbsp …), Notiz in Klammern bzw. nach dem Komma („gehackt“, „zimmerwarm“)
 2. **Katalog-Lookup (Regeln):** Kleinschreibung, Umlaute vereinheitlicht, Singular/Plural, Alias-Tabelle (`Lauchzwiebel` = `Frühlingszwiebel`), Fuzzy-Match mit Schwelle (rapidfuzz)
@@ -82,29 +85,29 @@ Ziel: Jede Rezeptzeile wird zu `(Menge, Einheit, Zutat aus dem Katalog, Notiz)`.
 4. **Lernen:** Ein neues Mapping wird als Alias gespeichert. Dieselbe Zeile braucht beim nächsten Mal kein LLM mehr
 5. Startkatalog: kuratierte Seed-Liste mit ca. 500 gängigen Zutaten inklusive Basiszutaten-Flag, im Repo versioniert
 
-### 3.2 Import · Link per JSON-LD **0.1.0**, alles andere 0.2.0
+### 3.2 Import · Link per JSON-LD **0.1.0**, alles andere 0.3.0
 
 **In 0.1.0:** nur **Link-Import ohne KI**. Die URL wird abgerufen (SSRF-Schutz, 8.1), das schema.org/Recipe-JSON-LD bzw. Microdata über `recipe-scrapers` ausgelesen und als vorausgefülltes Formular angezeigt. Der Nutzer prüft und speichert. Das Rezeptbild wird übernommen. Findet sich kein strukturiertes Rezept, gibt es eine klare Meldung („Auf dieser Seite wurde kein Rezept erkannt. Du kannst es manuell anlegen.“). Ist die URL schon in der Sammlung, gibt es einen Hinweis mit Link zum bestehenden Rezept. Der Abruf läuft synchron mit 10 s Timeout, ein Worker ist dafür noch nicht nötig.
 
-**Ab 0.2.0:**
+**Ab 0.3.0:**
 Alle Importwege laufen durch **eine** Pipeline: `Quelle → Extraktion → Rohrezept → Normalisierung (Zutatenkatalog, Einheiten) → Review → Speichern als v1`.
 Pro Quellentyp gibt es einen eigenen Extractor-Adapter. Die Pipeline und das Ziel-Schema (`RecipeDraft`) sind für alle gleich.
 
 | Quelle | Extraktion | Release |
 |--------|------------|-----|
-| **Link** | 1. schema.org/Recipe JSON-LD/Microdata (`recipe-scrapers`) → 2. Fallback: bereinigtes HTML → LLM | 1.: **0.1.0**, 2.: 0.2.0 |
-| **Screenshot** (z. B. Instagram, Rezept-App, Chat) | Vision-LLM → `RecipeDraft` | 0.2.0 |
-| **Foto** (Kochbuch, Zeitschrift, **handschriftliche Karte**) | Vision-LLM, mehrere Seiten/Bilder pro Rezept, Bild wird vorher automatisch gedreht und verkleinert | 0.2.0 |
-| **Text** (eingefügt, z. B. aus WhatsApp/E-Mail) | LLM | 0.2.0 |
-| **PDF** | Text-Layer extrahieren → LLM, gescannte PDFs → Seiten als Bilder → Vision-LLM | 0.2.0 |
-| **Foto direkt aufnehmen** | `<input type="file" accept="image/*" capture>`: Kamera im mobilen Browser, mehrere Seiten nacheinander | 0.2.0 |
-| **Teilen vom Handy** | Android: PWA *Web Share Target* (Link, Text, Bild aus dem Share-Menü). iOS: Safari unterstützt Share Target nicht, deshalb ein mitgelieferter **Apple-Kurzbefehl**, der URL/Bild per API-Token an `/api/imports` schickt | 0.2.0 |
-| **Desktop-Browser** | Drag & Drop von Bildern/PDFs, Einfügen aus der Zwischenablage (Strg+V für Screenshots), Bookmarklet „Zu Stovie“ | 0.2.0 |
+| **Link** | 1. schema.org/Recipe JSON-LD/Microdata (`recipe-scrapers`) → 2. Fallback: bereinigtes HTML → LLM | 1.: **0.1.0**, 2.: 0.3.0 |
+| **Screenshot** (z. B. Instagram, Rezept-App, Chat) | Vision-LLM → `RecipeDraft` | 0.3.0 |
+| **Foto** (Kochbuch, Zeitschrift, **handschriftliche Karte**) | Vision-LLM, mehrere Seiten/Bilder pro Rezept, Bild wird vorher automatisch gedreht und verkleinert | 0.3.0 |
+| **Text** (eingefügt, z. B. aus WhatsApp/E-Mail) | LLM | 0.3.0 |
+| **PDF** | Text-Layer extrahieren → LLM, gescannte PDFs → Seiten als Bilder → Vision-LLM | 0.3.0 |
+| **Foto direkt aufnehmen** | `<input type="file" accept="image/*" capture>`: Kamera im mobilen Browser, mehrere Seiten nacheinander | 0.3.0 |
+| **Teilen vom Handy** | Android: PWA *Web Share Target* (Link, Text, Bild aus dem Share-Menü). iOS: Safari unterstützt Share Target nicht, deshalb ein mitgelieferter **Apple-Kurzbefehl**, der URL/Bild per API-Token an `/api/imports` schickt | 0.3.0 |
+| **Desktop-Browser** | Drag & Drop von Bildern/PDFs, Einfügen aus der Zwischenablage (Strg+V für Screenshots), Bookmarklet „Zu Stovie“ | 0.3.0 |
 | Video-Link (YouTube, Instagram Reels, TikTok) | Beschreibung/Untertitel bzw. Audio-Transkript → LLM | später |
 | Massenimport | Exporte von Mealie, Tandoor, Paprika, Nextcloud Cookbook; JSON-LD-ZIP | später |
 | E-Mail-Weiterleitung / Diktat | Eigene Mailadresse bzw. Speech-to-Text → LLM | später |
 
-**Regeln für alle Importe ab 0.2.0**
+**Regeln für alle Importe ab 0.3.0**
 - Import ist ein **asynchroner Job** (`ImportJob` mit Status `queued → extracting → review → done/failed`). Die UI zeigt den Fortschritt, ein Fehler verliert nie die Quelle
 - **Original wird aufbewahrt:** Fotos, Screenshots, PDF und URL hängen als Quelle am Rezept, z. B. um Omas handschriftliche Karte jederzeit wieder ansehen zu können
 - **Review-Screen** vor dem Speichern: Original und Extrakt nebeneinander. Unsichere Felder (unleserliche Handschrift, unklare Menge) markiert das LLM als `uncertain` und die UI hebt sie hervor
@@ -113,19 +116,19 @@ Pro Quellentyp gibt es einen eigenen Extractor-Adapter. Die Pipeline und das Zie
 - Duplikaterkennung über die URL bzw. Titel plus Zutaten-Ähnlichkeit, mit Hinweis „Gibt es schon – als neue Version übernehmen?“
 - Für Bild-Import muss ein **vision-fähiges Modell** konfiguriert sein. Ohne Vision sind diese Wege in der UI deaktiviert
 
-### 3.3 Finden („Was kann ich kochen?“) · 0.2.0
+### 3.3 Finden („Was kann ich kochen?“) · 0.3.0
 - Eingabe: Liste vorhandener Zutaten (Freitext oder Chips), optional Filter (Zeit, Tags, vegetarisch …)
 - **Stufe 1 (ohne KI):** Matching gegen die eigene Sammlung → Ranking nach Abdeckung („8/10 Zutaten vorhanden, fehlt: Sahne, Thymian“). Basiszutaten (Salz, Pfeffer, Öl, Wasser) werden ignoriert
 - **Stufe 2 (KI):** LLM bewertet die Top-Treffer, schlägt Ersatzzutaten für Fehlendes vor
 - Semantische Suche (Embeddings) ist ein Kandidat für später
 
-### 3.4 Erstellen (KI-assistiert) · 0.2.0
+### 3.4 Erstellen (KI-assistiert) · 0.3.0
 - Eingabe: vorhandene Zutaten + Vorgaben (Küche, Zeitbudget, Portionen, Ernährungsform, „nur das Vorhandene“ vs. „max. 2 Zukäufe“)
 - Ausgabe: 1–3 Rezeptvorschläge als strukturierte Entwürfe
 - Entwurf kann verfeinert („schärfer“, „ohne Ofen“) und dann als Rezept (Version 1) übernommen werden
 - KI-generierte Rezepte werden als solche markiert (`origin: ai_generated`)
 
-### 3.5 Rezept-Playground (Kern-Differenzierung) · 0.3.0
+### 3.5 Rezept-Playground (Kern-Differenzierung) · 0.4.0
 Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commits und Notizen.
 
 - **Version:** unveränderlicher Snapshot eines Rezepts (v1, v2, …). Bearbeiten erzeugt eine neue Version, es wird nichts überschrieben
@@ -141,7 +144,7 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 - **KI-Review (einfach):** „Analysiere die letzten N Protokolle und schlage die nächste Iteration vor“. Die KI begründet ihre Vorschläge und verweist dabei auf die jeweiligen Protokolle
 - Optional (später): Varianten/Branches („vegane Variante“) als Fork eines Rezepts
 
-### 3.6 Einkaufsliste & Bring!-Integration · 0.4.0
+### 3.6 Einkaufsliste & Bring!-Integration · 0.5.0
 - **Einkaufsliste (intern):** aus einem oder mehreren Rezepten (bzw. konkreten Versionen) erzeugen. Portionen werden skaliert, gleiche Zutaten über den Zutatenkatalog zusammengeführt (200 g + 300 g Mehl → 500 g Mehl), Basiszutaten optional ausgeblendet
 - Aus „Was kann ich kochen?“ heraus kommen nur die **fehlenden** Zutaten auf die Liste
 - Vor dem Senden gibt es einen Review-Schritt: Einträge abhaken/entfernen/ergänzen
@@ -166,7 +169,7 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 **Rollen**
 | Rolle | Rechte |
 |-------|--------|
-| `admin` | wie `member` (keine Sonderrechte an fremden Rezepten) + Nutzerverwaltung, Einladungen, Registrierungsmodus (ab 0.4.0 auch Integrationen wie Bring!) |
+| `admin` | wie `member` (keine Sonderrechte an fremden Rezepten) + Nutzerverwaltung, Einladungen, Registrierungsmodus (ab 0.5.0 auch Integrationen wie Bring!) |
 | `member` | eigene Rezepte (inkl. Import, bearbeiten nur eigene), öffentliche Rezepte anderer lesen, duplizieren und favorisieren, eigenes Profil und Passwort (später auch Playground, Einkaufsliste, eigene API-Tokens) |
 
 **Erster Nutzer wird Admin**
@@ -211,8 +214,8 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 - `SameSite`-Cookies, dazu für alle zustandsändernden Requests (POST/PUT/PATCH/DELETE) ein **Double-Submit-Token**: Cookie `csrf` (nicht HttpOnly) + Header `X-CSRF-Token`, serverseitig in konstanter Zeit verglichen
 - Zusätzlich wird `Origin`/`Referer` gegen die konfigurierte `APP_BASE_URL` geprüft
 
-**Persönliche API-Tokens** (für den iOS-Kurzbefehl und das Bookmarklet) · 0.2.0
-- Nutzer erzeugen Tokens mit Namen, Scope (zunächst nur `imports:create`) und optionalem Ablaufdatum. Das Token wird nur einmal angezeigt und als Hash gespeichert
+**Persönliche API-Tokens** · 0.2.0 für MCP (3.8), ab 0.3.0 auch für iOS-Kurzbefehl und Bookmarklet
+- Nutzer erzeugen Tokens mit Namen, Scopes (0.2.0: `mcp:*`, 0.3.0 zusätzlich `imports:create`) und Ablaufdatum (30 Tage, 90 Tage als Standard, 1 Jahr oder nie). Das Token wird nur einmal angezeigt und als Hash gespeichert
 - Übergabe per `Authorization: Bearer`. Requests mit Bearer-Token sind von der CSRF-Prüfung ausgenommen, dürfen aber nur ihren Scope nutzen
 
 **Schutz vor Missbrauch**
@@ -221,6 +224,27 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 - Audit-Log für sicherheitsrelevante Ereignisse: Login, fehlgeschlagener Login, Refresh-Reuse, Passwortwechsel, Rollenwechsel, Einladung erstellt/verwendet
 
 **Später:** OIDC (Authentik/Authelia/Pocket ID), Passkeys/WebAuthn, TOTP-2FA, Mailversand für Einladungen und Resets
+
+### 3.8 MCP-Server · **0.2.0**
+KI-Programme (Claude Code, Cursor, …) arbeiten über das Model Context Protocol mit den Rezepten. Der Server ruft selbst kein LLM auf.
+
+- Streamable HTTP, zustandslos, unter `/mcp` im API-Prozess. Anmeldung nur per `Authorization: Bearer <Token>`, kein OAuth (damit keine Connectors von claude.ai oder ChatGPT)
+- Jedes Token hat eigene Rechte, jederzeit änderbar. Der Admin setzt je Nutzer eine Obergrenze (Standard: alles, leer: MCP gesperrt). Wirksam ist die Schnittmenge, sofort beim nächsten Aufruf
+- Nicht erlaubte Tools werden nicht angeboten und beim Aufruf abgelehnt. Es gelten dieselben Besitz- und Sichtbarkeitsregeln wie in der Web-App
+- Deaktivierung und Passwort-Reset per Admin-Link widerrufen alle Tokens. Passwortwechsel und „Überall abmelden“ nicht
+- Das Audit-Log erfasst Token-Änderungen und schreibende Tool-Aufrufe. Pro Token wird „zuletzt benutzt“ angezeigt
+- Oberfläche: „MCP-Zugriff“ im eigenen Konto, Obergrenze in der Mitgliederliste
+
+| Scope | Tools |
+|---|---|
+| `mcp:read` | `search_recipes`, `get_recipe` (auch skaliert), `list_tags`, `set_favorite` |
+| `mcp:create` | `create_recipe` (immer privat) |
+| `mcp:update` | `update_recipe` (neue Fassung) |
+| `mcp:delete` | `delete_recipe` |
+| `mcp:share` | `set_visibility`, `list_share_links`, `create_share_link`, `revoke_share_link` |
+| `mcp:import` | `import_recipe_from_url` (speichert direkt ein privates Rezept) |
+
+Nicht über MCP: Bilder-Upload, Export, Konto, Verwaltung.
 
 ## 4. Nicht-Ziele
 
@@ -276,17 +300,17 @@ Das Backend ist in Ringe geteilt. **Abhängigkeiten zeigen ausschließlich nach 
 |------|---------|----|----------------|
 | `RecipeRepository`, `UnitOfWork` | SQLAlchemy + SQLite | 0.1.0 | Postgres |
 | `RecipeSearchIndex` | SQLite FTS5 | 0.1.0 | Embeddings/Vektorsuche |
-| `RecipeExtractor` (pro Quellentyp) | `SchemaOrgExtractor` (0.1.0); `LlmHtmlExtractor`, `VisionExtractor`, `TextExtractor`, `PdfExtractor` (0.2.0) | 0.1.0 | `VideoExtractor`, `MealieExportExtractor` |
-| `RecipeAssistant` (generieren, verfeinern, reviewen, Ersatz) | Pydantic AI über die `ModelRegistry` (5.5) | 0.2.0 | `FlavorGraphPairing` als Zusatzsignal |
-| `IngredientParser` / `IngredientNormalizer` | Regel-Parser (0.1.0); Katalog + LLM-Fallback (0.2.0) | 0.1.0 | Embeddings |
-| `ShoppingListProvider` | `BringApiProvider` | 0.4.0 | `HomeAssistantTodoProvider`, `BringDeeplinkProvider`, KitchenOwl, Grocy |
-| `SecretCipher` | Fernet | 0.4.0 | – |
+| `RecipeExtractor` (pro Quellentyp) | `SchemaOrgExtractor` (0.1.0); `LlmHtmlExtractor`, `VisionExtractor`, `TextExtractor`, `PdfExtractor` (0.3.0) | 0.1.0 | `VideoExtractor`, `MealieExportExtractor` |
+| `RecipeAssistant` (generieren, verfeinern, reviewen, Ersatz) | Pydantic AI über die `ModelRegistry` (5.5) | 0.3.0 | `FlavorGraphPairing` als Zusatzsignal |
+| `IngredientParser` / `IngredientNormalizer` | Regel-Parser (0.1.0); Katalog + LLM-Fallback (0.3.0) | 0.1.0 | Embeddings |
+| `ShoppingListProvider` | `BringApiProvider` | 0.5.0 | `HomeAssistantTodoProvider`, `BringDeeplinkProvider`, KitchenOwl, Grocy |
+| `SecretCipher` | Fernet | 0.5.0 | – |
 | `PasswordHasher` | bcrypt | 0.1.0 | Argon2id |
 | `TokenService` (erzeugen, hashen, konstant vergleichen) | `secrets` + `hashlib`/`hmac` | 0.1.0 | – |
 | `UserRepository`, `SessionRepository`, `InviteRepository`, `AuditLog` | SQLAlchemy + SQLite | 0.1.0 | – |
 | `RateLimiter` | SQLite-basiert | 0.1.0 | Redis |
 | `BlobStorage` | Dateisystem (`/data/media`) | 0.1.0 | S3/MinIO |
-| `JobQueue` | Worker-Prozess mit Jobs in SQLite (kein Redis nötig) | 0.2.0 | Arq/Celery |
+| `JobQueue` | Worker-Prozess mit Jobs in SQLite (kein Redis nötig) | 0.3.0 | Arq/Celery |
 | `Clock`, `IdGenerator` | System | 0.1.0 | Fakes in Tests |
 
 **Regeln**
@@ -312,19 +336,20 @@ backend/src/stovie/
 │   ├── kernel/                  # Module-Protocol, ModuleRegistry, EventBus, UnitOfWork-Basis,
 │   │                            #   Clock, IdGenerator (UUIDv7), Fehlerbasis, Capability-Registry
 │   ├── http/                    # FastAPI-App-Fabrik, Auth-Dependency, Problem-Details, Paging
-│   ├── persistence/             # Engine, Session, Alembic-Umgebung, Outbox (ab 0.2.0)
-│   ├── jobs/                    # JobQueue-Port + SQLite-Worker (ab 0.2.0)
+│   ├── persistence/             # Engine, Session, Alembic-Umgebung, Outbox (ab 0.3.0)
+│   ├── jobs/                    # JobQueue-Port + SQLite-Worker (ab 0.3.0)
 │   ├── health/                  # HealthCheck-Registry + eigenständiger Health-Prozess (5.6)
 │   └── storage/                 # BlobStorage-Port + Dateisystem-Adapter
 ├── modules/
 │   ├── identity/                # 0.1.0 · Nutzer, Sitzungen, Einladungen, Rollen, Audit
 │   ├── recipes/                 # 0.1.0 · Rezept, Fassungen, Bilder, Tags, Favoriten, Suche, Export
-│   ├── ingredients/             # 0.1.0 · Parser, Einheiten, Skalierung · 0.2.0 Katalog + Mapping
-│   ├── importing/               # 0.1.0 · Link-Import (schema.org) · 0.2.0 Pipeline + weitere Extractor
-│   ├── ai/                      # 0.2.0 · ModelRegistry, RecipeAssistant-Adapter (nur Infrastruktur)
-│   ├── discovery/               # 0.2.0 · „Was kann ich kochen?“
-│   ├── playground/              # 0.3.0 · Kochprotokolle, Diff, Timeline, Review
-│   └── shopping/                # 0.4.0 · Einkaufslisten, Provider (Bring! …)
+│   ├── ingredients/             # 0.1.0 · Parser, Einheiten, Skalierung · 0.3.0 Katalog + Mapping
+│   ├── importing/               # 0.1.0 · Link-Import (schema.org) · 0.3.0 Pipeline + weitere Extractor
+│   ├── mcp_server/              # 0.2.0 · MCP-Endpunkt und Tools
+│   ├── ai/                      # 0.3.0 · ModelRegistry, RecipeAssistant-Adapter (nur Infrastruktur)
+│   ├── discovery/               # 0.3.0 · „Was kann ich kochen?“
+│   ├── playground/              # 0.4.0 · Kochprotokolle, Diff, Timeline, Review
+│   └── shopping/                # 0.5.0 · Einkaufslisten, Provider (Bring! …)
 │       ├── domain/
 │       ├── application/         # use_cases/, ports.py, dto.py
 │       ├── adapters/            # inbound/http.py, outbound/…
@@ -354,7 +379,7 @@ class Module(Protocol):
     def register(self, c: Container) -> None: ...          # Ports → Adapter, Use Cases
     def routers(self) -> list[APIRouter]: ...              # gemountet unter /api/v1/<modul>
     def event_handlers(self) -> list[Subscription]: ...    # Reaktionen auf fremde Events
-    def jobs(self) -> list[JobHandler]: ...                # ab 0.2.0
+    def jobs(self) -> list[JobHandler]: ...                # ab 0.3.0
     def health_checks(self) -> list[HealthCheck]: ...      # erscheinen automatisch in /health
     def capabilities(self, settings) -> dict[str, bool]: ...  # z. B. {"ai.vision": True}
 ```
@@ -368,12 +393,12 @@ Ein Erweiterungspunkt ist ein Port oder eine Registry, die ein älteres Modul **
 
 | Erweiterungspunkt | Angeboten von | 0.1.0 | Kommt später dazu |
 |-------------------|---------------|-------|-------------------|
-| `RecipeExtractor`-Registry (nach Quelltyp) | `importing` | `SchemaOrgExtractor` | LLM-HTML, Vision, Text, PDF (0.2.0), Video, Mealie/Paprika-Export |
+| `RecipeExtractor`-Registry (nach Quelltyp) | `importing` | `SchemaOrgExtractor` | LLM-HTML, Vision, Text, PDF (0.3.0), Video, Mealie/Paprika-Export |
 | `ExportFormat`-Registry | `recipes` | JSON-LD, Markdown, ZIP | PDF, Paprika, Cooklang |
 | `RecipeSearchIndex` | `recipes` | SQLite FTS5 | Embeddings/Vektorsuche |
-| `IngredientNormalizer` | `ingredients` | nur Parser | Katalog + LLM-Fallback (0.2.0) |
-| `RecipeAssistant` | `ai` (0.2.0) | – | weitere Provider über die ModelRegistry |
-| `ShoppingListProvider`-Registry | `shopping` (0.4.0) | – | Bring!, Home Assistant, Grocy, KitchenOwl |
+| `IngredientNormalizer` | `ingredients` | nur Parser | Katalog + LLM-Fallback (0.3.0) |
+| `RecipeAssistant` | `ai` (0.3.0) | – | weitere Provider über die ModelRegistry |
+| `ShoppingListProvider`-Registry | `shopping` (0.5.0) | – | Bring!, Home Assistant, Grocy, KitchenOwl |
 | `IdentityProvider` | `identity` | lokales Passwort | OIDC (Authentik, Authelia, Keycloak) |
 | `HealthCheck`-Registry | `platform` | api, database, storage | worker, llm, bring |
 | Capability-Registry | `platform` | `recipes.import_url`, `auth.registration` | `ai.*`, `playground`, `shopping.*` |
@@ -383,7 +408,7 @@ Ein Erweiterungspunkt ist ein Port oder eine Registry, die ein älteres Modul **
 #### Domain-Events
 - Module veröffentlichen Fakten als unveränderliche Events, z. B. `RecipeCreated`, `RecipeVersionCreated`, `RecipeDeleted`, `RecipeRestored`, `UserRegistered`, `UserDeactivated`. Events enthalten **IDs und eine `schema_version`**, keine Domain-Objekte
 - **0.1.0:** In-Process-Bus. Events werden in der Unit of Work gesammelt und **erst nach dem Commit** an Handler verteilt. Erster Abnehmer ist der Suchindex. So ist der Mechanismus vom ersten Tag an im Einsatz und kein toter Code
-- **Ab 0.2.0:** zusätzlich eine **Outbox-Tabelle**. Handler, die als `async_job=True` markiert sind, laufen im Worker. Damit kann zum Beispiel das Zutaten-Mapping nach `RecipeVersionCreated` laufen, ohne dass `recipes` davon weiß
+- **Ab 0.3.0:** zusätzlich eine **Outbox-Tabelle**. Handler, die als `async_job=True` markiert sind, laufen im Worker. Damit kann zum Beispiel das Zutaten-Mapping nach `RecipeVersionCreated` laufen, ohne dass `recipes` davon weiß
 - Handler sind idempotent (Event-ID wird gespeichert). Ein fehlerhafter Handler blockiert nie das Speichern eines Rezepts
 
 #### Daten weiterentwickeln, ohne zu migrieren
@@ -397,7 +422,7 @@ Ein Erweiterungspunkt ist ein Port oder eine Registry, die ein älteres Modul **
 - Alle Routen liegen unter **`/api/v1/<modul>/…`**. Innerhalb von v1 gibt es nur additive Änderungen: neue Endpunkte, neue optionale Felder
 - Das **OpenAPI-Schema ist der Vertrag.** Der TypeScript-Client wird daraus generiert, und CI bricht ab, wenn `oasdiff` eine inkompatible Änderung gegenüber dem letzten Release findet
 - Fehler einheitlich als **Problem Details (RFC 9457)** mit stabilen `type`-Codes. Paging überall gleich (Cursor)
-- **`GET /api/v1/system/capabilities` gibt es ab 0.1.0.** Das Frontend blendet Funktionen nur ein, wenn die passende Capability gemeldet wird. Ohne LLM-Key gibt es in 0.2.0 also einfach keine KI-Knöpfe, ohne Sonderfälle im Code
+- **`GET /api/v1/system/capabilities` gibt es ab 0.1.0.** Das Frontend blendet Funktionen nur ein, wenn die passende Capability gemeldet wird. Ohne LLM-Key gibt es in 0.3.0 also einfach keine KI-Knöpfe, ohne Sonderfälle im Code
 
 #### Durchsetzung
 `import-linter` in CI und als prek-Hook, zusätzlich zu den Contracts aus 5.1:
@@ -421,12 +446,12 @@ Ein Erweiterungspunkt ist ein Port oder eine Registry, die ein älteres Modul **
 
 | Feature | Andockpunkt | Änderung an bestehenden Modulen |
 |---------|-------------|---------------------------------|
-| KI-Import, Screenshot, Foto, PDF (0.2.0) | neue Extractor in der `importing`-Registry, Jobs im Worker | `importing`: Pipeline + Job-Status (eigenes Modul, eigene Tabellen). `recipes`: keine |
-| Zutatenkatalog + Mapping (0.2.0) | `IngredientNormalizer`, Handler auf `RecipeVersionCreated` | `ingredients`: neue Tabelle. `recipes`: keine (Spalte `ingredient_id` existiert) |
-| „Was kann ich kochen?“ (0.2.0) | neues Modul `discovery`, liest über `recipes.api` und `ingredients.api` | keine |
-| KI-Generierung (0.2.0) | Modul `ai` + `recipes.api.create_recipe` mit `origin=ai_generated` | keine |
-| Playground (0.3.0) | neues Modul, referenziert `RecipeVersion`-IDs, Tab über den Slot `recipe.detail.tabs` | `recipes.api`: neue Query „Fassungen vergleichen“ (additiv) |
-| Einkaufsliste + Bring! (0.4.0) | neues Modul `shopping` mit Provider-Registry, Aktion über `recipe.detail.actions` | keine |
+| KI-Import, Screenshot, Foto, PDF (0.3.0) | neue Extractor in der `importing`-Registry, Jobs im Worker | `importing`: Pipeline + Job-Status (eigenes Modul, eigene Tabellen). `recipes`: keine |
+| Zutatenkatalog + Mapping (0.3.0) | `IngredientNormalizer`, Handler auf `RecipeVersionCreated` | `ingredients`: neue Tabelle. `recipes`: keine (Spalte `ingredient_id` existiert) |
+| „Was kann ich kochen?“ (0.3.0) | neues Modul `discovery`, liest über `recipes.api` und `ingredients.api` | keine |
+| KI-Generierung (0.3.0) | Modul `ai` + `recipes.api.create_recipe` mit `origin=ai_generated` | keine |
+| Playground (0.4.0) | neues Modul, referenziert `RecipeVersion`-IDs, Tab über den Slot `recipe.detail.tabs` | `recipes.api`: neue Query „Fassungen vergleichen“ (additiv) |
+| Einkaufsliste + Bring! (0.5.0) | neues Modul `shopping` mit Provider-Registry, Aktion über `recipe.detail.actions` | keine |
 | Login über OIDC (später) | `IdentityProvider` | keine |
 | Wochenplan, Vorrat (später) | neue Module | keine |
 | Postgres statt SQLite (später) | Persistenz-Adapter tauschen, Contract-Tests | keine fachlichen |
@@ -445,14 +470,14 @@ Ein Erweiterungspunkt ist ein Port oder eine Registry, die ein älteres Modul **
 | Domain | Standardbibliothek (`dataclasses`, `enum`, `decimal`) | Kern frei von Frameworks |
 | Persistenz | SQLAlchemy 2 + Alembic (nur im Adapter) | erprobt, später Postgres-fähig |
 | DTOs/Schemas | Pydantic v2 (Application-DTOs, HTTP- und LLM-Schemas) | Validierung an den Rändern |
-| KI (ab 0.2.0) | Pydantic AI (structured output) + eigene `ModelRegistry` | typisierte LLM-Antworten, Provider per `.env` wechselbar |
-| Observability | structlog (0.1.0); Pydantic Logfire für Tracing und LLM-Kosten (ab 0.2.0) | Kosten pro Feature/Use Case sichtbar |
-| Bildverarbeitung | Pillow (Drehen nach EXIF, Verkleinern, Neu-Kodieren der Rezeptbilder, 0.1.0), pypdfium2 (PDF → Bild/Text, 0.2.0) | leichtgewichtig, ohne Systemabhängigkeiten |
+| KI (ab 0.3.0) | Pydantic AI (structured output) + eigene `ModelRegistry` | typisierte LLM-Antworten, Provider per `.env` wechselbar |
+| Observability | structlog (0.1.0); Pydantic Logfire für Tracing und LLM-Kosten (ab 0.3.0) | Kosten pro Feature/Use Case sichtbar |
+| Bildverarbeitung | Pillow (Drehen nach EXIF, Verkleinern, Neu-Kodieren der Rezeptbilder, 0.1.0), pypdfium2 (PDF → Bild/Text, 0.3.0) | leichtgewichtig, ohne Systemabhängigkeiten |
 | Architektur-Checks | import-linter, ruff, mypy/pyright strict | Abhängigkeitsregel wird erzwungen |
 | DB | SQLite (WAL) + FTS5 für die Volltextsuche | null Betriebsaufwand, Backup = Datei kopieren |
 | Frontend | SvelteKit (Svelte 5, `adapter-static` als SPA), TypeScript, Tailwind CSS v4, PWA-Manifest + Service Worker, API-Client aus dem OpenAPI-Schema generiert | D2 |
 | UI-Komponenten | shadcn-svelte (Bits UI) + eigene Primitives, `tailwind-variants`, `@lucide/svelte`, `mode-watcher`, Storybook | D9, 5.4a |
-| Deployment | Ein Docker-Image mit zwei Prozessen in 0.1.0 (API, Health), ab 0.2.0 drei (+ Worker), unter einem Prozess-Supervisor, Frontend statisch von der API ausgeliefert, Compose | Homelab-tauglich, siehe 5.6 |
+| Deployment | Ein Docker-Image mit zwei Prozessen in 0.1.0 (API, Health), ab 0.3.0 drei (+ Worker), unter einem Prozess-Supervisor, Frontend statisch von der API ausgeliefert, Compose | Homelab-tauglich, siehe 5.6 |
 **Hinweis zu lokalen Modellen:** Ein älterer Xeon-Server ohne GPU ist für lokale LLMs mit brauchbarer Latenz zu schwach. Default ist deshalb ein Cloud-Provider mit günstigem Modell. Ollama bleibt über die ModelRegistry möglich. KI-Calls laufen asynchron mit Statusanzeige.
 
 ### 5.4 Frontend: eine Web-App für Desktop und Mobil
@@ -469,9 +494,9 @@ Das Frontend ist ein weiterer **Inbound-Adapter**. Es spricht nur über die REST
 **Anforderungen**
 - Jede Funktion ist auf beiden Formfaktoren nutzbar. Komplexe Ansichten (Diff, Import-Review) bekommen auf dem Handy eine eigene Darstellung: Tabs statt Spalten, Diff als Liste von Änderungen
 - Kochansicht: Bildschirm bleibt an (Wake Lock API), große Schrift, Wischen zwischen den Schritten, Timer aus den Schritten erkannt
-- (0.3.0) Kochprotokoll in unter 30 Sekunden auf dem Handy erfassbar: Sterne, ein Foto, kurze Notiz, Abweichungen per Schnellauswahl
+- (0.4.0) Kochprotokoll in unter 30 Sekunden auf dem Handy erfassbar: Sterne, ein Foto, kurze Notiz, Abweichungen per Schnellauswahl
 - Bild-Upload clientseitig verkleinern (lange Kante max. 2048 px), damit mobile Uploads schnell sind
-- PWA: installierbar (Manifest, Icon) ab 0.1.0. App-Shell und zuletzt angesehene Rezepte offline lesbar ab 0.2.0. Schreiben erfordert eine Verbindung
+- PWA: installierbar (Manifest, Icon) ab 0.1.0. App-Shell und zuletzt angesehene Rezepte offline lesbar ab 0.3.0. Schreiben erfordert eine Verbindung
 - Getestete Browser: aktuelle Versionen von Chrome/Edge, Firefox, Safari (macOS + iOS), Chrome Android
 - Barrierefreiheit: Grundniveau WCAG 2.1 AA (Kontraste, Tastaturbedienung, Labels)
 - Hell- und Dunkelmodus nach Systemeinstellung, Gestaltung nach dem Design System **Küchentisch** (warm, Fraunces + Nunito Sans)
@@ -544,7 +569,7 @@ export default defineFeature({
 - Icons ausschließlich über `@lucide/svelte` mit einer `Icon`-Primitive-Hülle (einheitliche Größen)
 - Dark Mode über `mode-watcher` und Token-Sets, keine komponentenweisen Sonderfälle
 
-### 5.5 ModelRegistry & LLM-Konfiguration (D4) · ab 0.2.0
+### 5.5 ModelRegistry & LLM-Konfiguration (D4) · ab 0.3.0
 Die Registry liegt im Modul `ai` (`modules/ai/adapters/outbound/`) und wird im Composition Root gebaut. Der Kern sieht nur den Port `RecipeAssistant`.
 
 **Konfiguration (`.env`)**
@@ -577,7 +602,7 @@ LOGFIRE_TOKEN=...
 - **Capabilities:** Die Registry kennt pro Modell `vision`, `structured_output` und `pdf`, aus einer gepflegten Tabelle mit der Möglichkeit, Werte zu überschreiben. Ist kein vision-fähiges Modell in der Spec, sind Bild- und PDF-Scan-Import deaktiviert. Das wird beim Start geloggt und in der UI angezeigt
 - Ist `MODEL_SPECIFICATION` leer oder nicht gesetzt, startet die App **ohne KI**: Sammlung, Suche und Playground funktionieren, KI-Buttons sind ausgeblendet
 
-**Erweiterung (vorgesehen, nicht in 0.2.0):** Rollenspezifische Specs, z. B. `MODEL_SPECIFICATION__VISION` und `MODEL_SPECIFICATION__CHEAP` für Normalisierung. Fehlt eine Rolle, greift die Standard-Spec.
+**Erweiterung (vorgesehen, nicht in 0.3.0):** Rollenspezifische Specs, z. B. `MODEL_SPECIFICATION__VISION` und `MODEL_SPECIFICATION__CHEAP` für Normalisierung. Fehlt eine Rolle, greift die Standard-Spec.
 
 **Kostentracking mit Logfire**
 - `logfire.instrument_pydantic_ai()` (+ HTTPX/FastAPI) im Composition Root. Jeder Agent-Run erzeugt Spans mit Modell, Tokens und Kosten
@@ -586,14 +611,14 @@ LOGFIRE_TOKEN=...
 - `AIRun` in der DB speichert nur Ein- und Ausgabe-Referenz und Trace-ID für die Nachvollziehbarkeit in der UI. Kostenauswertungen laufen über Logfire
 
 ### 5.6 Prozessmodell & Health-Service
-**0.1.0:** zwei Prozesse, `api` und `health`. Der `worker` kommt mit 0.2.0 (asynchrone Importe und KI-Jobs). Die Health-Komponenten `worker`, `llm` und `bring` werden erst mit ihren Releases geprüft. Bis dahin fehlen sie in der Antwort.
+**0.1.0:** zwei Prozesse, `api` und `health`. Der `worker` kommt mit 0.3.0 (asynchrone Importe und KI-Jobs). Die Health-Komponenten `worker`, `llm` und `bring` werden erst mit ihren Releases geprüft. Bis dahin fehlen sie in der Antwort.
 
 Zielbild: Die Anwendung läuft als **drei getrennte Prozesse** aus demselben Image und Code. Jeder hat seinen eigenen Einstiegspunkt im Composition Root:
 
 | Prozess | Einstieg | Port | Aufgabe |
 |---------|----------|------|---------|
 | `api` | `bootstrap/api_main.py` (uvicorn + FastAPI) | 8000 | REST-API + Auslieferung des SvelteKit-Builds |
-| `worker` (ab 0.2.0) | `bootstrap/worker_main.py` | – | Import- und KI-Jobs aus der `JobQueue`, schreibt alle 10 s einen Heartbeat |
+| `worker` (ab 0.3.0) | `bootstrap/worker_main.py` | – | Import- und KI-Jobs aus der `JobQueue`, schreibt alle 10 s einen Heartbeat |
 | `health` | `bootstrap/health_main.py` (uvicorn, 1 Worker, minimale ASGI-App ohne FastAPI) | 8081 | **nur** Health-Endpunkte |
 
 **Warum ein eigener Prozess:** Health-Abfragen dürfen nie hinter blockierten API-Requests (lange LLM-Calls, große Uploads, ausgeschöpfter Threadpool, gesperrte DB-Transaktion) warten. Der Health-Prozess teilt weder Event-Loop noch Threadpool, Connection-Pool oder Speicher mit der API.
@@ -652,30 +677,31 @@ RefreshToken(id, family_id, user_id, token_hash UNIQUE, expires_at, used_at,
 Invite(id, token_hash UNIQUE, role, email?, purpose[invite|reset], user_id?,
        expires_at, used_at, revoked_at, created_by, created_at)
 ApiToken(id, user_id, name, token_hash UNIQUE, scopes[], expires_at, last_used_at, revoked_at)   # 0.2.0
+McpLimit(user_id, scopes[])                                             # 0.2.0 · Obergrenze durch den Admin
 AppSetting(key, value)                                                  # u. a. registration_mode
 AuditEvent(id, user_id?, type, ip, user_agent, details_json, created_at)
 LoginAttempt(id, key[account|ip], value_hash, attempted_at)             # Rate-Limiting
-Ingredient(id, canonical_name, en_key, aliases[], is_staple)  # 0.2.0 · Zutatenkatalog; en_key = englischer Schlüssel für externe Modelle/Daten
+Ingredient(id, canonical_name, en_key, aliases[], is_staple)  # 0.3.0 · Zutatenkatalog; en_key = englischer Schlüssel für externe Modelle/Daten
 Recipe(id, title, tags[], source_url, source_text, origin, current_version_id, created_by (Besitzer), visibility[private|public], created_at, deleted_at)
 RecipeUserState(recipe_id, user_id, is_favorite, last_viewed_at)         # pro Nutzer: Favorit, zuletzt angesehen (ADR-0017)
 RecipeVersion(id, recipe_id, version_no, parent_version_id,
               description, servings, prep_min, cook_min,
               steps[], change_summary, created_by, created_at)
 RecipeIngredient(id, version_id, raw_text, quantity, unit, name, note, group, position,
-                 ingredient_id?)                                        # ingredient_id ab 0.2.0
+                 ingredient_id?)                                        # ingredient_id ab 0.3.0
 RecipeImage(id, recipe_id, blob_path, mime, width, height, position)
 RecipeShare(id, recipe_id, slug UNIQUE, kind[internal|public], label?,
             created_by, created_at, expires_at?, revoked_at?)           # Teilen per Link (ADR-0016)
-CookLog(id, version_id, cooked_at, cooked_by, rating, ratings_detail{},   # 0.3.0
+CookLog(id, version_id, cooked_at, cooked_by, rating, ratings_detail{},   # 0.4.0
         notes, verdict, photos[])
-CookLogDeviation(id, cook_log_id, type, target, before, after, note)   # 0.3.0
-AIRun(id, use_case, model, input_ref, output_json, trace_id, created_at)  # 0.2.0 · Nachvollziehbarkeit; Kosten in Logfire
-ShoppingList(id, name, created_by, created_at, synced_at, provider, target_list_id)   # 0.4.0
-ShoppingListItem(id, list_id, ingredient_id, display_name, quantity, unit,   # 0.4.0
+CookLogDeviation(id, cook_log_id, type, target, before, after, note)   # 0.4.0
+AIRun(id, use_case, model, input_ref, output_json, trace_id, created_at)  # 0.3.0 · Nachvollziehbarkeit; Kosten in Logfire
+ShoppingList(id, name, created_by, created_at, synced_at, provider, target_list_id)   # 0.5.0
+ShoppingListItem(id, list_id, ingredient_id, display_name, quantity, unit,   # 0.5.0
                  source_version_ids[], checked, synced)
-IntegrationConfig(id, provider, settings_json, secret_encrypted, status, last_error)  # 0.4.0 · Bring!-Login (Fernet)
-ImportJob(id, source_type, status, error, draft_json, recipe_id, created_by, created_at)   # 0.2.0
-SourceAsset(id, import_job_id, recipe_id, kind, url | blob_path, mime, page_no)  # 0.2.0 · Original bleibt erhalten
+IntegrationConfig(id, provider, settings_json, secret_encrypted, status, last_error)  # 0.5.0 · Bring!-Login (Fernet)
+ImportJob(id, source_type, status, error, draft_json, recipe_id, created_by, created_at)   # 0.3.0
+SourceAsset(id, import_job_id, recipe_id, kind, url | blob_path, mime, page_no)  # 0.3.0 · Original bleibt erhalten
 ```
 
 (Das sind die Persistenz-Tabellen. Die Domain-Objekte sind davon getrennt, siehe 5.1.)
@@ -707,7 +733,7 @@ POST            /api/import/url                   # {url} → RecipeDraft (nur s
 GET             /api/tags                         # nur Tags lesbarer Rezepte
 GET             /api/export/{id}?format=jsonld|md
 GET             /api/export/all                   # ZIP der eigenen Rezepte (mit stovie_export_version)
-GET             /api/system/capabilities          # aktive Module und Funktionen; ab 0.2.0 auch KI an/aus, Vision, Modelle (ohne Keys)
+GET             /api/system/capabilities          # aktive Module und Funktionen; ab 0.3.0 auch KI an/aus, Vision, Modelle (ohne Keys)
 
 # Auth
 GET             /api/auth/status                  # setup_required, registration_mode, eingeloggt?
@@ -729,22 +755,27 @@ GET/PATCH       /api/admin/settings               # registration_mode
 GET             /api/admin/audit
 
 # ── 0.2.0 ───────────────────────────────────────────────
+GET/POST        /api/me/tokens                    # persönliche API-Tokens (3.8)
+PATCH/DELETE    /api/me/tokens/{id}               # Rechte ändern / widerrufen
+GET/PUT         /api/admin/users/{id}/mcp         # Obergrenze (Rolle admin)
+POST            /mcp                              # MCP, Streamable HTTP (ohne /api/v1)
+
+# ── 0.3.0 ───────────────────────────────────────────────
 POST            /api/imports                      # multipart: url | text | files[] (Bilder/PDF) → ImportJob
 GET             /api/imports/{id}                 # Status + Draft + Unsicherheiten
 POST            /api/imports/{id}/confirm         # Review abschließen → Rezept v1
 POST            /share-target                     # PWA Web Share Target (Android)
-GET/POST/DELETE /api/me/tokens                    # persönliche API-Tokens (iOS-Kurzbefehl, Bookmarklet)
 POST            /api/search/by-ingredients
 POST            /api/ai/generate          # neue Rezepte aus Zutaten
 POST            /api/ai/refine            # Entwurf verfeinern
 
-# ── 0.3.0 ───────────────────────────────────────────────
+# ── 0.4.0 ───────────────────────────────────────────────
 GET             /api/recipes/{id}/versions/{a}/diff/{b}
 GET/POST        /api/versions/{id}/cooklogs
 POST            /api/cooklogs/{id}/to-version
 POST            /api/recipes/{id}/ai/review   # Iterationsvorschlag
 
-# ── 0.4.0 ───────────────────────────────────────────────
+# ── 0.5.0 ───────────────────────────────────────────────
 POST            /api/shopping-lists               # aus Rezept-Versionen / fehlenden Zutaten
 GET/PATCH       /api/shopping-lists/{id}
 POST            /api/shopping-lists/{id}/sync     # an konfigurierten Provider senden
@@ -754,12 +785,12 @@ PUT/DELETE      /api/integrations/bring           # Zugangsdaten + Zielliste spe
 ```
 
 ## 8. Nicht-funktionale Anforderungen
-- Läuft auf schwacher Hardware: 0.1.0 < 200 MB RAM für API + Health zusammen (ab 0.2.0 < 300 MB inkl. Worker), Health-Prozess < 40 MB
+- Läuft auf schwacher Hardware: 0.1.0 < 200 MB RAM für API + Health zusammen (ab 0.3.0 < 300 MB inkl. Worker), Health-Prozess < 40 MB
 - Seiten laden flüssig: Sammlung mit 500 Rezepten und Suche antworten in < 200 ms (p95) auf einem Homelab-Server
 - Health: `/health/*` antwortet in < 50 ms (p99), auch wenn die API unter Last steht oder hängt. Wird mit einem Lasttest geprüft (API künstlich blockiert → Health antwortet weiter und meldet `api: down`)
-- (0.2.0) Alle KI-Ausgaben werden gegen Pydantic-Schemas validiert (Retry bei ungültigem Output)
-- (0.2.0) Kostentransparenz über Logfire (Tokens und Kosten je Use Case/Nutzer), Budget-Limit später
-- Secrets: nur aus `.env` (später auch API-Keys), Bring!-Zugangsdaten (0.4.0) verschlüsselt in der DB, nichts davon in Logs oder API-Antworten
+- (0.3.0) Alle KI-Ausgaben werden gegen Pydantic-Schemas validiert (Retry bei ungültigem Output)
+- (0.3.0) Kostentransparenz über Logfire (Tokens und Kosten je Use Case/Nutzer), Budget-Limit später
+- Secrets: nur aus `.env` (später auch API-Keys), Bring!-Zugangsdaten (0.5.0) verschlüsselt in der DB, nichts davon in Logs oder API-Antworten
 
 ### 8.1 Security-Anforderungen
 **SQL-Injection**
@@ -786,11 +817,11 @@ PUT/DELETE      /api/integrations/bring           # Zugangsdaten + Zielliste spe
 - Opt-in-Allowlist für interne Hosts per `.env`
 
 **Datei-Uploads** · ab 0.1.0 (Rezeptbilder)
-- Limits: 15 MB pro Datei, 10 Dateien pro Rezept bzw. Import. Typ wird per Magic Bytes geprüft (nicht per Dateiendung). Erlaubt sind JPEG, PNG, WebP, HEIC und ab 0.2.0 PDF
+- Limits: 15 MB pro Datei, 10 Dateien pro Rezept bzw. Import. Typ wird per Magic Bytes geprüft (nicht per Dateiendung). Erlaubt sind JPEG, PNG, WebP, HEIC und ab 0.3.0 PDF
 - Bilder werden mit Pillow **neu kodiert** (entfernt EXIF/GPS und eingebetteten Schadcode), Schutz vor Decompression Bombs über `MAX_IMAGE_PIXELS`
 - Speicherung unter zufälligen Namen außerhalb des Web-Roots. Auslieferung nur über einen authentifizierten Endpunkt mit korrektem `Content-Type` und `Content-Disposition`
 
-**LLM-spezifisch** · ab 0.2.0
+**LLM-spezifisch** · ab 0.3.0
 - Importierte Inhalte (Webseiten, Bilder) gelten als **nicht vertrauenswürdig** (Prompt Injection). Import-Agents haben **keine Tools mit Seiteneffekten**, Ausgaben sind strikt schema-validiert und landen immer im Review
 - Keine Secrets oder Nutzerdaten anderer Nutzer im Prompt-Kontext
 
@@ -801,7 +832,7 @@ PUT/DELETE      /api/integrations/bring           # Zugangsdaten + Zielliste spe
 - Security-Checkliste orientiert an **OWASP ASVS Level 1** als Abnahmekriterium für 0.1.0
 - Backup: SQLite-Datei + Media-Ordner; Export aller Rezepte als JSON-LD-ZIP
 - i18n-fähig, MVP auf Deutsch
-- Tests: siehe 5.2. Für 0.1.0 ein Test-Set mit mindestens 20 echten Rezept-URLs (deutsche und englische Seiten) für den JSON-LD-Import. Ab 0.2.0 ein Golden-Set für den KI-Import mit mindestens 20 Quellen (Webseiten, Screenshots, Kochbuchfotos, 5 handschriftliche Karten)
+- Tests: siehe 5.2. Für 0.1.0 ein Test-Set mit mindestens 20 echten Rezept-URLs (deutsche und englische Seiten) für den JSON-LD-Import. Ab 0.3.0 ein Golden-Set für den KI-Import mit mindestens 20 Quellen (Webseiten, Screenshots, Kochbuchfotos, 5 handschriftliche Karten)
 - Architektur: ein Verstoß gegen die Abhängigkeitsregel lässt den CI-Build scheitern
 
 ## 9. Meilensteine bis 0.1.0 (MVP)
@@ -821,9 +852,9 @@ PUT/DELETE      /api/integrations/bring           # Zugangsdaten + Zielliste spe
 
 | Release | Meilensteine |
 |---------|--------------|
-| **0.2.0 KI** | ModelRegistry inklusive Startvalidierung und Logfire · Worker + ImportJob-Pipeline · KI-Import (Link-Fallback, Screenshot, Foto/Handschrift, Text, PDF) mit Review-Screen und Original-Ansicht · Share Target, API-Tokens, iOS-Kurzbefehl, Bookmarklet · Zutatenkatalog (Seed, Regel-Lookup, LLM-Mapping, Alias-Lernen, Migration bestehender Zutaten) · „Was kann ich kochen?“ · KI-Generierung · PWA-Offline-Lesen |
-| **0.3.0 Playground** | Kochprotokolle · Abweichungen → neue Version · Diff · Timeline mit Bewertungstrend · KI-Review |
-| **0.4.0 Einkaufen** | Einkaufsliste aus Rezepten/fehlenden Zutaten · Zusammenführung · Review · `bring_api`-Adapter · Bring!-Einrichtung in den Einstellungen |
+| **0.3.0 KI** | ModelRegistry inklusive Startvalidierung und Logfire · Worker + ImportJob-Pipeline · KI-Import (Link-Fallback, Screenshot, Foto/Handschrift, Text, PDF) mit Review-Screen und Original-Ansicht · Share Target, API-Tokens, iOS-Kurzbefehl, Bookmarklet · Zutatenkatalog (Seed, Regel-Lookup, LLM-Mapping, Alias-Lernen, Migration bestehender Zutaten) · „Was kann ich kochen?“ · KI-Generierung · PWA-Offline-Lesen |
+| **0.4.0 Playground** | Kochprotokolle · Abweichungen → neue Version · Diff · Timeline mit Bewertungstrend · KI-Review |
+| **0.5.0 Einkaufen** | Einkaufsliste aus Rezepten/fehlenden Zutaten · Zusammenführung · Review · `bring_api`-Adapter · Bring!-Einrichtung in den Einstellungen |
 
 ## 10. Entscheidungen (getroffen am 30.11.2026)
 
@@ -832,20 +863,20 @@ PUT/DELETE      /api/integrations/bring           # Zugangsdaten + Zielliste spe
 | D1 | Eigenständig vs. Aufsatz | **Eigenständiges Projekt**, keine Abhängigkeit von Mealie o. Ä. | – |
 | D2 | Frontend | **SvelteKit** (SPA, `adapter-static`, vom Backend ausgeliefert) | 5.4 |
 | D3 | Zutatennormalisierung | **Regelbasiert + LLM-Mapping**, Embeddings erst später | 3.1a |
-| D4 | LLM-Provider (ab 0.2.0) | **ModelRegistry auf Basis von Pydantic AI**, Auswahl über `MODEL_SPECIFICATION` in `.env`, Keys über `PROVIDER_API_KEY__<provider>`, Validierung beim Start, Kostentracking mit Logfire | 5.5 |
+| D4 | LLM-Provider (ab 0.3.0) | **ModelRegistry auf Basis von Pydantic AI**, Auswahl über `MODEL_SPECIFICATION` in `.env`, Keys über `PROVIDER_API_KEY__<provider>`, Validierung beim Start, Kostentracking mit Logfire | 5.5 |
 | D5 | Lizenz | **MIT** | – |
-| D6 | Bring! (ab 0.4.0) | **Direkt über `bring-api`**, Einrichtung bequem im Frontend. Home Assistant nur als spätere Option | 3.6 |
+| D6 | Bring! (ab 0.5.0) | **Direkt über `bring-api`**, Einrichtung bequem im Frontend. Home Assistant nur als spätere Option | 3.6 |
 | D7 | Auth | **bcrypt + opake Access-Session (15 min) + Refresh-Token (30 Tage, Rotation)** in HttpOnly-Cookies. Erster Nutzer wird Admin, Registrierung `open`/`invite`/`closed` | 3.7, 8.1 |
 | D8 | Health | **Eigener Health-Prozess** (Port 8081, nur Health-Endpunkte, antwortet aus Cache), getrennt von API und Worker | 5.6 |
 | D9 | UI-Komponenten | **shadcn-svelte** (Bits UI, Tailwind v4). UI nur aus wiederverwendbaren Komponenten, fehlende Primitives werden zuerst gebaut. Durchsetzung per ESLint | 5.4a |
 | D10 | Design | Design System **„Küchentisch“**: warmes Papier statt Weiß, Fraunces für Titel, Nunito Sans für UI, Akzente Tomate/Kräuter/Butter/Pflaume, große Radien. Schriften werden self-hosted (Fontsource) | 5.4 |
-| D11 | Release-Schnitt | **0.1.0 = reine Rezept-App ohne KI.** KI in 0.2.0, Playground in 0.3.0, Einkaufsliste/Bring! in 0.4.0. Versionen und strukturierte Zutaten sind trotzdem ab 0.1.0 im Datenmodell | 0 |
+| D11 | Release-Schnitt | **0.1.0 = reine Rezept-App ohne KI.** KI in 0.3.0, Playground in 0.4.0, Einkaufsliste/Bring! in 0.5.0. Versionen und strukturierte Zutaten sind trotzdem ab 0.1.0 im Datenmodell | 0 |
 | D12 | Projektname | **Stovie** (von „Stove“, angelehnt an Mealie). Geprüft: keine Rezept-App gleichen Namens gefunden | – |
 | D13 | Architektur für Erweiterbarkeit | **Modularer Monolith:** ein Hexagon pro fachlichem Modul, Kontakt nur über `api.py`, Events und Erweiterungspunkte. Abhängigkeiten nur vom neueren zum älteren Modul. Frontend mit Feature-Manifesten und Slots, `/api/v1` mit OpenAPI als Vertrag. Neue Releases kommen als neue Module dazu | 5.2, 5.4a |
 
 **Noch offen**
-- Konkrete Default-Modelle in `.env.example` (nach dem Golden-Set-Vergleich in 0.2.0)
-- Reihenfolge von 0.3.0 (Playground) und 0.4.0 (Einkaufen)
+- Konkrete Default-Modelle in `.env.example` (nach dem Golden-Set-Vergleich in 0.3.0)
+- Reihenfolge von 0.4.0 (Playground) und 0.5.0 (Einkaufen)
 
 ## 10a. Ideen für später
 - **Pairing-/Ersatz-Engine mit FlavorGraph-Embeddings** (Apache-2.0, 300-dimensionale Vektoren pro Zutat, ca. 10 MB): Zutaten, die gut zusammenpassen, und Ersatzkandidaten werden lokal per Kosinus-Ähnlichkeit berechnet, ohne LLM-Kosten. Einsatz als Experiment: (a) Ersatzzutaten in „Was kann ich kochen?“, (b) „Passt auch dazu“-Vorschläge im Playground, (c) zusätzliches Signal für das Ranking von KI-Vorschlägen. Voraussetzung: der Zutatenkatalog führt einen englischen Schlüssel, der auf das Vokabular von Recipe1M gemappt ist. Erst nach einem eigenen Vergleichstest gegen reine LLM-Vorschläge produktiv nehmen.

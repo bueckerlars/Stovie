@@ -12,6 +12,8 @@
   import { Text } from '$lib/components/ui/typography';
   import { CopyField } from '$lib/components/patterns';
   import { relativeTime } from '$lib/utils';
+  import { capabilities } from '../capabilities.svelte';
+  import McpCeilingDialog from './mcp-ceiling-dialog.svelte';
 
   type Props = { user: User; isSelf: boolean; onchange: (user: User) => void };
 
@@ -19,6 +21,7 @@
 
   let error = $state('');
   let resetLink = $state<ResetLink | null>(null);
+  let mcpOpen = $state(false);
 
   async function patch(change: { role?: Role; is_active?: boolean }) {
     error = '';
@@ -68,11 +71,22 @@
     <Text variant="sm" tone="muted" class="w-28">
       {user.last_login_at ? relativeTime(user.last_login_at) : 'noch nie angemeldet'}
     </Text>
+    {#if capabilities.current['mcp.server']}
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label={`MCP-Rechte von ${user.display_name}`}
+        onclick={() => (mcpOpen = true)}
+      >
+        MCP
+      </Button>
+    {/if}
     <Button variant="outline" size="sm" onclick={createResetLink}>
       <Icon name="key-round" size="sm" />Reset-Link
     </Button>
   </Stack>
   {#if error}<Alert>{error}</Alert>{/if}
+  {#if mcpOpen}<McpCeilingDialog {user} bind:open={mcpOpen} />{/if}
   {#if resetLink}
     <Card tone="butter" class="p-3">
       <Stack gap={2}>

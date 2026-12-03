@@ -16,6 +16,7 @@ dependencies = [
   "recipe-scrapers",
   "httpx",
   "python-multipart",
+  "mcp>=1.20,<2",
 ]
 
 [dependency-groups]

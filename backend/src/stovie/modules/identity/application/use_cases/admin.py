@@ -78,6 +78,7 @@ class UpdateUser:
                 user.is_active = is_active
                 if not is_active:
                     uow.sessions.revoke_user(user.id, now)
+                    uow.api_tokens.revoke_user(user.id, now)
                     audit(d, uow, "user_deactivated", client, actor.id, target=str(user.id))
                     uow.collect(UserDeactivated(user_id=user.id))
             uow.users.update(user)

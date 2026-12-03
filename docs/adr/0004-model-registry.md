@@ -1,4 +1,4 @@
-# ADR-0004: LLM access through a ModelRegistry (from 0.2.0)
+# ADR-0004: LLM access through a ModelRegistry (from 0.3.0)
 
 - Status: accepted
 - Date: 2026-11-30

@@ -111,6 +111,7 @@ layers =
 name = module import direction
 type = layers
 layers =
+    stovie.modules.mcp_server
     stovie.modules.importing
     stovie.modules.recipes
     stovie.modules.ingredients
@@ -208,3 +209,27 @@ forbidden_modules =
     stovie.modules.recipes.application
     stovie.modules.recipes.adapters
     stovie.modules.recipes.module
+
+# Rule 1: mcp_server sees only other modules' api and events.
+[importlinter:contract:mcp-boundary]
+name = mcp uses only other modules' api and events
+type = forbidden
+source_modules = stovie.modules.mcp_server
+allow_indirect_imports = True
+forbidden_modules =
+    stovie.modules.identity.domain
+    stovie.modules.identity.application
+    stovie.modules.identity.adapters
+    stovie.modules.identity.module
+    stovie.modules.ingredients.domain
+    stovie.modules.ingredients.application
+    stovie.modules.ingredients.adapters
+    stovie.modules.ingredients.module
+    stovie.modules.recipes.domain
+    stovie.modules.recipes.application
+    stovie.modules.recipes.adapters
+    stovie.modules.recipes.module
+    stovie.modules.importing.domain
+    stovie.modules.importing.application
+    stovie.modules.importing.adapters
+    stovie.modules.importing.module

@@ -203,6 +203,16 @@ class _Audit:
         return sorted(self.s.audit, key=lambda e: e.id, reverse=True)[:limit]
 
 
+class _ApiTokens:
+    """Only what the non-MCP use cases touch; tokens are tested end to end in test_mcp.py."""
+
+    def __init__(self):
+        self.revoked: list = []
+
+    def revoke_user(self, user_id, now):
+        self.revoked.append(user_id)
+
+
 class _Attempts:
     def __init__(self, s: Store) -> None:
         self.s = s
@@ -220,6 +230,7 @@ class _Attempts:
 class FakeUow:
     def __init__(self, store: Store) -> None:
         self.store = store
+        self.api_tokens = _ApiTokens()
         self.users, self.sessions, self.invites = _Users(store), _Sessions(store), _Invites(store)
         self.settings, self.audit, self.attempts = _Settings(store), _Audit(store), _Attempts(store)
         self._events: list[Event] = []

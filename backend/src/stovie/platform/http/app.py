@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 from typing import Any
@@ -10,6 +10,8 @@ from typing import Any
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import FileResponse
 from starlette.exceptions import HTTPException
+from starlette.routing import Route
+from starlette.types import ASGIApp
 
 from stovie.platform.http.auth import PublicRouter, csrf_guard, require_actor
 from stovie.platform.http.problems import install_problem_handlers
@@ -43,6 +45,7 @@ def create_app(
     routers: Sequence[APIRouter],
     version: str,
     static_dir: Path | None = None,
+    endpoints: Mapping[str, ASGIApp] | None = None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
 ) -> FastAPI:
     # docs UI is off: it loads scripts from a CDN, which the CSP forbids. /api/v1/openapi.json stays.
@@ -64,6 +67,9 @@ def create_app(
         deps = [Depends(csrf_guard)] + ([] if isinstance(router, PublicRouter) else [Depends(require_actor)])
         api.include_router(router, dependencies=deps)
     app.include_router(api)
+    # raw ASGI endpoints outside /api/v1: they authenticate themselves (no cookies, so no CSRF)
+    for path, endpoint in (endpoints or {}).items():
+        app.router.routes.append(Route(path, endpoint=endpoint))
     app.dependency_overrides.update(container.dependency_overrides)
 
     @app.get("/internal/ping", include_in_schema=False)

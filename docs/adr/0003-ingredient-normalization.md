@@ -9,4 +9,4 @@ A rule-based parser and catalogue lookup run first. Only unknown or uncertain li
 
 ## Context and consequences
 
-0.1.0 ships the parser only. The catalogue and LLM fallback arrive in 0.2.0 (spec 3.1a).
+0.1.0 ships the parser only. The catalogue and LLM fallback arrive in 0.3.0 (spec 3.1a).

@@ -9,7 +9,8 @@ from uuid import UUID
 from fastapi import Depends
 
 from stovie.modules.identity.adapters.inbound.http import client_ip_dependency
-from stovie.modules.identity.domain.model import Actor, Role
+from stovie.modules.identity.application.dto import ClientInfo
+from stovie.modules.identity.domain.model import Actor, ApiScope, McpAuth, Role
 from stovie.platform.http.auth import optional_actor, require_actor
 
 CurrentActor = Annotated[Actor, Depends(require_actor)]
@@ -28,4 +29,22 @@ class UserDirectory(Protocol):
     def display_names(self, user_ids: Collection[UUID]) -> dict[UUID, str]: ...  # unknown ids are absent
 
 
-__all__ = ["Actor", "ClientIp", "CurrentActor", "OptionalActor", "Role", "UserDirectory"]
+class McpTokens(Protocol):
+    """Port provided by identity (`container.get(McpTokens)`): who holds a token and what it may do."""
+
+    def authenticate(self, raw: str) -> McpAuth | None: ...
+    def record_call(self, auth: McpAuth, tool: str, target: str, client: ClientInfo) -> None: ...
+
+
+__all__ = [
+    "Actor",
+    "ApiScope",
+    "ClientInfo",
+    "ClientIp",
+    "CurrentActor",
+    "McpAuth",
+    "McpTokens",
+    "OptionalActor",
+    "Role",
+    "UserDirectory",
+]

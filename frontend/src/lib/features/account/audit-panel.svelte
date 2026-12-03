@@ -16,7 +16,12 @@
     invite_created: 'Einladung erstellt',
     invite_used: 'Einladung eingelöst',
     settings_changed: 'Einstellung geändert',
-    user_deactivated: 'Konto gesperrt'
+    user_deactivated: 'Konto gesperrt',
+    api_token_created: 'MCP-Token erstellt',
+    api_token_changed: 'MCP-Token geändert',
+    api_token_revoked: 'MCP-Token widerrufen',
+    mcp_ceiling_changed: 'MCP-Obergrenze geändert',
+    mcp_write: 'Änderung über MCP'
   };
 
   let entries = $state<AuditEntry[]>([]);

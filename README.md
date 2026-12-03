@@ -12,7 +12,7 @@ Stovie is a self-hosted recipe hub for one household. Recipes are not static ent
 
 > **Status: 0.1.0 feature-complete, not yet released.** Backend, frontend and the Docker image run end to end (setup, invites, recipes, search, cook view, link import, ZIP export). Remaining before the tag: testing on real devices and the ASVS L1 review (M5).
 
-[Install](docs/installation.md) · [Deployment](docs/deployment.md) · [Backup](docs/backup.md) · [Development](docs/development.md) · [Spec](docs/SPEC.md) · [Architecture](docs/architecture.md) · [Decisions](docs/adr/README.md) · [Contributing](CONTRIBUTING.md)
+[Install](docs/installation.md) · [Deployment](docs/deployment.md) · [Backup](docs/backup.md) · [MCP](docs/mcp.md) · [Development](docs/development.md) · [Spec](docs/SPEC.md) · [Architecture](docs/architecture.md) · [Decisions](docs/adr/README.md) · [Contributing](CONTRIBUTING.md)
 
 ## Principles
 
@@ -29,11 +29,12 @@ The UI is German first and built to be translatable.
 | Release | Theme | Contents |
 |---|---|---|
 | **0.1.0** (MVP) | Recipe app | Auth and users, create and manage recipes, images, tags, full-text search, portion scaling, cook view, link import via JSON-LD, export, health service |
-| 0.2.0 | AI | AI import (web, screenshot, photo, handwriting, text, PDF), sharing from the phone, ingredient catalogue, "What can I cook?", recipe generation |
-| 0.3.0 | Playground | Cook logs, new versions from logs, diff, timeline, AI review |
-| 0.4.0 | Shopping | Shopping lists and Bring! integration |
+| 0.2.0 | MCP | MCP server with per-token permissions and a per-user limit set by the admin |
+| 0.3.0 | AI | AI import (web, screenshot, photo, handwriting, text, PDF), sharing from the phone, ingredient catalogue, "What can I cook?", recipe generation |
+| 0.4.0 | Playground | Cook logs, new versions from logs, diff, timeline, AI review |
+| 0.5.0 | Shopping | Shopping lists and Bring! integration |
 
-The order from 0.3.0 on is provisional.
+The order from 0.4.0 on is provisional.
 
 ### Milestones to 0.1.0
 
@@ -54,7 +55,7 @@ Details and the definition of done are in [section 9 of the spec](docs/SPEC.md).
 | Database | SQLite (WAL) with FTS5 |
 | Frontend | SvelteKit (Svelte 5, static SPA), TypeScript, Tailwind CSS v4, shadcn-svelte, Storybook |
 | Checks | import-linter, ruff, strict type checking, ESLint, oasdiff |
-| Deployment | One Docker image with API and health processes (worker from 0.2.0) |
+| Deployment | One Docker image with API and health processes (worker from 0.3.0) |
 
 ## License
 

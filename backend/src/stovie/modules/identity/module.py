@@ -11,7 +11,7 @@ from stovie.modules.identity.adapters.inbound import http
 from stovie.modules.identity.adapters.inbound.web import WebConfig, web_config
 from stovie.modules.identity.adapters.outbound.persistence import SqlIdentityUow, SqlUserDirectory
 from stovie.modules.identity.adapters.outbound.security import BcryptHasher, load_common_passwords
-from stovie.modules.identity.api import UserDirectory
+from stovie.modules.identity.api import McpTokens, UserDirectory
 from stovie.modules.identity.application.use_cases import IdentityServices, build_services
 from stovie.modules.identity.application.use_cases.common import Deps
 from stovie.modules.identity.domain.model import PasswordPolicy, RegistrationMode
@@ -40,6 +40,7 @@ class IdentityModule:
         )
         services = build_services(deps)
         container.provide(IdentityServices, services)
+        container.provide(McpTokens, services.api_tokens)
         container.provide(UserDirectory, SqlUserDirectory(sessions))
         container.provide(WebConfig, web_config(container.settings))
         container.dependency_overrides[require_actor] = http.actor_dependency

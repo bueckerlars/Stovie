@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -13,7 +13,7 @@ from stovie.modules.identity.adapters.inbound import web
 from stovie.modules.identity.adapters.inbound.web import WebConfig
 from stovie.modules.identity.application.dto import AuthContext, ClientInfo
 from stovie.modules.identity.application.use_cases import IdentityServices
-from stovie.modules.identity.domain.model import Actor, RegistrationMode, Role
+from stovie.modules.identity.domain.model import Actor, ApiScope, ApiToken, RegistrationMode, Role
 from stovie.platform.http.auth import PublicRouter
 from stovie.platform.http.paging import Page, PageParams, decode_cursor, encode_cursor, page_params
 from stovie.platform.kernel.container import Container
@@ -76,6 +76,46 @@ class InviteIn(Req):
 
 class SettingsIn(Req):
     registration_mode: RegistrationMode
+
+
+class ApiTokenIn(Req):
+    name: DisplayName
+    scopes: set[ApiScope] = Field(min_length=1)
+    expires_in_days: Literal[30, 90, 365] | None = 90  # null: never
+
+
+class ScopesIn(Req):
+    scopes: set[ApiScope]
+
+
+class ScopesOut(BaseModel):
+    scopes: list[ApiScope]
+
+
+class ApiTokenOut(Out):
+    id: UUID
+    name: str
+    scopes: list[ApiScope]
+    created_at: datetime
+    expires_at: datetime | None
+    last_used_at: datetime | None
+
+    @classmethod
+    def of(cls, t: ApiToken) -> ApiTokenOut:
+        return cls(
+            id=t.id, name=t.name, scopes=sorted(t.scopes), created_at=t.created_at,
+            expires_at=t.expires_at, last_used_at=t.last_used_at,
+        )  # fmt: skip
+
+
+class ApiTokenCreatedOut(ApiTokenOut):
+    token: str  # shown once
+
+
+class ApiTokensOut(BaseModel):
+    items: list[ApiTokenOut]
+    allowed_scopes: list[ApiScope]  # the admin's ceiling
+    endpoint: str
 
 
 class UserOut(Out):
@@ -310,6 +350,44 @@ def private_router() -> APIRouter:
         if session_id == ctx.family_id:
             web.clear_auth_cookies(out, cfg)
         return out
+
+    @r.get("/me/tokens")
+    def tokens(ctx: Ctx, services: Services, c: Annotated[Container, Depends(_container)]) -> ApiTokensOut:
+        listed = services.api_tokens.list(ctx.actor)
+        return ApiTokensOut(
+            items=[ApiTokenOut.of(t) for t in listed.tokens],
+            allowed_scopes=sorted(listed.allowed),
+            endpoint=f"{c.settings.app_base_url.rstrip('/')}/mcp",
+        )
+
+    @r.post("/me/tokens", status_code=201)
+    def create_token(body: ApiTokenIn, ctx: Ctx, services: Services, client: Client) -> ApiTokenCreatedOut:
+        token, raw = services.api_tokens.create(
+            ctx.actor, body.name, body.scopes, body.expires_in_days, client
+        )
+        return ApiTokenCreatedOut(**ApiTokenOut.of(token).model_dump(), token=raw)
+
+    @r.patch("/me/tokens/{token_id}")
+    def update_token(
+        token_id: UUID, body: ScopesIn, ctx: Ctx, services: Services, client: Client
+    ) -> ApiTokenOut:
+        return ApiTokenOut.of(services.api_tokens.set_scopes(ctx.actor, token_id, body.scopes, client))
+
+    @r.delete("/me/tokens/{token_id}", status_code=204)
+    def revoke_token(token_id: UUID, ctx: Ctx, services: Services, client: Client) -> Response:
+        services.api_tokens.revoke(ctx.actor, token_id, client)
+        return Response(status_code=204)
+
+    @r.get("/admin/users/{user_id}/mcp")
+    def get_mcp_ceiling(user_id: UUID, ctx: Ctx, services: Services) -> ScopesOut:
+        return ScopesOut(scopes=sorted(services.api_tokens.get_ceiling(ctx.actor, user_id)))
+
+    @r.put("/admin/users/{user_id}/mcp")
+    def set_mcp_ceiling(
+        user_id: UUID, body: ScopesIn, ctx: Ctx, services: Services, client: Client
+    ) -> ScopesOut:
+        scopes = services.api_tokens.set_ceiling(ctx.actor, user_id, body.scopes, client)
+        return ScopesOut(scopes=sorted(scopes))
 
     @r.get("/admin/users")
     def users(

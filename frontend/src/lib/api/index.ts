@@ -7,15 +7,28 @@ import { me } from './me';
 import { recipes } from './recipes';
 import { shares } from './shares';
 import { system } from './system';
+import { tokens } from './tokens';
 
 /** One namespace per backend module: `api.auth.login()`, later `api.recipes.list()` */
-export const api = { system, auth, me, admin, recipes, ingredients, importing, exporting, shares };
+export const api = {
+  system,
+  auth,
+  me,
+  admin,
+  recipes,
+  ingredients,
+  importing,
+  exporting,
+  shares,
+  tokens
+};
 
 export { ApiError, errorMessage, type ProblemDetails } from './errors';
 export { setUnauthorizedHandler } from './client';
 export type { Capabilities } from './system';
 export type { AuthStatus, RegistrationMode, Role, User } from './auth';
 export type { DeviceSession } from './me';
+export type { ApiToken, ApiTokenList, McpScope } from './tokens';
 export type { AuditEntry, CreatedInvite, Invite, Page, ResetLink } from './admin';
 export type {
   IngredientLine,

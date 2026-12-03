@@ -29,6 +29,8 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, Session, mapped_column, sessionmaker
 
 from stovie.modules.identity.domain.model import (
+    ApiScope,
+    ApiToken,
     AuditEvent,
     AuthSession,
     Invite,
@@ -109,6 +111,27 @@ class InviteRow(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     created_by: Mapped[UUID] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class ApiTokenRow(Base):
+    __tablename__ = "api_tokens"
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    scopes: Mapped[str] = mapped_column(Text)  # space separated
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    expires_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+
+
+class McpLimitRow(Base):
+    """The admin's ceiling per user. No row: everything is allowed."""
+
+    __tablename__ = "mcp_limits"
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    scopes: Mapped[str] = mapped_column(Text)
 
 
 class AppSettingRow(Base):
@@ -279,6 +302,73 @@ class SqlSessionRepository:
         self.s.execute(delete(RefreshTokenRow).where(RefreshTokenRow.expires_at < before))
 
 
+def _parse_scopes(raw: str) -> frozenset[ApiScope]:
+    return frozenset(ApiScope(s) for s in raw.split() if s in ApiScope)
+
+
+def _dump_scopes(scopes: frozenset[ApiScope]) -> str:
+    return " ".join(sorted(s.value for s in scopes))
+
+
+def _token(row: ApiTokenRow) -> ApiToken:
+    return ApiToken(
+        row.id, row.user_id, row.name, row.token_hash, _parse_scopes(row.scopes), row.created_at,
+        row.expires_at, row.last_used_at, row.revoked_at,
+    )  # fmt: skip
+
+
+class SqlApiTokenRepository:
+    def __init__(self, s: Session) -> None:
+        self.s = s
+
+    def add(self, token: ApiToken) -> None:
+        values = {f.name: getattr(token, f.name) for f in fields(token)}
+        self.s.add(ApiTokenRow(**values | {"scopes": _dump_scopes(token.scopes)}))
+        self.s.flush()
+
+    def get_by_hash(self, token_hash: str) -> ApiToken | None:
+        row = self.s.scalars(select(ApiTokenRow).where(ApiTokenRow.token_hash == token_hash)).first()
+        return _token(row) if row else None
+
+    def get(self, user_id: UUID, token_id: UUID) -> ApiToken | None:
+        row = self.s.get(ApiTokenRow, token_id)
+        return _token(row) if row and row.user_id == user_id else None
+
+    def update(self, token: ApiToken) -> None:
+        self.s.execute(
+            update(ApiTokenRow)
+            .where(ApiTokenRow.id == token.id)
+            .values(
+                scopes=_dump_scopes(token.scopes),
+                last_used_at=token.last_used_at,
+                revoked_at=token.revoked_at,
+            )
+        )
+
+    def list_live(self, user_id: UUID) -> list[ApiToken]:
+        q = (
+            select(ApiTokenRow)
+            .where(ApiTokenRow.user_id == user_id, ApiTokenRow.revoked_at.is_(None))
+            .order_by(ApiTokenRow.id.desc())
+        )
+        return [_token(r) for r in self.s.scalars(q)]
+
+    def revoke_user(self, user_id: UUID, now: datetime) -> None:
+        self.s.execute(
+            update(ApiTokenRow)
+            .where(ApiTokenRow.user_id == user_id, ApiTokenRow.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+
+    def ceiling(self, user_id: UUID) -> frozenset[ApiScope] | None:
+        row = self.s.get(McpLimitRow, user_id)
+        return None if row is None else _parse_scopes(row.scopes)
+
+    def set_ceiling(self, user_id: UUID, scopes: frozenset[ApiScope]) -> None:
+        self.s.merge(McpLimitRow(user_id=user_id, scopes=_dump_scopes(scopes)))
+        self.s.flush()
+
+
 class SqlInviteRepository:
     def __init__(self, s: Session) -> None:
         self.s = s
@@ -393,6 +483,7 @@ class SqlIdentityUow(SqlAlchemyUnitOfWork):
         super().__init__(session_factory, bus)
         self.users = SqlUserRepository(self.session)
         self.sessions = SqlSessionRepository(self.session)
+        self.api_tokens = SqlApiTokenRepository(self.session)
         self.invites = SqlInviteRepository(self.session)
         self.settings = SqlSettingsRepository(self.session)
         self.audit = SqlAuditLog(self.session)

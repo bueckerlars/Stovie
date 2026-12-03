@@ -29,6 +29,21 @@ class InvitePurpose(StrEnum):
     RESET = "reset"
 
 
+class ApiScope(StrEnum):
+    """What an API token may do (ADR-0019). Stored as text."""
+
+    MCP_READ = "mcp:read"
+    MCP_CREATE = "mcp:create"
+    MCP_UPDATE = "mcp:update"
+    MCP_DELETE = "mcp:delete"
+    MCP_SHARE = "mcp:share"
+    MCP_IMPORT = "mcp:import"
+
+
+MCP_SCOPES = frozenset(s for s in ApiScope if s.value.startswith("mcp:"))
+API_TOKEN_PREFIX = "stv_"  # noqa: S105  recognisable in config files and secret scanners
+
+
 @dataclass(frozen=True)
 class Actor:
     """The authenticated caller. Other modules receive this from `identity.api`."""
@@ -99,6 +114,31 @@ class Invite:
 
     def usable(self, now: datetime) -> bool:
         return self.used_at is None and self.revoked_at is None and self.expires_at > now
+
+
+@dataclass
+class ApiToken:
+    id: UUID
+    user_id: UUID
+    name: str
+    token_hash: str
+    scopes: frozenset[ApiScope]
+    created_at: datetime
+    expires_at: datetime | None = None
+    last_used_at: datetime | None = None
+    revoked_at: datetime | None = None
+
+    def usable(self, now: datetime) -> bool:
+        return self.revoked_at is None and (self.expires_at is None or self.expires_at > now)
+
+
+@dataclass(frozen=True)
+class McpAuth:
+    """A caller authenticated by token. `scopes` is already cut down to the admin's ceiling."""
+
+    actor: Actor
+    token_id: UUID
+    scopes: frozenset[ApiScope]
 
 
 @dataclass(frozen=True)

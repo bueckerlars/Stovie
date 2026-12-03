@@ -4,6 +4,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- MCP server at `/mcp` (ADR-0019): personal API tokens with per-token permissions, a per-user limit set by the admin, audit of write calls. Setup in [docs/mcp.md](docs/mcp.md).
+
 ## [0.1.0] - 2026-12-02
 
 ### Added

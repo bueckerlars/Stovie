@@ -8,9 +8,9 @@ New records start at ADR-0014: copy the shape of an existing one (Decision, Cont
 | [0001](0001-standalone.md) | Standalone project |
 | [0002](0002-sveltekit.md) | SvelteKit frontend |
 | [0003](0003-ingredient-normalization.md) | Ingredient normalization: rules plus LLM mapping |
-| [0004](0004-model-registry.md) | LLM access through a ModelRegistry (from 0.2.0) |
+| [0004](0004-model-registry.md) | LLM access through a ModelRegistry (from 0.3.0) |
 | [0005](0005-mit-license.md) | MIT license |
-| [0006](0006-bring.md) | Bring! through bring-api (from 0.4.0) |
+| [0006](0006-bring.md) | Bring! through bring-api (from 0.5.0) |
 | [0007](0007-auth.md) | Opaque tokens with refresh rotation |
 | [0008](0008-health-process.md) | Separate health process |
 | [0009](0009-ui-components.md) | shadcn-svelte component system |
@@ -23,3 +23,4 @@ New records start at ADR-0014: copy the shape of an existing one (Decision, Cont
 | [0016](0016-recipe-share-links.md) | Recipe share links: internal and public |
 | [0017](0017-recipe-ownership-and-visibility.md) | Recipe ownership and visibility |
 | [0018](0018-container-base-image.md) | Container base image: Alpine, flattened and slimmed |
+| [0019](0019-mcp-server.md) | MCP server with scoped API tokens |

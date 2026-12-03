@@ -261,6 +261,7 @@ class ResetPassword:
             user.password_hash, user.password_changed_at = hashed, now
             uow.users.update(user)
             uow.sessions.revoke_user(user.id, now)
+            uow.api_tokens.revoke_user(user.id, now)
             audit(d, uow, "password_reset", client, user.id)
             uow.commit()
 

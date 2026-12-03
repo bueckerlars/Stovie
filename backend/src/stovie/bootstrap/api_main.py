@@ -14,6 +14,8 @@ from stovie import __version__
 from stovie.bootstrap.container import build
 from stovie.bootstrap.logging_setup import configure_logging
 from stovie.bootstrap.settings import Settings
+from stovie.modules.mcp_server.adapters.inbound.endpoint import McpEndpoint
+from stovie.modules.mcp_server.module import McpModule
 from stovie.platform.http.app import create_app
 from stovie.platform.persistence.alembic_setup import upgrade_to_head
 
@@ -30,7 +32,9 @@ def create_api_app(settings: Settings) -> FastAPI:
         yield
 
     routers = [r for m in wiring.modules for r in m.routers()]
+    mcp_on = any(isinstance(m, McpModule) for m in wiring.modules)
     return create_app(
+        endpoints={"/mcp": wiring.container.get(McpEndpoint)} if mcp_on else {},
         container=wiring.container,
         routers=routers,
         version=__version__,

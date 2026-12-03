@@ -10,3 +10,5 @@
 ## Context and consequences
 
 A smaller MVP without later data migrations for these. The order of 0.3.0 and 0.4.0 is still open.
+
+The numbers after 0.1.0 moved by one with [ADR-0019](0019-mcp-server.md): 0.2.0 is MCP, AI is 0.3.0.

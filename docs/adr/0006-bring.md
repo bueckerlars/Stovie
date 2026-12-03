@@ -1,4 +1,4 @@
-# ADR-0006: Bring! through bring-api (from 0.4.0)
+# ADR-0006: Bring! through bring-api (from 0.5.0)
 
 - Status: accepted
 - Date: 2026-11-30

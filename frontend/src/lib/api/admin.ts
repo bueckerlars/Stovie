@@ -1,5 +1,6 @@
 import type { RegistrationMode, Role, User } from './auth';
 import { client } from './client';
+import type { McpScope } from './tokens';
 
 export type Page<T> = { items: T[]; next_cursor: string | null };
 
@@ -33,6 +34,12 @@ export const admin = {
     client.request<User>(`/admin/users/${id}`, { method: 'PATCH', body: patch }),
   resetLink: (id: string) =>
     client.request<ResetLink>(`/admin/users/${id}/reset-link`, { method: 'POST' }),
+  mcpCeiling: (id: string) => client.request<{ scopes: McpScope[] }>(`/admin/users/${id}/mcp`),
+  setMcpCeiling: (id: string, scopes: McpScope[]) =>
+    client.request<{ scopes: McpScope[] }>(`/admin/users/${id}/mcp`, {
+      method: 'PUT',
+      body: { scopes }
+    }),
   invites: () => client.request<Page<Invite>>('/admin/invites', { query: paged() }),
   createInvite: (body: { role: Role; email?: string; expires_in_days: number }) =>
     client.request<CreatedInvite>('/admin/invites', { method: 'POST', body }),

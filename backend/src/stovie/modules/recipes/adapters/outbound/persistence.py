@@ -144,7 +144,7 @@ class RecipeIngredientRow(Base):
     note: Mapped[str | None] = mapped_column(String(300), nullable=True)
     group: Mapped[str | None] = mapped_column("group", String(100), nullable=True)
     position: Mapped[int] = mapped_column(Integer)
-    ingredient_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)  # filled from 0.2.0
+    ingredient_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)  # filled from 0.3.0
 
 
 class RecipeImageRow(Base):

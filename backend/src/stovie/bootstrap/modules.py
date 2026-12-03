@@ -3,7 +3,14 @@
 from stovie.modules.identity.module import IdentityModule
 from stovie.modules.importing.module import ImportingModule
 from stovie.modules.ingredients.module import module as ingredients_module
+from stovie.modules.mcp_server.module import McpModule
 from stovie.modules.recipes.module import RecipesModule
 from stovie.platform.kernel.module import Module
 
-MODULES: list[Module] = [IdentityModule(), ingredients_module, RecipesModule(), ImportingModule()]
+MODULES: list[Module] = [
+    IdentityModule(),
+    ingredients_module,
+    RecipesModule(),
+    ImportingModule(),
+    McpModule(),
+]

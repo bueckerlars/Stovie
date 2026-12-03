@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from stovie.modules.identity.application.use_cases import admin, auth, profile
+from stovie.modules.identity.application.use_cases import admin, auth, profile, tokens
 from stovie.modules.identity.application.use_cases.common import Deps
 
 
@@ -33,6 +33,7 @@ class IdentityServices:
     get_mode: admin.GetRegistrationMode
     update_mode: admin.UpdateRegistrationMode
     list_audit: admin.ListAudit
+    api_tokens: tokens.ApiTokens
 
 
 def build_services(d: Deps) -> IdentityServices:
@@ -61,4 +62,5 @@ def build_services(d: Deps) -> IdentityServices:
         get_mode=admin.GetRegistrationMode(d),
         update_mode=admin.UpdateRegistrationMode(d),
         list_audit=admin.ListAudit(d),
+        api_tokens=tokens.ApiTokens(d),
     )

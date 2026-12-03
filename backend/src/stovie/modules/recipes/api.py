@@ -10,10 +10,34 @@ from __future__ import annotations
 from uuid import UUID
 
 from stovie.modules.identity.api import Actor
-from stovie.modules.recipes.application.dto import IngredientInput, RecipeDraft
+from stovie.modules.recipes.application.dto import (
+    IngredientInput,
+    ListItem,
+    RecipeDraft,
+    RecipeQuery,
+    Scope,
+)
+from stovie.modules.recipes.application.shares import ShareInfo, ShareService
 from stovie.modules.recipes.application.use_cases import RecipeService
+from stovie.modules.recipes.domain.model import RecipeView, ShareKind, Visibility
 
-__all__ = ["IngredientInput", "RecipeDraft", "add_image_from_bytes", "create_recipe", "find_by_source_url"]
+# The services are for the mcp module (`container.get(...)`): each use case authorizes its actor itself.
+__all__ = [
+    "IngredientInput",
+    "ListItem",
+    "RecipeDraft",
+    "RecipeQuery",
+    "RecipeService",
+    "RecipeView",
+    "Scope",
+    "ShareInfo",
+    "ShareKind",
+    "ShareService",
+    "Visibility",
+    "add_image_from_bytes",
+    "create_recipe",
+    "find_by_source_url",
+]
 
 # The module's service, set by RecipesModule.register (one app per process; the last registration wins).
 _service: RecipeService | None = None

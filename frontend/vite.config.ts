@@ -19,7 +19,7 @@ export default defineConfig({
   // Fonts must be files: the CSP (default-src 'self') blocks data: URIs.
   build: { assetsInlineLimit: 0 },
   server: {
-    proxy: { '/api': 'http://127.0.0.1:8000' }
+    proxy: { '/api': 'http://127.0.0.1:8000', '/mcp': 'http://127.0.0.1:8000' }
   },
   test: {
     environment: 'jsdom',
