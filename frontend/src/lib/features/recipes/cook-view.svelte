@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { errorMessage, type Recipe } from '$lib/api';
   import { Button } from '$lib/components/ui/button';
   import { Card, CardSection } from '$lib/components/ui/card';
@@ -16,9 +16,10 @@
   import { ErrorState, IngredientList } from '$lib/components/patterns';
   import { displayLines } from '$lib/utils/display';
   import { matchIngredients, stepParagraphs } from './cook';
+  import { flyToTimer } from './fly-to-timer';
   import StepText from './step-text.svelte';
   import { TimerSet } from './timer-set.svelte';
-  import { findTimeMentions, formatClock } from './timers';
+  import { formatClock, type StartMention } from './timers';
   import { WakeLock } from './wake-lock.svelte';
 
   type CookRecipe = Pick<
@@ -40,8 +41,6 @@
   let current = $state(0);
   let showIngredients = $state(false);
   let checked = $state<string[]>([]);
-  /** Durations changed before starting, by step and position of the time in it. */
-  let durations = $state<Record<string, number>>({});
   let enlarged = $state(false);
   let adding = $state(false);
   let ownMinutes = $state('');
@@ -72,7 +71,6 @@
 
   const steps = $derived(recipe?.steps ?? []);
   const lines = $derived(recipe ? displayLines(recipe) : []);
-  const mentions = $derived(findTimeMentions(steps[current] ?? ''));
   const image = $derived(recipe?.step_images?.[current]);
   const paragraphs = $derived(stepParagraphs(steps[current] ?? ''));
   const used = $derived(
@@ -103,6 +101,21 @@
     timers.start(`Eigener Timer: ${minutes} min`, Math.round(minutes * 60));
     ownMinutes = '';
     adding = false;
+  }
+
+  /** Starts a timer from the step text; the popup flies into its new box in the timer bar. */
+  const startMention: StartMention = (text, seconds, popup, close) => {
+    const label = `Schritt ${current + 1}: ${text}`;
+    flyToTimer(popup, async () => {
+      close();
+      const id = timers.start(label, seconds);
+      await tick();
+      return document.querySelector<HTMLElement>(`[data-timer="${id}"]`);
+    });
+  };
+
+  function stepOwn(delta: number) {
+    ownMinutes = String(Math.min(1440, Math.max(1, (Number(ownMinutes) || 0) + delta)));
   }
 
   function toggle(key: string) {
@@ -278,7 +291,7 @@
                 variant={long ? 'lg' : 'cook'}
                 class={large ? 'md:font-sans md:text-h1 md:font-medium' : ''}
               >
-                <StepText text={paragraph} />
+                <StepText text={paragraph} onstart={startMention} />
               </Text>
             {/each}
           {/if}
@@ -305,6 +318,7 @@
                   variant={timer.done ? 'primary' : 'outline'}
                   class="relative h-14 min-w-48 shrink-0 flex-col items-start gap-0 overflow-hidden px-3"
                   aria-label={`Timer ${timer.label} anpassen`}
+                  data-timer={timer.id}
                   {...props}
                 >
                   {#if !timer.stopwatch && !timer.done}
@@ -376,71 +390,55 @@
             </PopoverContent>
           </Popover>
         {/each}
-        {#each mentions as mention (`${current}:${mention.start}`)}
-          {@const key = `${current}:${mention.start}`}
-          {@const seconds = durations[key] ?? mention.seconds}
-          <div
-            class="flex shrink-0 items-center gap-1 rounded-md bg-butter-soft p-1 text-butter-soft-foreground"
-          >
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Timer ${mention.text}: 1 Minute weniger`}
-              disabled={seconds <= 60}
-              onclick={() => (durations[key] = seconds - 60)}
-            >
-              <Icon name="minus" />
-            </Button>
-            <div class="min-w-16 text-center">
-              <div class="font-mono" aria-live="polite">{formatClock(seconds)}</div>
-              <div class="text-body-sm">{mention.text}</div>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Timer ${mention.text}: 1 Minute mehr`}
-              onclick={() => (durations[key] = seconds + 60)}
-            >
-              <Icon name="plus" />
-            </Button>
-            <Button
-              size="icon"
-              aria-label={`Timer ${mention.text} starten`}
-              onclick={() => timers.start(`Schritt ${current + 1}: ${mention.text}`, seconds)}
-            >
-              <Icon name="play" />
-            </Button>
-          </div>
-        {/each}
         <Popover bind:open={adding}>
           <PopoverTrigger>
             {#snippet child({ props })}
               <Button
                 variant="outline"
-                class="order-first h-14 shrink-0 md:order-none"
+                class="order-first h-14 w-14 shrink-0 px-0 [view-transition-name:own-timer] md:order-none"
                 aria-label="Eigener Timer oder Stoppuhr"
                 {...props}
               >
-                <Icon name="timer" /><span class="hidden md:inline">Eigener Timer</span>
+                <Icon name="timer" size="lg" />
               </Button>
             {/snippet}
           </PopoverTrigger>
           <PopoverContent side="top">
             <Stack gap={3}>
               <Form onsubmit={startOwn}>
-                <Stack direction="row" gap={2}>
-                  <Input
-                    bind:value={ownMinutes}
-                    type="number"
-                    inputmode="decimal"
-                    min={1}
-                    max={1440}
-                    step="any"
-                    required
-                    aria-label="Dauer in Minuten"
-                    placeholder="Minuten"
-                  />
-                  <Button type="submit">Starten</Button>
+                <Stack gap={2}>
+                  <Stack direction="row" gap={2}>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="1 Minute weniger"
+                      disabled={!(Number(ownMinutes) > 1)}
+                      onclick={() => stepOwn(-1)}
+                    >
+                      <Icon name="minus" />
+                    </Button>
+                    <Input
+                      bind:value={ownMinutes}
+                      type="number"
+                      inputmode="decimal"
+                      min={1}
+                      max={1440}
+                      step="any"
+                      required
+                      class="min-w-0 flex-1 [appearance:textfield] text-center [&::-webkit-inner-spin-button]:appearance-none"
+                      aria-label="Dauer in Minuten"
+                      placeholder="Minuten"
+                    />
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="1 Minute mehr"
+                      onclick={() => stepOwn(1)}
+                    >
+                      <Icon name="plus" />
+                    </Button>
+                  </Stack>
+                  <Button type="submit"><Icon name="play" />Timer starten</Button>
                 </Stack>
               </Form>
               <Button

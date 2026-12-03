@@ -18,6 +18,11 @@ describe('findTimeMentions', () => {
     expect(seconds('5-10 Minuten')).toEqual([300]);
   });
 
+  it('keeps the upper bound of a range', () => {
+    expect(findTimeMentions('10 - 15 Minuten')[0].maxSeconds).toBe(900);
+    expect(findTimeMentions('10 Minuten')[0].maxSeconds).toBeUndefined();
+  });
+
   it('understands decimals and fractions', () => {
     expect(seconds('1,5 Stunden')).toEqual([5400]);
     expect(seconds('½ Stunde')).toEqual([1800]);

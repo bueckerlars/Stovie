@@ -19,16 +19,18 @@ export class TimerSet {
   #audio: AudioContext | undefined;
 
   /** Call from a tap so the audio context may start (autoplay rules). */
-  start(label: string, seconds: number) {
+  start(label: string, seconds: number): number {
     this.#unlockAudio();
+    const id = this.#next++;
     this.timers.push({
-      id: this.#next++,
+      id,
       label,
       seconds,
       endsAt: Date.now() + seconds * 1000,
       done: false
     });
     this.#run();
+    return id;
   }
 
   startStopwatch() {
