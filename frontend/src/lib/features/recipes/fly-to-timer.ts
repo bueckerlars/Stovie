@@ -37,6 +37,7 @@ export function flyToTimer(popup: HTMLElement | null, render: () => Promise<HTML
   let box: HTMLElement | null = null;
   let path: Animation | undefined;
   popup.style.viewTransitionName = 'new-timer';
+  document.documentElement.dataset.vt = 'timer';
   const transition = document.startViewTransition(async () => {
     popup.style.viewTransitionName = '';
     popup.style.display = 'none';
@@ -59,6 +60,7 @@ export function flyToTimer(popup: HTMLElement | null, render: () => Promise<HTML
   void transition.finished.finally(() => {
     // Filling animations on a pseudo element would pile up and affect the next flight.
     path?.cancel();
+    delete document.documentElement.dataset.vt;
     if (!box) return;
     box.style.viewTransitionName = '';
     // A short glint confirms where it landed.

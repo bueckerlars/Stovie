@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
+  import { fly } from 'svelte/transition';
   import { errorMessage, type Recipe } from '$lib/api';
   import { Button } from '$lib/components/ui/button';
   import { Card, CardSection } from '$lib/components/ui/card';
@@ -46,6 +47,9 @@
   let adding = $state(false);
   let ownMinutes = $state('');
   let touchX: number | null = null;
+  /** 1 forwards, -1 back: the side the next step slides in from. */
+  let heading = $state(1);
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let openTimer = $state<number | null>(null);
   let ownPopup = $state<HTMLElement | null>(null);
 
@@ -91,7 +95,11 @@
   const long = $derived((steps[current]?.length ?? 0) > 350);
   const last = $derived(current >= steps.length - 1);
 
-  const go = (to: number) => (current = Math.min(Math.max(to, 0), Math.max(steps.length - 1, 0)));
+  function go(to: number) {
+    const next = Math.min(Math.max(to, 0), Math.max(steps.length - 1, 0));
+    heading = next < current ? -1 : 1;
+    current = next;
+  }
 
   function scale(value: number) {
     servings = value;
@@ -170,7 +178,7 @@
   {:else if !recipe}
     <Text tone="muted" role="status" class="p-4">Rezept wird geladen …</Text>
   {:else}
-    <header class="border-b border-border bg-card">
+    <header data-cook class="border-b border-border bg-card">
       <div class="flex items-center gap-2 px-3 pt-1">
         <Button variant="ghost" size="icon" href={backHref} aria-label="Kochansicht schließen">
           <Icon name="x" size="lg" />
@@ -195,7 +203,10 @@
               aria-current={i === current ? 'step' : undefined}
               onclick={() => go(i)}
             >
-              <span class="h-1 w-full rounded-full {i <= current ? 'bg-primary' : 'bg-border'}"
+              <span
+                class="h-1 w-full rounded-full transition-colors duration-300 {i <= current
+                  ? 'bg-primary'
+                  : 'bg-border'}"
               ></span>
             </Button>
           {/each}
@@ -226,18 +237,24 @@
           {/if}
           {#if anyUsed}
             <Text variant="caption" tone="primary">Für diesen Schritt</Text>
-            <Card>
-              <CardSection class="p-3 lg:p-3">
-                <IngredientList
-                  {lines}
-                  only={used}
-                  checkable
-                  checked={new Set(checked)}
-                  ontoggle={toggle}
-                  size="large"
-                />
-              </CardSection>
-            </Card>
+            {#key current}
+              <div
+                class="animate-in duration-300 fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none"
+              >
+                <Card>
+                  <CardSection class="p-3 lg:p-3">
+                    <IngredientList
+                      {lines}
+                      only={used}
+                      checkable
+                      checked={new Set(checked)}
+                      ontoggle={toggle}
+                      size="large"
+                    />
+                  </CardSection>
+                </Card>
+              </div>
+            {/key}
           {/if}
           {#if unused.some(Boolean)}
             <Text variant="caption" tone="muted">{anyUsed ? 'Übrige' : 'Zutaten'}</Text>
@@ -257,7 +274,7 @@
       <div
         role="group"
         aria-label="Aktueller Schritt"
-        class="order-1 flex min-w-0 flex-1 flex-col gap-4 p-4 min-[900px]:flex-row min-[900px]:items-start md:order-2 md:overflow-y-auto md:p-6"
+        class="order-1 min-w-0 flex-1 overflow-x-hidden p-4 md:order-2 md:overflow-y-auto md:p-6"
         ontouchstart={(e: TouchEvent) => (touchX = e.touches[0].clientX)}
         ontouchend={(e: TouchEvent) => {
           if (touchX === null) return;
@@ -266,56 +283,66 @@
           if (Math.abs(dx) > 70) go(current + (dx < 0 ? 1 : -1));
         }}
       >
-        {#if image}
-          <Button
-            variant="ghost"
-            class="h-44 w-full shrink-0 overflow-hidden rounded-xl p-0 min-[900px]:order-2 min-[900px]:size-72"
-            aria-label={`Bild zu Schritt ${current + 1} vergrößern`}
-            onclick={() => (enlarged = true)}
+        {#key current}
+          <div
+            class="flex flex-col gap-4 min-[900px]:flex-row min-[900px]:items-start"
+            in:fly={{ x: heading * 56, duration: still ? 0 : 280 }}
           >
-            {#key image.url}
-              <Image src={image.url} alt="" class="aspect-auto h-full" />
-            {/key}
-          </Button>
-          <Dialog bind:open={enlarged}>
-            <DialogContent class="max-w-3xl">
-              <DialogTitle>Schritt {current + 1}</DialogTitle>
-              <Image
-                src={image.url}
-                alt={`Bild zu Schritt ${current + 1}`}
-                class="aspect-auto max-h-[75dvh] object-contain"
-              />
-            </DialogContent>
-          </Dialog>
-        {/if}
-        <Stack gap={long ? 2 : 3} class="min-w-0 flex-1">
-          {#if steps.length === 0}
-            <Text tone="muted">Dieses Rezept hat noch keine Schritte.</Text>
-          {:else}
-            <Text variant="caption" tone="primary">Schritt {current + 1}</Text>
-            {#if anyUsed}
-              <ul aria-label="Zutaten für diesen Schritt" class="flex flex-wrap gap-2 md:hidden">
-                {#each lines as line, i (i)}
-                  {#if used[i]}
-                    <li>
-                      <Chip>
-                        {[line.quantity, line.unit, line.name].filter(Boolean).join(' ')}
-                      </Chip>
-                    </li>
-                  {/if}
-                {/each}
-              </ul>
-            {/if}
-            {#each paragraphs as paragraph, i (`${current}:${i}`)}
-              <Text
-                variant={long ? 'lg' : 'cook'}
-                class={large ? 'md:font-sans md:text-h1 md:font-medium' : ''}
+            {#if image}
+              <Button
+                variant="ghost"
+                class="h-44 w-full shrink-0 overflow-hidden rounded-xl p-0 min-[900px]:order-2 min-[900px]:size-72"
+                aria-label={`Bild zu Schritt ${current + 1} vergrößern`}
+                onclick={() => (enlarged = true)}
               >
-                <StepText text={paragraph} onstart={startMention} />
-              </Text>
-            {/each}
-          {/if}
-        </Stack>
+                {#key image.url}
+                  <Image src={image.url} alt="" class="aspect-auto h-full" />
+                {/key}
+              </Button>
+              <Dialog bind:open={enlarged}>
+                <DialogContent class="max-w-3xl">
+                  <DialogTitle>Schritt {current + 1}</DialogTitle>
+                  <Image
+                    src={image.url}
+                    alt={`Bild zu Schritt ${current + 1}`}
+                    class="aspect-auto max-h-[75dvh] object-contain"
+                  />
+                </DialogContent>
+              </Dialog>
+            {/if}
+            <Stack gap={long ? 2 : 3} class="min-w-0 flex-1">
+              {#if steps.length === 0}
+                <Text tone="muted">Dieses Rezept hat noch keine Schritte.</Text>
+              {:else}
+                <Text variant="caption" tone="primary">Schritt {current + 1}</Text>
+                {#if anyUsed}
+                  <ul
+                    aria-label="Zutaten für diesen Schritt"
+                    class="flex flex-wrap gap-2 md:hidden"
+                  >
+                    {#each lines as line, i (i)}
+                      {#if used[i]}
+                        <li>
+                          <Chip>
+                            {[line.quantity, line.unit, line.name].filter(Boolean).join(' ')}
+                          </Chip>
+                        </li>
+                      {/if}
+                    {/each}
+                  </ul>
+                {/if}
+                {#each paragraphs as paragraph, i (`${current}:${i}`)}
+                  <Text
+                    variant={long ? 'lg' : 'cook'}
+                    class={large ? 'md:font-sans md:text-h1 md:font-medium' : ''}
+                  >
+                    <StepText text={paragraph} onstart={startMention} />
+                  </Text>
+                {/each}
+              {/if}
+            </Stack>
+          </div>
+        {/key}
       </div>
     </div>
 
@@ -417,8 +444,9 @@
             {#snippet child({ props })}
               <Button
                 variant="outline"
-                class="order-first h-14 w-14 shrink-0 px-0 [view-transition-name:own-timer] md:order-none"
+                class="order-first h-14 w-14 shrink-0 px-0 md:order-none"
                 aria-label="Eigener Timer oder Stoppuhr"
+                data-own-timer
                 {...props}
               >
                 <Icon name="timer" size="lg" />

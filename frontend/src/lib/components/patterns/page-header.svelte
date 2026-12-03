@@ -15,17 +15,30 @@
   let { title, description, actions, middle }: Props = $props();
 </script>
 
-<Stack as="header" direction="row" justify="between" align="center" wrap gap={4}>
+<!-- With a middle slot, desktop uses equal side columns: the middle stays put whatever the title. -->
+<Stack
+  as="header"
+  direction="row"
+  justify="between"
+  align="center"
+  wrap
+  gap={4}
+  class={middle
+    ? 'lg:grid lg:grid-cols-[minmax(11.5rem,1fr)_minmax(0,28rem)_minmax(11.5rem,1fr)]'
+    : ''}
+>
   <Stack gap={1}>
     <Heading variant="h1">{title}</Heading>
     {#if description}<Text tone="muted">{description}</Text>{/if}
   </Stack>
   {#if middle}
-    <Stack class="order-last w-full sm:order-none sm:w-auto sm:max-w-md sm:flex-1">
+    <Stack class="order-last w-full lg:order-none">
       {@render middle()}
     </Stack>
   {/if}
   {#if actions}
-    <Stack direction="row" gap={3} align="center" wrap>{@render actions()}</Stack>
+    <Stack direction="row" gap={3} align="center" wrap class={middle ? 'lg:justify-self-end' : ''}>
+      {@render actions()}
+    </Stack>
   {/if}
 </Stack>

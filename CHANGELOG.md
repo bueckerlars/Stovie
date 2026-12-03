@@ -4,6 +4,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- The selection in the sidebar and in segmented switches (e.g. grid/list) slides to the newly selected item.
+- Switching between grid and list morphs the recipe cards.
+- A recipe card grows into its page and shrinks back; steps in the cook view slide in with their direction; the cook view opens and closes as a circle from its button; liking a recipe makes the heart beat; Sammlung and Favoriten no longer jump while loading or switching (the Favoriten subtitle is gone); the search field stays centred.
+
 ### Changed
 
 - Cook view: a removed timer implodes into sparks and its neighbours slide into the gap.

@@ -1,5 +1,6 @@
 <script lang="ts">
   import '$lib/styles/app.css';
+  import { onNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { ModeWatcher } from 'mode-watcher';
   import { AppShell } from '$lib/components/patterns';
@@ -13,8 +14,11 @@
     session,
     Slot
   } from '$lib/features';
+  import { recipeTransition } from '$lib/features/recipes';
 
   let { data, children } = $props();
+
+  onNavigate(recipeTransition);
 
   $effect.pre(() => {
     capabilities.current = data.capabilities;

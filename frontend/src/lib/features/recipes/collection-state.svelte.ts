@@ -1,4 +1,5 @@
-import type { RecipeScope, RecipeSort } from '$lib/api';
+import { SvelteMap } from 'svelte/reactivity';
+import type { RecipeListItem, RecipeScope, RecipeSort } from '$lib/api';
 
 export type SortField = 'created' | 'title' | 'viewed';
 export type SortDir = 'asc' | 'desc';
@@ -50,3 +51,12 @@ export const collectionFilters = $state<{
   view:
     typeof matchMedia === 'function' && matchMedia('(max-width: 639px)').matches ? 'list' : 'grid'
 });
+
+/**
+ * Last seen tags and first pages, shown at once while fresh data loads, so that switching between
+ * the collections does not jump. Keys carry the user id: nothing leaks to the next login.
+ */
+export const collectionCache = {
+  tags: new SvelteMap<string, string[]>(),
+  pages: new SvelteMap<string, { items: RecipeListItem[]; next: string | null }>()
+};
