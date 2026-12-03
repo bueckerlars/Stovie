@@ -168,10 +168,18 @@ const CARD_PARTS = {
   heart: 'button[aria-pressed]'
 };
 
-function nameCards(on: boolean) {
+/**
+ * Names the cards on screen or one screen away, plus those in `also`, so that a card leaving or
+ * entering the screen travels there instead of fading on the spot. Returns the named ids.
+ */
+function nameCards(on: boolean, also = new Set<string>()) {
+  const named = new Set<string>();
   for (const card of document.querySelectorAll<HTMLElement>('[data-recipe-card]')) {
-    const id = card.querySelector('a[href^="/recipes/"]')?.getAttribute('href')?.split('/').at(-1);
-    const show = on && id && card.getBoundingClientRect().top < window.innerHeight;
+    const id = cardId(card);
+    const rect = card.getBoundingClientRect();
+    const near = rect.bottom > -window.innerHeight && rect.top < 2 * window.innerHeight;
+    const show = on && id && (near || also.has(id));
+    if (show) named.add(id);
     for (const [part, selector] of Object.entries(CARD_PARTS)) {
       const el = selector ? card.querySelector<HTMLElement>(selector) : card;
       if (!el) continue;
@@ -179,18 +187,37 @@ function nameCards(on: boolean) {
       el.style.setProperty('view-transition-class', show ? `card-${part}` : '');
     }
   }
+  return named;
 }
 
+const cardId = (card: HTMLElement) =>
+  card.querySelector('a[href^="/recipes/"]')?.getAttribute('href')?.split('/').at(-1);
+
+/** When scrolled down, keeps the topmost visible card where it was across the layout change. */
+function holdScroll(): () => void {
+  if (!window.scrollY) return () => {};
+  const cards = () => [...document.querySelectorAll<HTMLElement>('[data-recipe-card]')];
+  const first = cards().find((c) => c.getBoundingClientRect().bottom > 0);
+  if (!first) return () => {};
+  const id = cardId(first);
+  const top = first.getBoundingClientRect().top;
+  return () => {
+    const same = cards().find((c) => cardId(c) === id);
+    if (same) window.scrollBy(0, same.getBoundingClientRect().top - top);
+  };
+}
 /** Runs `change` (grid <-> list) with every card morphing from its old shape into the new one. */
 export function morphCards(to: 'grid' | 'list', change: () => void) {
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (still || !document.startViewTransition) return change();
-  nameCards(true);
+  const before = nameCards(true);
+  const restore = holdScroll();
   document.documentElement.dataset.vt = `cards-${to}`;
   const transition = document.startViewTransition(async () => {
     change();
     await tick();
-    nameCards(true);
+    restore();
+    nameCards(true, before);
   });
   void transition.finished.finally(() => {
     nameCards(false);
