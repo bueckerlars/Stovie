@@ -22,6 +22,7 @@
   import {
     collectionFilters as filters,
     SORT_FIELDS,
+    type SortDir,
     type SortField
   } from './collection-state.svelte';
 
@@ -48,6 +49,8 @@
     { value: 'list', label: 'Liste', icon: 'list', iconOnly: true }
   ] as const;
   const sortDef = $derived(SORT_FIELDS[filters.sortField]);
+  /** The field's default direction first: A–Z above Z–A, newest above oldest. */
+  const dirs = $derived<SortDir[]>(sortDef.default === 'asc' ? ['asc', 'desc'] : ['desc', 'asc']);
   const sortShort = $derived(`${sortDef.label} · ${sortDef.short[filters.sortDir]}`);
 
   function pickField(field: SortField) {
@@ -220,7 +223,7 @@
           value={filters.sortDir}
           onValueChange={(v) => (filters.sortDir = v === 'asc' ? 'asc' : 'desc')}
         >
-          {#each ['desc', 'asc'] as const as d (d)}
+          {#each dirs as d (d)}
             <DropdownMenuRadioItem value={d}>{sortDef.dirs[d]}</DropdownMenuRadioItem>
           {/each}
         </DropdownMenuRadioGroup>
