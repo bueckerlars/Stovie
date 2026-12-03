@@ -4,6 +4,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-03
+
+### Changed
+
+- Recipe cards are tidier and show more: a shortened description and the servings, in the list also more tags. A small lock replaces the "Privat" badge.
+
 ## [0.2.1] - 2026-12-03
 
 ### Added
