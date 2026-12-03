@@ -154,7 +154,7 @@
               Rechte
             </Button>
             <Button
-              variant="ghost"
+              variant="destructive"
               size="sm"
               aria-label={`${token.name} widerrufen`}
               onclick={() => {
