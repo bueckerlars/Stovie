@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fly } from 'svelte/transition';
+  import { motion } from '$lib/utils/motion';
   import { Button } from '../button';
   import { Icon } from '../icon';
 
@@ -27,7 +29,9 @@
     <Icon name="minus" />
   </Button>
   <span class="min-w-24 text-center text-label tabular-nums" aria-live="polite">
-    {format(value)}
+    {#key value}
+      <span class="inline-block" in:fly={{ y: 8, duration: motion(220) }}>{format(value)}</span>
+    {/key}
   </span>
   <Button
     variant="outline"

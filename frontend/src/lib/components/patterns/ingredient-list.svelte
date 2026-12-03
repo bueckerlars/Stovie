@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fly } from 'svelte/transition';
+  import { motion } from '$lib/utils/motion';
   import { Heading, Text } from '$lib/components/ui/typography';
   import { Stack } from '$lib/components/ui/stack';
   import { Checkbox } from '$lib/components/ui/checkbox';
@@ -64,7 +66,13 @@
                 ? 'text-body-lg'
                 : 'text-body'} {checked.has(key) ? 'text-muted-foreground line-through' : ''}"
             >
-              <span class="text-right font-semibold tabular-nums">{amount(line)}</span>
+              <span class="text-right font-semibold tabular-nums">
+                {#key amount(line)}
+                  <span class="inline-block" in:fly={{ y: 8, duration: motion(220) }}>
+                    {amount(line)}
+                  </span>
+                {/key}
+              </span>
               <span class="wrap-break-word hyphens-auto">
                 {line.name}{#if line.note}<Text as="span" variant="sm" tone="muted">
                     , {line.note}
