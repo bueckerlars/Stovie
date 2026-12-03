@@ -11,6 +11,8 @@
     checked?: Set<string>;
     ontoggle?: (key: string) => void;
     size?: 'default' | 'large';
+    /** Show only these lines (by index). Keys stay those of the full list, so ticks survive. */
+    only?: boolean[];
   };
 
   let {
@@ -18,7 +20,8 @@
     checkable = false,
     checked = new Set(),
     ontoggle,
-    size = 'default'
+    size = 'default',
+    only
   }: Props = $props();
 
   const groups = $derived(groupLines(lines));
@@ -29,12 +32,21 @@
 
 <Stack gap={4}>
   {#each groups as group, gi (gi)}
-    <Stack gap={2}>
+    <Stack
+      gap={2}
+      class={group.lines.some((_, li) => only?.[offset(gi) + li] ?? true) ? '' : 'hidden'}
+    >
       {#if group.title}<Heading variant="h3" level={3}>{group.title}</Heading>{/if}
       <Stack as="ul" gap={0}>
         {#each group.lines as line, li (li)}
           {@const key = keyOf(line, offset(gi) + li)}
-          <li class="flex items-center gap-3 border-t border-border py-2.5 first:border-t-0">
+          <li
+            class="items-center gap-3 border-t border-border py-2.5 first:border-t-0 {(only?.[
+              offset(gi) + li
+            ] ?? true)
+              ? 'flex'
+              : 'hidden'}"
+          >
             {#if checkable}
               <Checkbox
                 id={`ing-${key}`}
