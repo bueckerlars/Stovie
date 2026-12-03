@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { fly } from 'svelte/transition';
+  import { goto } from '$app/navigation';
   import { errorMessage, type Recipe } from '$lib/api';
   import { Button } from '$lib/components/ui/button';
   import { Card, CardSection } from '$lib/components/ui/card';
@@ -172,9 +173,21 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      // An open popup takes Escape for itself.
+      if (document.querySelector('[role="dialog"]')) return;
+      // backHref comes resolved from the route.
+      // eslint-disable-next-line svelte/no-navigation-without-resolve
+      void goto(backHref);
+      return;
+    }
     const target = event.target as HTMLElement;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
-    if (event.key === 'ArrowRight') go(current + 1);
+    // Space on a focused control keeps pressing that control.
+    if (event.key === ' ' && !target.closest('button, a, [role="dialog"]')) {
+      event.preventDefault();
+      go(current + 1);
+    } else if (event.key === 'ArrowRight') go(current + 1);
     else if (event.key === 'ArrowLeft') go(current - 1);
   }
 
