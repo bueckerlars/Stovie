@@ -26,6 +26,8 @@ describe('quantities', () => {
     expect(formatQuantity(0.25, null)).toBe('¼');
     expect(formatQuantity(1, 2)).toBe('1–2');
     expect(formatQuantity(0.37, null)).toBe('0,37');
+    expect(formatQuantity(0.375, null)).toBe('⅜');
+    expect(parseQuantity('⅜')).toEqual({ quantity: 0.375, max: null });
     expect(parseQuantity('1 1/2')).toEqual({ quantity: 1.5, max: null });
     expect(parseQuantity('1,5')).toEqual({ quantity: 1.5, max: null });
     expect(parseQuantity('½')).toEqual({ quantity: 0.5, max: null });

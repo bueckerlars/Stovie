@@ -8,9 +8,10 @@ Rounding (after scaling, before display):
 A positive amount never rounds to 0; it becomes the smallest step.
 Ranges are converted to one common unit (decided by the upper value) and both ends are rounded.
 
-Display (`format_quantity`): whole numbers plain ("2"), halves/quarters/thirds as vulgar fractions
-("½", "1 ¼", "2 ⅓"), anything else as a decimal with comma and at most 2 places ("2,35"). Ranges use an
-en dash ("1–2", "½–1"). Fractions beat "0,5" because they read faster in a recipe.
+Display (`format_quantity`): whole numbers plain ("2"), fractions that have a glyph (halves, thirds,
+quarters, fifths, sixths, eighths) as such ("½", "1 ¼", "⅜"), anything else as a decimal with comma and at
+most 2 places ("2,35"). Ranges use an en dash ("1–2", "½–1"). Fractions beat "0,5" because they read faster
+in a recipe.
 """
 # ruff: noqa: RUF001, RUF002
 
@@ -26,12 +27,13 @@ _QUARTERS = {"EL", "TL", "cup", "Tasse", "oz", "lb", "dl", "cl"}
 _PROMOTE = {"g": "kg", "ml": "l"}
 _DEMOTE = {v: k for k, v in _PROMOTE.items()}
 _GLYPHS = [
-    (Decimal("0.25"), "¼"),
-    (Decimal("0.5"), "½"),
-    (Decimal("0.75"), "¾"),
-    (Decimal(1) / 3, "⅓"),
-    (Decimal(2) / 3, "⅔"),
-]
+    (Decimal(n) / d, glyph)
+    for n, d, glyph in (
+        (1, 2, "½"), (1, 4, "¼"), (3, 4, "¾"), (1, 3, "⅓"), (2, 3, "⅔"),
+        (1, 5, "⅕"), (2, 5, "⅖"), (3, 5, "⅗"), (4, 5, "⅘"), (1, 6, "⅙"), (5, 6, "⅚"),
+        (1, 8, "⅛"), (3, 8, "⅜"), (5, 8, "⅝"), (7, 8, "⅞"),
+    )
+]  # fmt: skip
 
 
 def _step(value: Decimal, unit: str | None) -> Decimal:
@@ -79,7 +81,7 @@ def _one(q: Decimal) -> str:
     if frac < Decimal("0.01"):
         return str(whole)
     for value, glyph in _GLYPHS:
-        if abs(frac - value) < Decimal("0.01"):
+        if abs(frac - value) < Decimal("0.004"):
             return f"{whole} {glyph}" if whole else glyph
     if frac > Decimal("0.99"):
         return str(whole + 1)

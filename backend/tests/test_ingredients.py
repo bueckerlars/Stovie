@@ -202,3 +202,8 @@ def test_http_parse_rejects_bad_payload(payload):
 
 def test_http_parse_requires_auth():
     assert make_client().post("/api/v1/ingredients/parse", json={"lines": ["x"]}).status_code == 401
+
+
+def test_eighths_keep_their_fraction() -> None:
+    line = api.parse_line("3/8 l Milch")
+    assert api.format_quantity(line.quantity) == "⅜"
