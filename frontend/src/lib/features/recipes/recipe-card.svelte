@@ -34,7 +34,7 @@
   data-recipe-card
   class={cn(
     'relative hover:shadow-md',
-    list ? 'flex items-center gap-4 p-2 pr-3' : 'flex flex-col'
+    list ? 'flex items-center gap-3 p-2 pr-3 sm:gap-4' : 'flex flex-col'
   )}
 >
   <Image
@@ -70,12 +70,7 @@
     </div>
     <div data-card-meta class={cn('flex flex-1 flex-col', list ? 'gap-1.5' : 'gap-3')}>
       {#if recipe.description}
-        <Text
-          as="div"
-          variant="sm"
-          tone="muted"
-          class={list ? 'line-clamp-1 sm:line-clamp-2' : 'line-clamp-2'}
-        >
+        <Text as="div" variant="sm" tone="muted" class="line-clamp-2">
           {recipe.description}
         </Text>
       {/if}
@@ -105,7 +100,7 @@
           {/if}
         </Text>
         {#if recipe.tags.length > 0}
-          <div class={cn('flex-wrap gap-1.5', list ? 'hidden sm:flex' : 'flex')}>
+          <div class="flex flex-wrap gap-1.5">
             {#each recipe.tags.slice(0, list ? 4 : 2) as tag (tag)}
               <Chip class="h-6 px-2.5 text-label font-medium">{tag}</Chip>
             {/each}

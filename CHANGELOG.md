@@ -4,6 +4,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- The list view on phones shows tags and two lines of the description, like on wider screens.
+
 ## [0.2.2] - 2026-12-03
 
 ### Changed
