@@ -9,7 +9,7 @@ from stovie.modules.ai.adapters.outbound.registry import build_model
 from stovie.modules.ai.module import AiModule
 from stovie.platform.kernel.errors import ModuleConfigError
 
-KEYS = {p: SecretStr("k") for p in ("google", "openai", "anthropic", "openrouter")}
+KEYS = {p: SecretStr("k") for p in ("google", "openai", "anthropic", "openrouter", "deepseek")}
 
 
 def test_env_is_read(monkeypatch):
@@ -34,6 +34,7 @@ def test_env_is_read(monkeypatch):
         ("claude-x", "anthropic", "claude-x"),
         ("anthropic:claude-x", "anthropic", "claude-x"),
         ("openrouter/vendor/m", "openrouter", "vendor/m"),
+        ("deepseek-x", "deepseek", "deepseek-x"),
     ],
 )
 def test_resolution(entry, system, model):

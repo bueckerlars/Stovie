@@ -12,7 +12,13 @@ from pydantic_ai.providers import Provider, infer_provider_class
 
 from stovie.platform.kernel.errors import ModuleConfigError
 
-_PREFIXES = {r"gemini-": "google", r"gpt-|o\d": "openai", r"claude-": "anthropic", r"mistral-": "mistral"}
+_PREFIXES = {
+    r"gemini-": "google",
+    r"gpt-|o\d": "openai",
+    r"claude-": "anthropic",
+    r"mistral-": "mistral",
+    r"deepseek-": "deepseek",
+}
 _KEYLESS = {"ollama"}  # need a base URL instead of a key
 
 
