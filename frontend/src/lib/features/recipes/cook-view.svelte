@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { fly } from 'svelte/transition';
-  import { goto } from '$app/navigation';
+  import { beforeNavigate, goto } from '$app/navigation';
   import { errorMessage, type Recipe } from '$lib/api';
   import { Button } from '$lib/components/ui/button';
   import { Card, CardSection } from '$lib/components/ui/card';
@@ -182,6 +182,13 @@
     // eslint-disable-next-line svelte/no-navigation-without-resolve
     void goto(backHref);
   }
+
+  // The browser's or phone's Back leaves too. The links and Escape ask for themselves.
+  beforeNavigate((navigation) => {
+    if (navigation.type !== 'popstate' || !unfinished) return;
+    navigation.cancel();
+    leaveOpen = true;
+  });
 
   /** For the links out: holds them back while the question is open. */
   function ask(event: MouseEvent, needed: boolean) {

@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 ### Fixed
 
 - The list view on phones shows tags and two lines of the description, like on wider screens.
+- Cook view: going back (browser button or phone gesture) also asks first when something would be lost.
 
 ## [0.2.2] - 2026-12-03
 
