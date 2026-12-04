@@ -114,6 +114,7 @@ Pro Quellentyp gibt es einen eigenen Extractor-Adapter. Die Pipeline und das Zie
 - Import ist ein **asynchroner Job** (`ImportJob` mit Status `queued → extracting → review → done/failed`). Die UI zeigt den Fortschritt, ein Fehler verliert nie die Quelle
 - **Original wird aufbewahrt:** Fotos, Screenshots, PDF und URL hängen als Quelle am Rezept, z. B. um Omas handschriftliche Karte jederzeit wieder ansehen zu können
 - **Review-Screen** vor dem Speichern: Original und Extrakt nebeneinander. Unsichere Felder (unleserliche Handschrift, unklare Menge) markiert das LLM als `uncertain` und die UI hebt sie hervor
+- **Abweichung (ADR-0021):** Das LLM schreibt das Rezept neu und gut lesbar, mit vollständigen Schritten. Zutaten und Mengen bleiben erhalten.
 - Handschrift und Fremdsprache: Das LLM transkribiert originalgetreu, übersetzt optional ins Deutsche und rechnet Einheiten optional um (cups → ml, °F → °C). Das Original bleibt im Feld `source_text`
 - Ein Bild darf auch Nicht-Rezepte enthalten. Dann gibt es eine klare Meldung statt eines halluzinierten Rezepts
 - Duplikaterkennung über die URL bzw. Titel plus Zutaten-Ähnlichkeit, mit Hinweis „Gibt es schon – als neue Version übernehmen?“
