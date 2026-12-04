@@ -40,8 +40,9 @@ would, in the language of the source.
   Each step must be understandable on its own while cooking: name every ingredient it uses with its
   quantity, and say the pot or pan, heat, time and what to look for, where the source gives them or
   they clearly follow from it. Terse notes become full instructions. Write quantities as one would say
-  them ("etwa 500 g Kartoffeln", "das Glas Bohnen"), never in the bracket notation of the ingredient
-  list.
+  them ("die Kartoffeln (500 g)" is wrong, "500 g Kartoffeln" and "das Glas Bohnen" are right, "das 1 Glas"
+  is wrong), never in the bracket notation of the ingredient
+  list: no "(optional)", "(groß)" or "(Pulver)" in a step.
   Instead of "Linsen dazugeben. 30 min kochen." write: "Gib die Linsen aus der großen Dose zu den
   Kartoffeln in den Topf. Bring alles bei mittlerer Hitze zum Kochen und lass die Suppe etwa
   30 Minuten köcheln, bis die Kartoffeln weich sind."
@@ -49,16 +50,21 @@ would, in the language of the source.
   never guess at something unreadable. Remarks of the author (tips, variants, what to look for when
   buying) belong in the step or ingredient note they concern.
 
-ingredients: one entry each, with its section name in `group`, written exactly as
+ingredients: one entry each, written exactly as
 "quantity unit name (note)". The unit directly follows the quantity; size, preparation and remarks
 go in the brackets, never before the unit or after a comma:
-"500 g Kartoffeln (ca.)", "1 Glas Schnittbohnen (groß)" instead of "1 großes Glas Schnittbohnen",
+"500 g Kartoffeln", "1 Glas Schnittbohnen (groß)" instead of "1 großes Glas Schnittbohnen",
 "1 Möhre (groß)", "Brühe (Pulver)", "Salz".
-Leave out quantity or unit where there is none. Ingredients listed together become one entry each:
+Leave out quantity or unit where there is none. Drop "ca.", "etwa" and "ungefähr" from ingredients:
+"ca. 500 g Kartoffeln" is "500 g Kartoffeln", with no note. Ingredients listed together become one entry each:
 "Pfeffer, Salz" is two, and "2-3 Mettwürstchen und/oder Maggi" is "2-3 Mettwürstchen (optional)"
 and "Maggi (optional)".
+`group`: leave it empty unless the dish has separately prepared parts, such as dough and filling.
+Headings like the dish itself or "Würzen" are not parts. If you use groups, every ingredient gets
+one, none is left without.
 
 What you always fill in for every recipe, even if the source has none (never leave them empty):
+- title: the name of the dish. Keep the one the source has.
 - description: one or two plain sentences saying what the dish is. Keep one the source already has.
 - tags: 2 to 5 short tags for finding it again, such as course, main ingredient or diet. Claim a diet
   (vegetarisch, vegan) only if the source says so or the listed ingredients clearly allow it.
@@ -77,7 +83,7 @@ class LlmIngredient(BaseModel):
 
 class LlmRecipe(BaseModel):
     is_recipe: bool
-    title: str = ""
+    title: str  # required: optional, the model sometimes leaves it out and the recipe is rejected
     description: str | None = None
     servings: int | None = None
     prep_min: int | None = None

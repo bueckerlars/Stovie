@@ -43,7 +43,9 @@ def test_maps_and_clamps_the_answer():
     assert [i.raw_text for i in draft.ingredients] == ["200 g Mehl"]
 
 
-@pytest.mark.parametrize("output", [{"is_recipe": False}, {"is_recipe": True, "title": "ohne Zutaten"}])
+@pytest.mark.parametrize(
+    "output", [{"is_recipe": False, "title": ""}, {"is_recipe": True, "title": "ohne Zutaten"}]
+)
 def test_no_recipe(output):
     with pytest.raises(NoRecipeFound):
         LlmExtractor(answering(**output), Clock()).extract("text", uuid4(), [])
