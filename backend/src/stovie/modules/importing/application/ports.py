@@ -9,7 +9,8 @@ from uuid import UUID
 from stovie.modules.recipes.api import RecipeDraft
 from stovie.platform.kernel.errors import ValidationFailed
 
-MAX_TEXT_CHARS = 20_000  # most text a TextExtractor takes
+MAX_TEXT_CHARS = 20_000  # most text a ModelExtractor takes
+MAX_IMPORT_IMAGES = 10  # pages of one recipe (SPEC 8.1)
 
 
 class ImportFailed(ValidationFailed):
@@ -31,7 +32,7 @@ class ExtractionFailed(ImportFailed):
     title = "Extraction failed"
 
     def __init__(self) -> None:
-        super().__init__("Die KI konnte den Text nicht verarbeiten. Bitte versuche es später erneut.")
+        super().__init__("Die KI konnte die Eingabe nicht verarbeiten. Bitte versuche es später erneut.")
 
 
 class FetchFailed(ImportFailed):
@@ -83,8 +84,11 @@ class RecipeExtractor(Protocol):
         """Raises NoRecipeFound."""
 
 
-class TextExtractor(Protocol):
-    """Extension point (ADR-0021): free text to draft, provided by the `ai` module."""
+class ModelExtractor(Protocol):
+    """Extension point (ADR-0021): free text or images to draft, provided by the `ai` module."""
 
     def extract(self, text: str, user_id: UUID) -> RecipeDraft:
         """Raises NoRecipeFound, ExtractionFailed or RateLimitedError."""
+
+    def extract_images(self, images: list[bytes], user_id: UUID) -> RecipeDraft:
+        """WebP pages of one recipe, in order. Raises like `extract`."""

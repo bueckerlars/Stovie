@@ -14,7 +14,7 @@
   import { Textarea } from '$lib/components/ui/textarea';
   import { moveItem } from '$lib/utils/move';
   import { newId, type StepRow } from './form-model';
-  import { downscale } from './image-resize';
+  import { downscale } from '$lib/utils/image-resize';
 
   type Props = { steps: StepRow[] };
 

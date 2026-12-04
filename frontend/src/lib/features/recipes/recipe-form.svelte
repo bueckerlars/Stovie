@@ -27,7 +27,7 @@
     type FormValues,
     type ImageItem
   } from './form-model';
-  import { downscale } from './image-resize';
+  import { downscale } from '$lib/utils/image-resize';
   import ImageManager from './image-manager.svelte';
   import IngredientEditor from './ingredient-editor.svelte';
   import StepEditor from './step-editor.svelte';
@@ -318,7 +318,8 @@
               .ingredients.length} Zutaten, {handedOver.draft.steps.length} Schritte{handedOver.image_url
               ? ' und das Bild'
               : ''} wurden übernommen. Bitte prüfen und speichern.
-            {#if handedOver.draft.origin === 'import_text'}Die KI kann sich dabei irren.{/if}
+            {#if ['import_text', 'import_image'].includes(handedOver.draft.origin ?? '')}Die KI kann
+              sich dabei irren.{/if}
           </Alert>
           {#if handedOver.duplicate_of}
             <Alert tone="butter">

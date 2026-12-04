@@ -45,16 +45,16 @@ All settings are environment variables in `.env`, see [.env.example](../.env.exa
 
 ## AI (optional)
 
-Without configuration Stovie makes no AI calls. To import recipes from pasted text, and from links whose page has no structured recipe data, set a model and its key in `.env`, then `docker compose up -d`:
+Without configuration Stovie makes no AI calls. To import recipes from pasted text, photos or screenshots, and from links whose page has no structured recipe data, set a model and its key in `.env`, then `docker compose up -d`:
 
 ```sh
 MODEL_SPECIFICATION=["<provider>/<model>"]
 PROVIDER_API_KEY__<PROVIDER>=...
 ```
 
-Providers: `google`, `openai`, `anthropic`, `deepseek`, `openrouter`, and `ollama` (set `PROVIDER_BASE_URL__OLLAMA`, no key). Model names are only checked on first use.
+Providers: `google`, `openai`, `anthropic`, `deepseek`, `openrouter`, and `ollama` (set `PROVIDER_BASE_URL__OLLAMA`, no key). Model names are only checked on first use. Photo import needs a model that reads images; this is not checked at startup.
 
-What leaves your server: the pasted text, or the visible text of such a page, goes to the configured provider. This costs money with cloud providers; each user is limited to 20 AI imports per hour.
+What leaves your server: the pasted text, the uploaded images (re-encoded, without EXIF data), or the visible text of such a page, goes to the configured provider. This costs money with cloud providers; each user is limited to 20 AI imports per hour.
 
 ## Reverse proxy
 

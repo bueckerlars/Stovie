@@ -1,4 +1,4 @@
-"""HTTP adapter: POST /import/url, /import/text and /import/save."""
+"""HTTP adapter: POST /import/url, /import/text, /import/images and /import/save."""
 
 from __future__ import annotations
 
@@ -6,12 +6,12 @@ from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
 from stovie.modules.identity.api import CurrentActor
-from stovie.modules.importing.application.ports import MAX_TEXT_CHARS
-from stovie.modules.importing.application.use_cases import ImportPreview, ImportService
+from stovie.modules.importing.application.ports import MAX_IMPORT_IMAGES, MAX_TEXT_CHARS
+from stovie.modules.importing.application.use_cases import MAX_IMAGE_BYTES, ImportPreview, ImportService
 from stovie.modules.recipes.api import IngredientInput, RecipeDraft
 from stovie.platform.http.app import get_container
 from stovie.platform.kernel.container import Container
@@ -146,6 +146,14 @@ def build_router() -> APIRouter:
     @router.post("/text")
     def import_text(body: ImportTextIn, svc: Svc, actor: CurrentActor) -> ImportUrlOut:
         return _out(svc.preview_text(body.text, actor))
+
+    @router.post("/images")
+    def import_images(
+        actor: CurrentActor, svc: Svc, files: Annotated[list[UploadFile], File()]
+    ) -> ImportUrlOut:
+        # One more than allowed is enough to reject; never more than the limit per file into memory.
+        data = [f.file.read(MAX_IMAGE_BYTES + 1) for f in files[: MAX_IMPORT_IMAGES + 1]]
+        return _out(svc.preview_images(data, actor))
 
     @router.post("/save", status_code=201)
     def save(body: SaveIn, svc: Svc, actor: CurrentActor) -> SaveOut:

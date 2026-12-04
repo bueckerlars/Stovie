@@ -23,12 +23,12 @@ class AiModule:
         # Imported here so an instance without AI does not pay for the SDKs in memory.
         from pydantic_ai.models import Model
 
-        from stovie.modules.ai.adapters.outbound.extractor import LlmTextExtractor
+        from stovie.modules.ai.adapters.outbound.extractor import LlmExtractor
         from stovie.modules.ai.adapters.outbound.registry import build_model
 
         model = build_model(ai.model_specification, ai.provider_api_key, ai.provider_base_url)
         container.provide(Model, model)
-        container.get(ImportService).text_extractor = LlmTextExtractor(model, container.clock)
+        container.get(ImportService).model_extractor = LlmExtractor(model, container.clock)
 
     def routers(self) -> list[APIRouter]:
         return []
@@ -40,4 +40,4 @@ class AiModule:
         return []
 
     def capabilities(self, settings: Any) -> dict[str, bool]:
-        return {"ai.import_text": bool(settings.ai.model_specification)}
+        return {"ai.import_text": bool(settings.ai.model_specification)}  # covers images too

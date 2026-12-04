@@ -37,6 +37,7 @@ __all__ = [
     "add_image_from_bytes",
     "create_recipe",
     "find_by_source_url",
+    "process_image",
 ]
 
 # The module's service, set by RecipesModule.register (one app per process; the last registration wins).
@@ -62,3 +63,8 @@ def add_image_from_bytes(recipe_id: UUID, data: bytes, actor: Actor) -> UUID:
 def find_by_source_url(url: str, actor: Actor) -> UUID | None:
     """Only recipes the actor may read count."""
     return _svc().find_by_source_url(url, actor)
+
+
+def process_image(data: bytes) -> bytes:
+    """Validates and re-encodes to WebP like an upload, without storing. Raises ValidationFailed."""
+    return _svc().process_image(data)

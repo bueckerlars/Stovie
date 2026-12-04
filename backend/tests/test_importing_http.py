@@ -140,11 +140,15 @@ class FakeTextExtractor:
             title="Pfannkuchen", ingredients=[IngredientInput(raw_text="200 g Mehl", group="Teig")]
         )
 
+    def extract_images(self, images, user_id):
+        self.images = images
+        return self.extract("images", user_id)
+
 
 def ai(env) -> FakeTextExtractor:
     a, _ = env
     fake = FakeTextExtractor()
-    a.c.app.state.container.get(ImportService).text_extractor = fake
+    a.c.app.state.container.get(ImportService).model_extractor = fake
     return fake
 
 
@@ -182,3 +186,25 @@ def test_link_falls_back_to_the_model(env):
     fake.found = False
     r = a.post("/import/url", {"url": "https://koch.example/none"})
     assert r.json()["detail"].startswith("Auf dieser Seite")
+
+
+def test_image_import(env):
+    a, _ = env
+    csrf = {"X-CSRF-Token": a.c.cookies.get("csrf"), "Origin": "http://testserver"}
+
+    def upload(*files):
+        parts = [("files", (f"{n}.png", data, "image/png")) for n, data in enumerate(files)]
+        return a.c.post("/api/v1/import/images", files=parts, headers=csrf)
+
+    assert upload(png()).status_code == 404  # no model
+    fake = ai(env)
+    r = upload(png(), png())
+    assert r.status_code == 200, r.text
+    d = r.json()["draft"]
+    assert d["origin"] == "import_image" and d["ingredients"][0]["name"] == "Mehl"
+    assert len(fake.images) == 2 and all(i[8:12] == b"WEBP" for i in fake.images)  # re-encoded
+    rid = a.post("/import/save", {"draft": d, "image_url": None}).json()["id"]
+    assert a.get(f"/recipes/{rid}").json()["origin"] == "import_image"
+    assert upload(b"%PDF-1.4").json()["code"] == "image_type_unsupported"
+    assert upload(*[png()] * 11).status_code == 422
+    assert len(fake.seen) == 1  # rejected uploads never reach the model

@@ -2,9 +2,9 @@
 import account from './account/manifest';
 import auth from './auth/manifest';
 import importing from './importing/manifest';
-import textImporting from './importing/text-manifest';
+import aiImporting from './importing/ai-manifest';
 import recipes from './recipes/manifest';
 import sharing from './sharing/manifest';
 import type { Feature } from './registry';
 
-export const features: Feature[] = [recipes, account, auth, importing, textImporting, sharing];
+export const features: Feature[] = [recipes, account, auth, importing, aiImporting, sharing];

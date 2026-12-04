@@ -30,8 +30,8 @@ The UI is German first and built to be translatable.
 |---|---|---|
 | **0.1.0** (MVP) | Recipe app | Auth and users, create and manage recipes, images, tags, full-text search, portion scaling, cook view, link import via JSON-LD, export, health service |
 | 0.2.0 | MCP | MCP server with per-token permissions and a per-user limit set by the admin |
-| 0.3.0 | AI, stage 1 | Model configuration, import from pasted text, AI fallback for links |
-| later | AI, further stages | Screenshot, photo, handwriting and PDF import, sharing from the phone, ingredient catalogue, "What can I cook?", recipe generation ([ADR-0021](docs/adr/0021-ai-release-stages.md)) |
+| 0.3.0 | AI, stage 1 | Model configuration, import from pasted text, photos and screenshots, AI fallback for links |
+| later | AI, further stages | PDF import, sharing from the phone, ingredient catalogue, "What can I cook?", recipe generation ([ADR-0021](docs/adr/0021-ai-release-stages.md)) |
 | 0.4.0 | Playground | Cook logs, new versions from logs, diff, timeline, AI review |
 | 0.5.0 | Shopping | Shopping lists and Bring! integration |
 

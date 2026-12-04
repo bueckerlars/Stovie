@@ -301,6 +301,9 @@ class RecipeService:
 
     # --- images -----------------------------------------------------------------------------------
 
+    def process_image(self, data: bytes) -> bytes:
+        return self._images.process(data).data
+
     def add_image(self, recipe_id: UUID, data: bytes, actor: Actor) -> RecipeImage:
         with self._uow() as uow:
             view = owned(uow, recipe_id, actor)  # before anything about the payload is revealed

@@ -8,7 +8,7 @@ from pydantic_ai.models.function import FunctionModel
 
 from stovie.bootstrap.container import build
 from stovie.bootstrap.settings import AiSettings
-from stovie.modules.ai.adapters.outbound.extractor import CALLS_PER_HOUR, MAX_TEXT_CHARS, LlmTextExtractor
+from stovie.modules.ai.adapters.outbound.extractor import CALLS_PER_HOUR, MAX_TEXT_CHARS, LlmExtractor
 from stovie.modules.importing.api import ExtractionFailed, ImportService, NoRecipeFound
 from stovie.platform.kernel.errors import RateLimitedError, ValidationFailed
 
@@ -36,7 +36,7 @@ GOOD = {
 
 
 def test_maps_and_clamps_the_answer():
-    x = LlmTextExtractor(answering(**GOOD), Clock())
+    x = LlmExtractor(answering(**GOOD), Clock())
     for _ in range(2):  # the shared event loop survives repeated calls
         draft = x.extract("text", uuid4())
     assert len(draft.title) == 200 and draft.servings is None
@@ -46,7 +46,7 @@ def test_maps_and_clamps_the_answer():
 @pytest.mark.parametrize("output", [{"is_recipe": False}, {"is_recipe": True, "title": "ohne Zutaten"}])
 def test_no_recipe(output):
     with pytest.raises(NoRecipeFound):
-        LlmTextExtractor(answering(**output), Clock()).extract("text", uuid4())
+        LlmExtractor(answering(**output), Clock()).extract("text", uuid4())
 
 
 def test_model_error_is_reported_without_details():
@@ -54,13 +54,13 @@ def test_model_error_is_reported_without_details():
         raise ModelHTTPError(500, "m", "secret input")
 
     with pytest.raises(ExtractionFailed) as e:
-        LlmTextExtractor(FunctionModel(fail), Clock()).extract("text", uuid4())
+        LlmExtractor(FunctionModel(fail), Clock()).extract("text", uuid4())
     assert "secret" not in e.value.detail
 
 
 def test_limits():
     clock, user = Clock(), uuid4()
-    x = LlmTextExtractor(answering(**GOOD), clock)
+    x = LlmExtractor(answering(**GOOD), clock)
     with pytest.raises(ValidationFailed):
         x.extract("a" * (MAX_TEXT_CHARS + 1), user)
     for _ in range(CALLS_PER_HOUR):
@@ -74,6 +74,17 @@ def test_limits():
 
 def test_wired_into_importing_only_with_a_model(settings):
     settings.ai = AiSettings(_env_file=None)
-    assert build(settings).container.get(ImportService).text_extractor is None
+    assert build(settings).container.get(ImportService).model_extractor is None
     settings.ai = AiSettings(_env_file=None, model_specification=["gpt-x"], provider_api_key={"openai": "k"})
-    assert isinstance(build(settings).container.get(ImportService).text_extractor, LlmTextExtractor)
+    assert isinstance(build(settings).container.get(ImportService).model_extractor, LlmExtractor)
+
+
+def test_images_reach_the_model_as_binary_content():
+    seen = []
+
+    def reply(messages, info):
+        seen.extend(messages[0].parts[-1].content)
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, GOOD)])
+
+    LlmExtractor(FunctionModel(reply), Clock()).extract_images([b"a", b"b"], uuid4())
+    assert [(c.data, c.media_type) for c in seen] == [(b"a", "image/webp"), (b"b", "image/webp")]

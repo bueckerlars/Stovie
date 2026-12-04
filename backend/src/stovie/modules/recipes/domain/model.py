@@ -20,6 +20,7 @@ class Origin(StrEnum):
     MANUAL = "manual"
     IMPORT_URL = "import_url"
     IMPORT_TEXT = "import_text"
+    IMPORT_IMAGE = "import_image"
 
 
 class Visibility(StrEnum):
