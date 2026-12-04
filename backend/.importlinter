@@ -106,11 +106,12 @@ layers =
     stovie.modules.recipes.domain
 
 # Rule 2: import direction between modules, imports point down only.
-# (add ai, discovery, ... above importing with their release.)
+# (add discovery, ... above ai with their release.)
 [importlinter:contract:module-direction]
 name = module import direction
 type = layers
 layers =
+    stovie.modules.ai
     stovie.modules.mcp_server
     stovie.modules.importing
     stovie.modules.recipes
@@ -233,3 +234,29 @@ forbidden_modules =
     stovie.modules.importing.application
     stovie.modules.importing.adapters
     stovie.modules.importing.module
+
+# Rule 1: ai sees only other modules' api and events.
+[importlinter:contract:ai-boundary]
+name = ai uses only other modules' api and events
+type = forbidden
+source_modules = stovie.modules.ai
+allow_indirect_imports = True
+forbidden_modules =
+    stovie.modules.identity.domain
+    stovie.modules.identity.application
+    stovie.modules.identity.adapters
+    stovie.modules.identity.module
+    stovie.modules.ingredients.domain
+    stovie.modules.ingredients.application
+    stovie.modules.ingredients.adapters
+    stovie.modules.ingredients.module
+    stovie.modules.recipes.domain
+    stovie.modules.recipes.application
+    stovie.modules.recipes.adapters
+    stovie.modules.recipes.module
+    stovie.modules.importing.domain
+    stovie.modules.importing.application
+    stovie.modules.importing.adapters
+    stovie.modules.importing.module
+    stovie.modules.mcp_server.adapters
+    stovie.modules.mcp_server.module

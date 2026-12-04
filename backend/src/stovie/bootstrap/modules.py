@@ -1,5 +1,6 @@
 """The fixed module list. Add a module here (dependencies may be listed in any order)."""
 
+from stovie.modules.ai.module import AiModule
 from stovie.modules.identity.module import IdentityModule
 from stovie.modules.importing.module import ImportingModule
 from stovie.modules.ingredients.module import module as ingredients_module
@@ -13,4 +14,5 @@ MODULES: list[Module] = [
     RecipesModule(),
     ImportingModule(),
     McpModule(),
+    AiModule(),
 ]

@@ -17,6 +17,7 @@ from stovie.bootstrap.settings import Settings
 from stovie.modules.mcp_server.adapters.inbound.endpoint import McpEndpoint
 from stovie.modules.mcp_server.module import McpModule
 from stovie.platform.http.app import create_app
+from stovie.platform.kernel.errors import ModuleConfigError
 from stovie.platform.persistence.alembic_setup import upgrade_to_head
 
 log = structlog.get_logger()
@@ -51,7 +52,11 @@ def main() -> None:
         raise SystemExit(f"Invalid configuration: {fields}") from None
     configure_logging(dev=settings.app_env == "dev")
     # proxy_headers off: /internal/ping must see the real peer address
-    uvicorn.run(create_api_app(settings), host=settings.host, port=settings.port, proxy_headers=False)
+    try:
+        app = create_api_app(settings)
+    except ModuleConfigError as exc:
+        raise SystemExit(f"Invalid configuration: {exc}") from None
+    uvicorn.run(app, host=settings.host, port=settings.port, proxy_headers=False)
 
 
 if __name__ == "__main__":

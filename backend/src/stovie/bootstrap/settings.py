@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -17,6 +18,31 @@ def _csv(value: object) -> object:
     return value
 
 
+class AiSettings(BaseSettings):
+    """Own class: only here does `__` nest (PROVIDER_API_KEY__GOOGLE -> provider_api_key["google"])."""
+
+    model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore", env_nested_delimiter="__")
+
+    model_specification: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    provider_api_key: dict[str, SecretStr] = Field(default_factory=dict)
+    provider_base_url: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("model_specification", mode="before")
+    @classmethod
+    def _parse(cls, v: object) -> object:
+        if not isinstance(v, str):
+            return v
+        try:
+            return json.loads(v) if v.strip() else []
+        except json.JSONDecodeError:
+            raise ValueError('MODEL_SPECIFICATION must be a JSON list, e.g. ["openai/<model>"]') from None
+
+    @field_validator("provider_api_key", "provider_base_url", mode="before")
+    @classmethod
+    def _lower(cls, v: object) -> object:
+        return {k.lower(): x for k, x in v.items()} if isinstance(v, dict) else v
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore", populate_by_name=True)
 
@@ -32,6 +58,7 @@ class Settings(BaseSettings):
     importing_allowed_internal_hosts: Annotated[list[str], NoDecode] = Field(
         default_factory=list, validation_alias="STOVIE_IMPORTING__ALLOWED_INTERNAL_HOSTS"
     )
+    ai: AiSettings = Field(default_factory=AiSettings)
     data_dir: Path = Field(Path(defaults.DATA_DIR), validation_alias="APP_DATA_DIR")
     frontend_dir: Path | None = Field(_REPO_ROOT / "frontend" / "build", validation_alias="APP_FRONTEND_DIR")
     host: str = Field("127.0.0.1", validation_alias="APP_HOST")  # the container image sets 0.0.0.0
