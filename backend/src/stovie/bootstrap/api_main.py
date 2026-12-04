@@ -14,6 +14,7 @@ from stovie import __version__
 from stovie.bootstrap.container import build
 from stovie.bootstrap.logging_setup import configure_logging
 from stovie.bootstrap.settings import Settings
+from stovie.bootstrap.telemetry import configure_telemetry
 from stovie.modules.mcp_server.adapters.inbound.endpoint import McpEndpoint
 from stovie.modules.mcp_server.module import McpModule
 from stovie.platform.http.app import create_app
@@ -52,6 +53,8 @@ def main() -> None:
         raise SystemExit(f"Invalid configuration: {fields}") from None
     configure_logging(dev=settings.app_env == "dev")
     # proxy_headers off: /internal/ping must see the real peer address
+    if settings.ai.model_specification and settings.ai.logfire_token:
+        configure_telemetry(settings.ai.logfire_token)
     try:
         app = create_api_app(settings)
     except ModuleConfigError as exc:

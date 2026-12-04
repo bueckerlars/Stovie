@@ -43,6 +43,19 @@ The container runs as a non-root user with a read-only root filesystem. Database
 
 All settings are environment variables in `.env`, see [.env.example](../.env.example). Required: `APP_SECRET_KEY` (32+ characters; the app refuses to start otherwise) and, in practice, `APP_BASE_URL`. The secret is currently only length-checked at startup and nothing is signed or encrypted with it, so changing it does not log anyone out (sessions are opaque tokens stored in the database); keep it stable anyway, later releases may use it.
 
+## AI (optional)
+
+Without configuration Stovie makes no AI calls. To import recipes from pasted text, and from links whose page has no structured recipe data, set a model and its key in `.env`, then `docker compose up -d`:
+
+```sh
+MODEL_SPECIFICATION=["<provider>/<model>"]
+PROVIDER_API_KEY__<PROVIDER>=...
+```
+
+Providers: `google`, `openai`, `anthropic`, `deepseek`, `openrouter`, and `ollama` (set `PROVIDER_BASE_URL__OLLAMA`, no key). Model names are only checked on first use.
+
+What leaves your server: the pasted text, or the visible text of such a page, goes to the configured provider. This costs money with cloud providers; each user is limited to 20 AI imports per hour.
+
 ## Reverse proxy
 
 - Proxy to port 8000 and forward `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`.

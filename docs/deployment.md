@@ -51,6 +51,10 @@ Environment variables, usually in `.env` (template: [.env.example](../.env.examp
 | `TRUSTED_PROXIES` | empty | Comma-separated addresses or networks of reverse proxies. Only then is `X-Forwarded-For` used for the client IP (rate limits, audit log, sessions list). Empty means the direct peer is the client. |
 | `STOVIE_MODULES__DISABLED` | empty | Comma-separated module names to switch off. |
 | `STOVIE_IMPORTING__ALLOWED_INTERNAL_HOSTS` | empty | Hosts the link import may fetch although they resolve to private addresses. Everything else private stays blocked. |
+| `MODEL_SPECIFICATION` | empty | JSON list of `provider/model` entries, first is primary, the rest are fallbacks. Empty: no AI. A bad entry stops the start with a message. See [installation.md](installation.md#ai-optional). |
+| `PROVIDER_API_KEY__<PROVIDER>` | empty | API key per provider named in the list. |
+| `PROVIDER_BASE_URL__<PROVIDER>` | empty | Other endpoint (proxy); required for `ollama`. |
+| `LOGFIRE_TOKEN` | empty | Sends model call traces (tokens, cost, user id, no prompts or answers) to Pydantic Logfire. |
 | `APP_DATA_DIR` | `/data` (image) | Where the database and media live. |
 | `APP_HOST`, `APP_PORT` | `0.0.0.0`, `8000` (image) | API listen address. |
 | `HEALTH_HOST`, `HEALTH_PORT` | `0.0.0.0`, `8081` (image) | Health service listen address. |

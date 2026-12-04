@@ -10,8 +10,8 @@ One deployment, split into domain modules. Each module is its own hexagon:
 ```
 backend/src/stovie/
 ├── platform/    # technical core: kernel, http, persistence, health, storage (jobs from 0.3.0)
-├── modules/     # identity, ingredients, recipes, importing  (0.1.0), mcp_server (0.2.0)
-│                # ai, discovery (0.3.0), playground (0.4.0), shopping (0.5.0)
+├── modules/     # identity, ingredients, recipes, importing  (0.1.0), mcp_server (0.2.0), ai (0.3.0)
+│                # discovery (later AI stage), playground (0.4.0), shopping (0.5.0)
 └── bootstrap/   # composition root
 ```
 

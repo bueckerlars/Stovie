@@ -26,6 +26,7 @@ class AiSettings(BaseSettings):
     model_specification: Annotated[list[str], NoDecode] = Field(default_factory=list)
     provider_api_key: dict[str, SecretStr] = Field(default_factory=dict)
     provider_base_url: dict[str, str] = Field(default_factory=dict)
+    logfire_token: SecretStr | None = None
 
     @field_validator("model_specification", mode="before")
     @classmethod

@@ -18,6 +18,7 @@ dependencies = [
   "python-multipart",
   "mcp>=1.20,<2",
   "pydantic-ai-slim[anthropic,google,openai]>=2.78.0",
+  "logfire>=6.1.0",
 ]
 
 [dependency-groups]

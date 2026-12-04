@@ -8,6 +8,7 @@ from collections import deque
 from datetime import datetime, timedelta
 from uuid import UUID
 
+import logfire_api
 import structlog
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent
@@ -110,13 +111,20 @@ class LlmTextExtractor:
             model_settings={"timeout": TIMEOUT_S, "max_tokens": 8000},
             usage_limits=UsageLimits(request_limit=3),
         )
-        future = asyncio.run_coroutine_threadsafe(asyncio.wait_for(run, TIMEOUT_S), self._loop)
-        try:
-            found = future.result().output
-        except Exception as e:
-            # Type and status only: messages can quote the input.
-            log.warning("llm_extract_failed", error=type(e).__name__, status=getattr(e, "status_code", None))
-            raise ExtractionFailed from e
+        # The span is a no-op without Logfire; the coroutine inherits this thread's context. Errors are
+        # handled inside it: a span records an escaping exception, whose message can quote the input.
+        with logfire_api.span("llm", use_case="import.text", user_id=str(user_id)):
+            future = asyncio.run_coroutine_threadsafe(asyncio.wait_for(run, TIMEOUT_S), self._loop)
+            try:
+                found, error = future.result().output, None
+            except Exception as e:
+                found, error = None, e
+        if found is None:
+            # Type and status only.
+            log.warning(
+                "llm_extract_failed", error=type(error).__name__, status=getattr(error, "status_code", None)
+            )
+            raise ExtractionFailed from error
         draft = _to_draft(found)
         if not found.is_recipe or not draft.title or not draft.ingredients:
             raise NoRecipeFound("In diesem Text wurde kein Rezept erkannt.")

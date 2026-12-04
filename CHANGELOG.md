@@ -4,6 +4,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- Optional AI, off unless `MODEL_SPECIFICATION` is set (Google, OpenAI, Anthropic, DeepSeek, OpenRouter, Ollama).
+- Import a recipe from pasted text and review it before saving.
+- The link import lets the model read pages without structured recipe data. Their text is sent to the configured provider.
+- Optional Logfire tracing of model calls, without prompts or answers.
+
 ## [0.2.3] - 2026-12-04
 
 ### Fixed

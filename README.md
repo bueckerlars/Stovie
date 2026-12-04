@@ -18,7 +18,7 @@ Stovie is a self-hosted recipe hub for one household. Recipes are not static ent
 
 - **One responsive web app** for desktop and phone. No native apps.
 - **Self-hosted first:** one `docker compose up`, data stays local (SQLite and images in a volume).
-- **AI is optional:** the app works fully as a recipe collection without an LLM. 0.1.0 contains no AI at all.
+- **AI is optional:** the app works fully as a recipe collection without an LLM. AI is off until a model is configured.
 - **Provider-agnostic:** models are chosen by configuration.
 - **Open formats:** import and export as schema.org/Recipe (JSON-LD), plus Markdown export.
 
@@ -30,7 +30,8 @@ The UI is German first and built to be translatable.
 |---|---|---|
 | **0.1.0** (MVP) | Recipe app | Auth and users, create and manage recipes, images, tags, full-text search, portion scaling, cook view, link import via JSON-LD, export, health service |
 | 0.2.0 | MCP | MCP server with per-token permissions and a per-user limit set by the admin |
-| 0.3.0 | AI | AI import (web, screenshot, photo, handwriting, text, PDF), sharing from the phone, ingredient catalogue, "What can I cook?", recipe generation |
+| 0.3.0 | AI, stage 1 | Model configuration, import from pasted text, AI fallback for links |
+| later | AI, further stages | Screenshot, photo, handwriting and PDF import, sharing from the phone, ingredient catalogue, "What can I cook?", recipe generation ([ADR-0021](docs/adr/0021-ai-release-stages.md)) |
 | 0.4.0 | Playground | Cook logs, new versions from logs, diff, timeline, AI review |
 | 0.5.0 | Shopping | Shopping lists and Bring! integration |
 

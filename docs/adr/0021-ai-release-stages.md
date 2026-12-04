@@ -1,6 +1,6 @@
 # ADR-0021: AI release in stages
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-04
 
 ## Decision

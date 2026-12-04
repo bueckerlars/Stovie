@@ -1,6 +1,8 @@
 # Stovie – Projekt-Spec (High-Level)
 
-> Projektname: **Stovie** · Status: Entwurf v0.9 · Stand: 03.12.2026
+> Projektname: **Stovie** · Status: Entwurf v0.10 · Stand: 04.12.2026
+>
+> **Änderung in v0.10:** Das KI-Release wird in Etappen geliefert (ADR-0021). **0.3.0 ist Etappe 1:** ModelRegistry, Text-Import und KI-Fallback beim Link-Import, noch synchron ohne Worker und `ImportJob`, ohne Aufbewahrung des Originaltexts und ohne `AIRun`. Alles Weitere, das unten mit „0.3.0“ markiert ist, folgt in späteren Etappen; deren Versionsnummern sind offen. PWA-Offline-Lesen gehört nicht mehr zu dieser Reihe.
 >
 > **Änderung in v0.9:** Neues Release **0.2.0 MCP** (3.8, ADR-0020). Alle späteren Releases rücken um eine Nummer nach hinten. Die Notizen zu v0.7 und v0.8 nennen noch die alten Nummern.
 >
