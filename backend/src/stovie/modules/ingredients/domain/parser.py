@@ -110,6 +110,11 @@ def parse_line(text: str) -> ParsedIngredient:
     return ParsedIngredient(raw, qty, qty_max, unit, rest.strip(), note)
 
 
+def canonical_unit(unit: str) -> str:
+    """ "Esslöffel" -> "EL"; unknown units stay as given."""
+    return UNITS.get(unit.strip().rstrip(".").lower(), unit.strip())
+
+
 def split_listing(line: str) -> list[str]:
     """ "Pfeffer, Salz" is two ingredients, "Petersilie, gehackt" one: only a line without any digit
     whose comma parts are all single capitalised words is a list."""

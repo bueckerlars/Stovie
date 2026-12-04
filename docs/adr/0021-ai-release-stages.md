@@ -16,4 +16,5 @@
 - Stage 1 does not keep the original text of an import; stage 2 stores it as a `SourceAsset`.
 - Amendment 2026-12-04: photo and screenshot import was pulled out of stage 2 and ships synchronously with 0.3.0. The images are not kept. Worker, jobs, PDF, `SourceAsset`, the model capability table and the review beside the original stay in stage 2.
 - Amendment 2026-12-04: the model does not transcribe (spec 3.2). It writes the recipe anew, with self-contained steps, and must not add ingredients or change quantities. The source is not kept until stage 2, so the user checks the result before saving.
+- Amendment 2026-12-04: photo import takes two model calls: read the images, then understand and write the recipe (with the images, to check the transcript). Text and link import only need the second. The model returns ingredients already split into quantity, unit, name and note; they are not parsed again.
 - Plan for stage 1: [plan-ai-stage-1.md](../plan-ai-stage-1.md).

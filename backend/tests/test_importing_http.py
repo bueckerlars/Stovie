@@ -1,4 +1,5 @@
 import io
+from decimal import Decimal
 
 import pytest
 from PIL import Image
@@ -131,6 +132,7 @@ class FakeTextExtractor:
     def __init__(self):
         self.seen: list[str] = []
         self.found = True
+        self.extra: list[IngredientInput] = []
 
     def extract(self, text, user_id, known_tags):
         self.known_tags = known_tags
@@ -140,7 +142,7 @@ class FakeTextExtractor:
         return RecipeDraft(
             title="Pfannkuchen",
             tags=["süß", "frühstück"],
-            ingredients=[IngredientInput(raw_text="200 g Mehl", group="Teig")],
+            ingredients=[IngredientInput(raw_text="200 g Mehl", group="Teig"), *self.extra],
         )
 
     def extract_images(self, images, user_id, known_tags):
@@ -171,6 +173,20 @@ def test_text_import_keeps_its_origin(env):
     forged = a.post("/import/save", {"draft": d | {"origin": "manual"}, "image_url": None}).json()["id"]
     assert a.get(f"/recipes/{forged}").json()["origin"] == "import_url"
     assert a.post("/import/text", {"text": "x" * 20_001}).status_code == 422
+
+
+def test_ingredients_already_in_parts_are_not_parsed_again(env):
+    a, _ = env
+    ai(env).extra = [
+        IngredientInput("1 Dose Linsen (groß)", Decimal(1), unit="dose", name="Linsen", note="groß"),
+        IngredientInput("Pfeffer, Salz", name="Pfeffer, Salz"),
+    ]
+    got = a.post("/import/text", {"text": "x"}).json()["draft"]["ingredients"][1:]
+    assert [(i["unit"], i["name"], i["note"]) for i in got] == [
+        ("Dose", "Linsen", "groß"),
+        (None, "Pfeffer", None),
+        (None, "Salz", None),
+    ]
 
 
 def test_link_falls_back_to_the_model(env):

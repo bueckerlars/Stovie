@@ -20,7 +20,12 @@ class Clock:
         return self.t
 
 
+NO_NUMBERS = {"servings": 0, "prep_min": 0, "cook_min": 0}
+
+
 def answering(**output):
+    output = NO_NUMBERS | output
+
     def reply(_, info):
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, output)])
 
@@ -31,7 +36,9 @@ GOOD = {
     "is_recipe": True,
     "title": "T" * 300,
     "servings": -1,
-    "ingredients": [{"text": " 200 g Mehl "}, {"text": " "}],
+    "prep_min": 5,
+    "cook_min": 0,
+    "ingredients": [{"name": " Mehl ", "quantity": 200.0, "unit": "g"}, {"name": " "}],
 }
 
 
@@ -40,7 +47,7 @@ def test_maps_and_clamps_the_answer():
     for _ in range(2):  # the shared event loop survives repeated calls
         draft = x.extract("text", uuid4(), [])
     assert len(draft.title) == 200 and draft.servings is None
-    assert [i.raw_text for i in draft.ingredients] == ["200 g Mehl"]
+    assert [(i.raw_text, i.name, i.quantity) for i in draft.ingredients] == [("200 g Mehl", "Mehl", 200)]
 
 
 @pytest.mark.parametrize(
@@ -81,13 +88,22 @@ def test_wired_into_importing_only_with_a_model(settings):
     assert isinstance(build(settings).container.get(ImportService).model_extractor, LlmExtractor)
 
 
-def test_images_reach_the_model_as_binary_content():
+def test_images_are_read_first_and_then_written():
     seen = []
 
     def reply(messages, info):
-        seen.extend(messages[0].parts[-1].content)
-        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, GOOD)])
+        seen.append(messages[0].parts[-1].content)
+        source = {"is_recipe": True, "text": "200 g Mehl"}
+        return ModelResponse(
+            parts=[ToolCallPart(info.output_tools[0].name, source if len(seen) == 1 else GOOD)]
+        )
 
     LlmExtractor(FunctionModel(reply), Clock()).extract_images([b"a", b"b"], uuid4(), ["Suppe"])
-    assert seen.pop() == "Existing tags: Suppe"
-    assert [(c.data, c.media_type) for c in seen] == [(b"a", "image/webp"), (b"b", "image/webp")]
+    images, written = seen
+    assert [(c.data, c.media_type) for c in images] == [(b"a", "image/webp"), (b"b", "image/webp")]
+    assert written == [*images, "200 g Mehl", "Existing tags: Suppe"]
+
+
+def test_images_without_a_recipe_stop_after_reading():
+    with pytest.raises(NoRecipeFound):
+        LlmExtractor(answering(is_recipe=False, text=""), Clock()).extract_images([b"a"], uuid4(), [])

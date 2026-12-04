@@ -9,6 +9,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 - Optional AI, off unless `MODEL_SPECIFICATION` is set (Google, OpenAI, Anthropic, DeepSeek, OpenRouter, Ollama).
 - Import a recipe from pasted text and review it before saving.
 - Import a recipe from photos or screenshots (up to 10 pages, JPEG, PNG or WebP). Needs a model that reads images.
+- Photo import reads the images first and then writes the recipe, which costs two model calls.
 - AI imports are written anew as a tidy recipe with complete steps instead of copying the source. Check them before saving.
 - AI imports always come with a short description and a few tags, and reuse existing tags. Missing servings and times are estimated.
 - The tag field suggests existing tags while you type, instead of a dropdown.

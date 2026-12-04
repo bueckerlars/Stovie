@@ -91,13 +91,19 @@ class ImportService:
             raise NoRecipeFound from None  # the message about the page, not about "this text"
 
     def _parsed(self, draft: RecipeDraft, actor: Actor) -> RecipeDraft:
-        raw = [(line, i.group) for i in draft.ingredients for line in ingredients.split_listing(i.raw_text)]
-        parsed = ingredients.parse_lines([line for line, _ in raw])
-        # Keep the group an extractor may have set; the parser only knows the line itself.
-        lines = [
-            IngredientInput(p.raw_text, p.quantity, p.quantity_max, p.unit, p.name, p.note, group)
-            for p, (_, group) in zip(parsed, raw, strict=True)
-        ]
+        lines: list[IngredientInput] = []
+        for i in draft.ingredients:
+            if i.name:  # already in parts (AI): only tidy up, parsing again would duplicate details
+                names = ingredients.split_listing(i.name) if i.quantity is None else [i.name]
+                unit = ingredients.canonical_unit(i.unit) if i.unit else None
+                lines += [
+                    replace(i, name=n, unit=unit, raw_text=i.raw_text if len(names) == 1 else n)
+                    for n in names
+                ]
+            else:
+                for p in ingredients.parse_lines(ingredients.split_listing(i.raw_text)):
+                    parts = (p.raw_text, p.quantity, p.quantity_max, p.unit, p.name, p.note)
+                    lines.append(IngredientInput(*parts, i.group))
         return replace(draft, ingredients=lines[:200], tags=recipes.canonical_tags(list(draft.tags), actor))
 
     def save(self, draft: RecipeDraft, image_url: str | None, actor: Actor) -> SaveResult:
