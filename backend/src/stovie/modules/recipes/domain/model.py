@@ -132,13 +132,16 @@ def clean_title(title: str) -> str:
     return title
 
 
-def clean_tags(tags: list[str] | tuple[str, ...]) -> list[str]:
-    """Trimmed, no empties, case-insensitive duplicates dropped (first spelling wins)."""
+def clean_tags(tags: list[str] | tuple[str, ...], known: list[str] | tuple[str, ...] = ()) -> list[str]:
+    """Trimmed, no empties, first letter upper case, case-insensitive duplicates dropped. A tag that
+    already exists (`known`, most used first) takes that spelling."""
+    spelling = {k.casefold(): k for k in reversed(known)}
     seen: dict[str, str] = {}
     for t in tags:
         t = " ".join(t.split())
         if t:
-            seen.setdefault(t.casefold(), t)
+            t = spelling.get(t.casefold(), t)
+            seen.setdefault(t.casefold(), t[0].upper() + t[1:])
     return list(seen.values())
 
 

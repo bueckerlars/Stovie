@@ -90,10 +90,10 @@ def _clean_steps(
     return tuple(s for s, _ in kept), ids if any(ids) else ()
 
 
-def _content(d: RecipeDraft) -> Content:
+def _content(d: RecipeDraft, known_tags: list[str]) -> Content:
     return Content(
         title=clean_title(d.title),
-        tags=tuple(clean_tags(list(d.tags))),
+        tags=tuple(clean_tags(list(d.tags), known_tags)),
         source_url=clean_source_url(d.source_url),
         source_text=(d.source_text or "").strip() or None,
         description=d.description,
@@ -132,7 +132,7 @@ class RecipeService:
         """`step_images` (one per step, used by duplicate) are copied into the new recipe."""
         now = self._clock.now()
         recipe_id, version_id = self._ids.new_id(), self._ids.new_id()
-        content = _content(draft)
+        content = _content(draft, self.tag_names(by))
         copies = [
             None
             if i is None
@@ -186,7 +186,8 @@ class RecipeService:
             if "title" in changes:
                 content["title"] = clean_title(changes["title"] or "")
             if "tags" in changes:
-                content["tags"] = tuple(clean_tags(changes["tags"] or []))
+                tag_names = [name for name, _ in uow.recipes.tag_counts(by)]
+                content["tags"] = tuple(clean_tags(changes["tags"] or [], tag_names))
             if "source_url" in changes:
                 content["source_url"] = clean_source_url(changes["source_url"])
             if "source_text" in changes:
@@ -441,9 +442,17 @@ class RecipeService:
         self, query: RecipeQuery, limit: int, after: tuple[str, UUID] | None, actor: Actor
     ) -> list[ListItem]:
         with self._uow() as uow:
+            if query.tags:  # the filter is exact, tags are stored in one spelling
+                known = [name for name, _ in uow.recipes.tag_counts(actor.id)]
+                query = replace(query, tags=clean_tags(list(query.tags), known))
             rows = uow.recipes.search(query, actor.id, limit + 1, after)
         names = self._names.display_names({r.created_by for r in rows})
         return [replace(r, created_by_name=names.get(r.created_by)) for r in rows]
+
+    def tag_names(self, user_id: UUID) -> list[str]:
+        """The tag registry: every tag on a recipe the user may read, most used first."""
+        with self._uow() as uow:
+            return [name for name, _ in uow.recipes.tag_counts(user_id)]
 
     def tags(self, actor: Actor) -> list[tuple[str, int]]:
         with self._uow() as uow:

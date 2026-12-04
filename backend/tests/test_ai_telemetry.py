@@ -21,7 +21,7 @@ def test_spans_name_the_use_case_but_carry_no_content():
         SecretStr("t"), send_to_logfire=False, additional_span_processors=[SimpleSpanProcessor(exporter)]
     )
     try:
-        LlmExtractor(answering(**GOOD), Clock()).extract("geheimes Familienrezept", user)
+        LlmExtractor(answering(**GOOD), Clock()).extract("geheimes Familienrezept", user, [])
     finally:
         Agent.instrument_all(False)
     spans = exporter.exported_spans_as_dict()
@@ -42,7 +42,7 @@ def test_model_errors_do_not_leak_content():
     )
     try:
         with pytest.raises(ExtractionFailed):
-            LlmExtractor(FunctionModel(fail), Clock()).extract("geheimes Familienrezept", uuid4())
+            LlmExtractor(FunctionModel(fail), Clock()).extract("geheimes Familienrezept", uuid4(), [])
     finally:
         Agent.instrument_all(False)
     assert "Familienrezept" not in json.dumps(exporter.exported_spans_as_dict(), default=str)

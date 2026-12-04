@@ -111,7 +111,7 @@ def test_public_recipe_is_read_only_for_others(api, bob):
     assert d["note"] is None and d["scaled_ingredients"] is not None  # the note is the owner's
     assert [i["id"] for i in listing(bob)["items"]] == [rid] and listing(bob)["items"][0]["is_owner"] is False
     assert listing(bob, scope="mine")["items"] == [] and len(listing(bob, q="Gulasch")["items"]) == 1
-    assert [t["name"] for t in bob.get("/tags").json()["items"]] == ["offen"]
+    assert [t["name"] for t in bob.get("/tags").json()["items"]] == ["Offen"]
     assert bob.get(f"/media/{img}").status_code == 200
     assert bob.get(f"/export/{rid}").json()["x-stovie"].get("note") is None
     assert api.get(f"/export/{rid}").json()["x-stovie"]["note"] == "meins"
@@ -172,7 +172,7 @@ def test_scope_mine_and_all(api, bob):
     assert api.get("/recipes", params={"scope": "everything"}).status_code == 422
     new(bob, title="Tagged", tags=["x"], visibility="public")
     new(bob, title="Hidden tag", tags=["y"])
-    assert [t["name"] for t in api.get("/tags").json()["items"]] == ["x"]
+    assert [t["name"] for t in api.get("/tags").json()["items"]] == ["X"]
 
 
 def test_duplicate_of_a_public_recipe_is_private_and_mine(api, bob):

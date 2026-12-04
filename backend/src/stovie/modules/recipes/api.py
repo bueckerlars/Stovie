@@ -19,7 +19,7 @@ from stovie.modules.recipes.application.dto import (
 )
 from stovie.modules.recipes.application.shares import ShareInfo, ShareService
 from stovie.modules.recipes.application.use_cases import RecipeService
-from stovie.modules.recipes.domain.model import RecipeView, ShareKind, Visibility
+from stovie.modules.recipes.domain.model import RecipeView, ShareKind, Visibility, clean_tags
 
 # The services are for the mcp module (`container.get(...)`): each use case authorizes its actor itself.
 __all__ = [
@@ -35,9 +35,11 @@ __all__ = [
     "ShareService",
     "Visibility",
     "add_image_from_bytes",
+    "canonical_tags",
     "create_recipe",
     "find_by_source_url",
     "process_image",
+    "tag_names",
 ]
 
 # The module's service, set by RecipesModule.register (one app per process; the last registration wins).
@@ -68,3 +70,13 @@ def find_by_source_url(url: str, actor: Actor) -> UUID | None:
 def process_image(data: bytes) -> bytes:
     """Validates and re-encodes to WebP like an upload, without storing. Raises ValidationFailed."""
     return _svc().process_image(data)
+
+
+def tag_names(actor: Actor) -> list[str]:
+    """Existing tags on recipes the actor may read, most used first."""
+    return _svc().tag_names(actor.id)
+
+
+def canonical_tags(tags: list[str], actor: Actor) -> list[str]:
+    """The spelling these tags get when saved."""
+    return clean_tags(tags, tag_names(actor))

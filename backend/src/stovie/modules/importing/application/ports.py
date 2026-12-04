@@ -87,8 +87,8 @@ class RecipeExtractor(Protocol):
 class ModelExtractor(Protocol):
     """Extension point (ADR-0021): free text or images to draft, provided by the `ai` module."""
 
-    def extract(self, text: str, user_id: UUID) -> RecipeDraft:
-        """Raises NoRecipeFound, ExtractionFailed or RateLimitedError."""
+    def extract(self, text: str, user_id: UUID, known_tags: list[str]) -> RecipeDraft:
+        """`known_tags` are reused where they fit. Raises NoRecipeFound or ImportFailed."""
 
-    def extract_images(self, images: list[bytes], user_id: UUID) -> RecipeDraft:
+    def extract_images(self, images: list[bytes], user_id: UUID, known_tags: list[str]) -> RecipeDraft:
         """WebP pages of one recipe, in order. Raises like `extract`."""

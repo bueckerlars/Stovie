@@ -132,17 +132,20 @@ class FakeTextExtractor:
         self.seen: list[str] = []
         self.found = True
 
-    def extract(self, text, user_id):
+    def extract(self, text, user_id, known_tags):
+        self.known_tags = known_tags
         self.seen.append(text)
         if not self.found:
             raise NoRecipeFound("In diesem Text wurde kein Rezept erkannt.")
         return RecipeDraft(
-            title="Pfannkuchen", ingredients=[IngredientInput(raw_text="200 g Mehl", group="Teig")]
+            title="Pfannkuchen",
+            tags=["süß", "frühstück"],
+            ingredients=[IngredientInput(raw_text="200 g Mehl", group="Teig")],
         )
 
-    def extract_images(self, images, user_id):
+    def extract_images(self, images, user_id, known_tags):
         self.images = images
-        return self.extract("images", user_id)
+        return self.extract("images", user_id, known_tags)
 
 
 def ai(env) -> FakeTextExtractor:
@@ -208,3 +211,12 @@ def test_image_import(env):
     assert upload(b"%PDF-1.4").json()["code"] == "image_type_unsupported"
     assert upload(*[png()] * 11).status_code == 422
     assert len(fake.seen) == 1  # rejected uploads never reach the model
+
+
+def test_existing_tags_go_to_the_model_and_win(env):
+    a, _ = env
+    fake = ai(env)
+    assert a.post("/recipes", {"title": "Alt", "tags": ["SÜSS-Speise", "Süß"]}).status_code == 201
+    d = a.post("/import/text", {"text": "x"}).json()["draft"]
+    assert sorted(fake.known_tags) == ["SÜSS-Speise", "Süß"]
+    assert d["tags"] == ["Süß", "Frühstück"]

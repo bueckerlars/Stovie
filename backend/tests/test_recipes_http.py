@@ -226,7 +226,7 @@ def test_sorting_filtering_and_paging(api):
             break
     assert seen == ["Curry", "Bohnen", "Äpfel"]
     tags = {t["name"]: t["count"] for t in api.get("/tags").json()["items"]}
-    assert tags == {"schnell": 2, "herzhaft": 1, "süß": 1}
+    assert tags == {"Schnell": 2, "Herzhaft": 1, "Süß": 1}
 
 
 @pytest.mark.parametrize(

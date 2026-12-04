@@ -9,10 +9,11 @@ from decimal import Decimal
 from stovie.modules.ingredients.application.use_cases import parse_ingredient_lines
 from stovie.modules.ingredients.domain.model import ParsedIngredient
 from stovie.modules.ingredients.domain.parser import parse_line as _parse_line
+from stovie.modules.ingredients.domain.parser import split_listing
 from stovie.modules.ingredients.domain.scaling import format_quantity as _format_quantity
 from stovie.modules.ingredients.domain.scaling import scale as _scale
 
-__all__ = ["ParsedIngredient", "format_quantity", "parse_line", "parse_lines", "scale"]
+__all__ = ["ParsedIngredient", "format_quantity", "parse_line", "parse_lines", "scale", "split_listing"]
 
 
 def parse_line(text: str) -> ParsedIngredient:

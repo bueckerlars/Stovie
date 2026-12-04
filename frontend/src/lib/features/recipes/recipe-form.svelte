@@ -319,7 +319,7 @@
               ? ' und das Bild'
               : ''} wurden übernommen. Bitte prüfen und speichern.
             {#if ['import_text', 'import_image'].includes(handedOver.draft.origin ?? '')}Die KI kann
-              sich dabei irren.{/if}
+              sich dabei irren; fehlende Portionen und Zeiten hat sie geschätzt.{/if}
           </Alert>
           {#if handedOver.duplicate_of}
             <Alert tone="butter">

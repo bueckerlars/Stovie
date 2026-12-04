@@ -38,7 +38,7 @@ GOOD = {
 def test_maps_and_clamps_the_answer():
     x = LlmExtractor(answering(**GOOD), Clock())
     for _ in range(2):  # the shared event loop survives repeated calls
-        draft = x.extract("text", uuid4())
+        draft = x.extract("text", uuid4(), [])
     assert len(draft.title) == 200 and draft.servings is None
     assert [i.raw_text for i in draft.ingredients] == ["200 g Mehl"]
 
@@ -46,7 +46,7 @@ def test_maps_and_clamps_the_answer():
 @pytest.mark.parametrize("output", [{"is_recipe": False}, {"is_recipe": True, "title": "ohne Zutaten"}])
 def test_no_recipe(output):
     with pytest.raises(NoRecipeFound):
-        LlmExtractor(answering(**output), Clock()).extract("text", uuid4())
+        LlmExtractor(answering(**output), Clock()).extract("text", uuid4(), [])
 
 
 def test_model_error_is_reported_without_details():
@@ -54,7 +54,7 @@ def test_model_error_is_reported_without_details():
         raise ModelHTTPError(500, "m", "secret input")
 
     with pytest.raises(ExtractionFailed) as e:
-        LlmExtractor(FunctionModel(fail), Clock()).extract("text", uuid4())
+        LlmExtractor(FunctionModel(fail), Clock()).extract("text", uuid4(), [])
     assert "secret" not in e.value.detail
 
 
@@ -62,14 +62,14 @@ def test_limits():
     clock, user = Clock(), uuid4()
     x = LlmExtractor(answering(**GOOD), clock)
     with pytest.raises(ValidationFailed):
-        x.extract("a" * (MAX_TEXT_CHARS + 1), user)
+        x.extract("a" * (MAX_TEXT_CHARS + 1), user, [])
     for _ in range(CALLS_PER_HOUR):
-        x.extract("text", user)
+        x.extract("text", user, [])
     with pytest.raises(RateLimitedError):
-        x.extract("text", user)
-    x.extract("text", uuid4())  # other users are not affected
+        x.extract("text", user, [])
+    x.extract("text", uuid4(), [])  # other users are not affected
     clock.t += timedelta(hours=1)
-    x.extract("text", user)
+    x.extract("text", user, [])
 
 
 def test_wired_into_importing_only_with_a_model(settings):
@@ -86,5 +86,6 @@ def test_images_reach_the_model_as_binary_content():
         seen.extend(messages[0].parts[-1].content)
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, GOOD)])
 
-    LlmExtractor(FunctionModel(reply), Clock()).extract_images([b"a", b"b"], uuid4())
+    LlmExtractor(FunctionModel(reply), Clock()).extract_images([b"a", b"b"], uuid4(), ["Suppe"])
+    assert seen.pop() == "Existing tags: Suppe"
     assert [(c.data, c.media_type) for c in seen] == [(b"a", "image/webp"), (b"b", "image/webp")]

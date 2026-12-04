@@ -120,7 +120,7 @@ def test_duplicate_copies_content_and_images():
     w.service.add_image(rid, b"img", ME)
     new = w.service.duplicate(rid, ME)
     v = w.service.get(new, ME)
-    assert v.recipe.title == "Gulasch (Kopie)" and v.recipe.tags == ["a"] and not v.recipe.is_favorite
+    assert v.recipe.title == "Gulasch (Kopie)" and v.recipe.tags == ["A"] and not v.recipe.is_favorite
     assert v.version.content.ingredients == w.service.get(rid, ME).version.content.ingredients
     assert len(v.images) == 1 and v.images[0].blob_path != w.service.get(rid, ME).images[0].blob_path
 

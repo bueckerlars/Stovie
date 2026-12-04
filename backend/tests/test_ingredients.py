@@ -220,3 +220,17 @@ def test_eighths_keep_their_fraction() -> None:
 def test_yeast_cube_is_a_unit() -> None:
     line = api.parse_line("1 Würfel Hefe")
     assert (line.unit, line.name) == ("Würfel", "Hefe")
+
+
+@pytest.mark.parametrize(
+    ("line", "parts"),
+    [
+        ("Pfeffer, Salz", ["Pfeffer", "Salz"]),
+        ("Pfeffer, Salz, Maggi", ["Pfeffer", "Salz", "Maggi"]),
+        ("Petersilie, gehackt", ["Petersilie, gehackt"]),
+        ("1 Zwiebel, Ring", ["1 Zwiebel, Ring"]),
+        ("Salz", ["Salz"]),
+    ],
+)
+def test_split_listing(line, parts):
+    assert api.split_listing(line) == parts

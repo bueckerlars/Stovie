@@ -59,13 +59,13 @@ class ImportService:
                 raise
             found = Extracted(self._read_with_ai(page, actor), None)
         source = normalise_url(url)
-        draft = replace(self._parsed(found.draft), source_url=source, origin="import_url")
+        draft = replace(self._parsed(found.draft, actor), source_url=source, origin="import_url")
         return ImportPreview(draft, found.image_url, recipes.find_by_source_url(source, actor))
 
     def preview_text(self, text: str, actor: Actor) -> ImportPreview:
         if not self.model_extractor:
             raise NotFoundError()
-        draft = self._parsed(self.model_extractor.extract(text, actor.id))
+        draft = self._parsed(self.model_extractor.extract(text, actor.id, recipes.tag_names(actor)), actor)
         return ImportPreview(replace(draft, origin="import_text"), None, None)
 
     def preview_images(self, files: list[bytes], actor: Actor) -> ImportPreview:
@@ -77,24 +77,28 @@ class ImportService:
             raise ValidationFailed("Ein Bild ist größer als 15 MB.", code="image_too_large")
         # Validated, rotated, shrunk and stripped of EXIF before anything leaves the server.
         images = [recipes.process_image(f) for f in files]
-        draft = self._parsed(self.model_extractor.extract_images(images, actor.id))
+        draft = self._parsed(
+            self.model_extractor.extract_images(images, actor.id, recipes.tag_names(actor)), actor
+        )
         return ImportPreview(replace(draft, origin="import_image"), None, None)
 
     def _read_with_ai(self, page: FetchedPage, actor: Actor) -> RecipeDraft:
         assert self.model_extractor  # noqa: S101 - checked by the caller
         try:
-            return self.model_extractor.extract(page_text(page.html)[:MAX_TEXT_CHARS], actor.id)
+            text = page_text(page.html)[:MAX_TEXT_CHARS]
+            return self.model_extractor.extract(text, actor.id, recipes.tag_names(actor))
         except NoRecipeFound:
             raise NoRecipeFound from None  # the message about the page, not about "this text"
 
-    def _parsed(self, draft: RecipeDraft) -> RecipeDraft:
-        parsed = ingredients.parse_lines([i.raw_text for i in draft.ingredients])
+    def _parsed(self, draft: RecipeDraft, actor: Actor) -> RecipeDraft:
+        raw = [(line, i.group) for i in draft.ingredients for line in ingredients.split_listing(i.raw_text)]
+        parsed = ingredients.parse_lines([line for line, _ in raw])
         # Keep the group an extractor may have set; the parser only knows the line itself.
         lines = [
-            IngredientInput(p.raw_text, p.quantity, p.quantity_max, p.unit, p.name, p.note, i.group)
-            for p, i in zip(parsed, draft.ingredients, strict=True)
+            IngredientInput(p.raw_text, p.quantity, p.quantity_max, p.unit, p.name, p.note, group)
+            for p, (_, group) in zip(parsed, raw, strict=True)
         ]
-        return replace(draft, ingredients=lines)
+        return replace(draft, ingredients=lines[:200], tags=recipes.canonical_tags(list(draft.tags), actor))
 
     def save(self, draft: RecipeDraft, image_url: str | None, actor: Actor) -> SaveResult:
         origin = draft.origin if draft.origin in ("import_text", "import_image") else "import_url"

@@ -108,3 +108,12 @@ def parse_line(text: str) -> ParsedIngredient:
 
     note = ", ".join(n.strip() for n in [size or "", *notes] if n.strip()) or None
     return ParsedIngredient(raw, qty, qty_max, unit, rest.strip(), note)
+
+
+def split_listing(line: str) -> list[str]:
+    """ "Pfeffer, Salz" is two ingredients, "Petersilie, gehackt" one: only a line without any digit
+    whose comma parts are all single capitalised words is a list."""
+    parts = [p.strip() for p in line.split(",")]
+    if len(parts) > 1 and all(re.fullmatch(r"[A-ZÄÖÜ][a-zäöüß-]{2,}", p) for p in parts):
+        return parts
+    return [line]
