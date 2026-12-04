@@ -2,6 +2,7 @@
   import { cn } from '$lib/utils';
   import { chipVariants } from '../chip';
   import { Icon } from '../icon';
+  import { Popover, PopoverContent } from '../popover';
 
   type Props = {
     value: string[];
@@ -21,6 +22,7 @@
   }: Props = $props();
 
   let draft = $state('');
+  let box = $state<HTMLDivElement | null>(null);
   /** Index of the highlighted suggestion, -1: Enter takes the typed text. */
   let active = $state(-1);
   let dismissed = $state(false);
@@ -58,6 +60,7 @@
 </script>
 
 <div
+  bind:this={box}
   class={cn(
     'flex min-h-11 w-full flex-wrap items-center gap-2 rounded-md border border-input bg-card px-2 py-1.5',
     className
@@ -82,7 +85,7 @@
     autocomplete="off"
     aria-autocomplete="list"
     aria-expanded={open}
-    aria-controls={listId}
+    aria-controls={open ? listId : undefined}
     aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
     {placeholder}
     bind:value={draft}
@@ -113,29 +116,38 @@
     }}
     onblur={add}
   />
-  <!-- In the flow on purpose: a floating list is cut off by the surrounding card. -->
-  <ul
-    id={listId}
-    role="listbox"
-    aria-label="Vorschläge"
-    class={cn('max-h-60 basis-full overflow-y-auto border-t border-input pt-1', !open && 'hidden')}
-  >
-    {#each matches as match, i (match)}
-      <!-- Focus stays in the input, which handles the keys. -->
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <li
-        id={`${listId}-${i}`}
-        role="option"
-        aria-selected={i === active}
-        class={cn(
-          'cursor-pointer rounded-sm px-1.5 py-2 text-body text-foreground hover:bg-primary-soft hover:text-primary-soft-foreground',
-          i === active && 'bg-primary-soft text-primary-soft-foreground'
-        )}
-        onpointerdown={(e) => e.preventDefault()}
-        onclick={() => pick(match)}
-      >
-        {match}
-      </li>
-    {/each}
-  </ul>
 </div>
+
+<!-- A popover floats over the layout and is not cut off by cards; focus stays in the input. -->
+<Popover {open}>
+  <PopoverContent
+    customAnchor={box}
+    trapFocus={false}
+    onOpenAutoFocus={(e) => e.preventDefault()}
+    onCloseAutoFocus={(e) => e.preventDefault()}
+    onInteractOutside={(e) => {
+      if (!box?.contains(e.target as Node)) dismissed = true;
+    }}
+    class="w-(--bits-popover-anchor-width) p-1"
+  >
+    <ul id={listId} role="listbox" aria-label="Vorschläge" class="max-h-60 overflow-y-auto">
+      {#each matches as match, i (match)}
+        <!-- Focus stays in the input, which handles the keys. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <li
+          id={`${listId}-${i}`}
+          role="option"
+          aria-selected={i === active}
+          class={cn(
+            'cursor-pointer rounded-sm px-1.5 py-2 text-body text-foreground hover:bg-primary-soft hover:text-primary-soft-foreground',
+            i === active && 'bg-primary-soft text-primary-soft-foreground'
+          )}
+          onpointerdown={(e) => e.preventDefault()}
+          onclick={() => pick(match)}
+        >
+          {match}
+        </li>
+      {/each}
+    </ul>
+  </PopoverContent>
+</Popover>
