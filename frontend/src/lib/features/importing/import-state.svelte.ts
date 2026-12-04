@@ -1,2 +1,3 @@
 /** Module wide so the menu item (inside the closing menu) can open the dialog rendered beside it. */
 export const importDialog = $state({ open: false });
+export const textImportDialog = $state({ open: false });

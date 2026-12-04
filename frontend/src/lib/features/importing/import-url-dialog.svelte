@@ -10,6 +10,7 @@
   import { Stack } from '$lib/components/ui/stack';
   import { Text } from '$lib/components/ui/typography';
   import { FormField, ResponsiveDialog } from '$lib/components/patterns';
+  import { capabilities } from '../capabilities.svelte';
   import { handOverImport } from '../contracts';
   import { importDialog } from './import-state.svelte';
 
@@ -62,6 +63,12 @@
         </Button>
       </Stack>
       <Text variant="sm" tone="muted">Sonst lege das Rezept von Hand an.</Text>
+      {#if capabilities.current['ai.import_text']}
+        <Text variant="sm" tone="muted">
+          Erkennt Stovie auf der Seite kein Rezept, wird ihr Text an den eingerichteten KI-Anbieter
+          geschickt.
+        </Text>
+      {/if}
     </Stack>
   </Form>
 </ResponsiveDialog>

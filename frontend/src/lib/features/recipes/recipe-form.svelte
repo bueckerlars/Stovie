@@ -54,7 +54,7 @@
   let stored = $state<ImageItem[]>([]);
   let pending = $state<PendingImage[]>([]);
   let imageBusy = $state(false);
-  /** Set when a draft was imported from a link: saving then goes through /import/save. */
+  /** Set when a draft was imported: saving then goes through /import/save. */
   let imported = $state<{ imageUrl: string | null } | null>(null);
 
   const images = $derived<ImageItem[]>(mode === 'edit' ? stored : pending);
@@ -190,7 +190,10 @@
         return;
       }
       const created = imported
-        ? await api.importing.save({ ...input, origin: 'import_url' }, imported.imageUrl)
+        ? await api.importing.save(
+            { ...input, origin: handedOver?.draft.origin },
+            imported.imageUrl
+          )
         : await api.recipes.create({ ...input, visibility });
       // The import endpoint has no visibility field.
       if (imported && visibility !== 'private')
@@ -315,6 +318,7 @@
               .ingredients.length} Zutaten, {handedOver.draft.steps.length} Schritte{handedOver.image_url
               ? ' und das Bild'
               : ''} wurden übernommen. Bitte prüfen und speichern.
+            {#if handedOver.draft.origin === 'import_text'}Die KI kann sich dabei irren.{/if}
           </Alert>
           {#if handedOver.duplicate_of}
             <Alert tone="butter">

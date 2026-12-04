@@ -5,6 +5,7 @@ import Check from '@lucide/svelte/icons/check';
 import ChefHat from '@lucide/svelte/icons/chef-hat';
 import Clock from '@lucide/svelte/icons/clock';
 import Copy from '@lucide/svelte/icons/copy';
+import FileText from '@lucide/svelte/icons/file-text';
 import Heart from '@lucide/svelte/icons/heart';
 import KeyRound from '@lucide/svelte/icons/key-round';
 import Link from '@lucide/svelte/icons/link';
@@ -74,6 +75,7 @@ export const icons = {
   clock: Clock,
   copy: Copy,
   heart: Heart,
+  'file-text': FileText,
   'key-round': KeyRound,
   link: Link,
   'log-out': LogOut,
