@@ -1,0 +1,17 @@
+# ADR-0021: AI release in stages
+
+- Status: proposed
+- Date: 2026-12-04
+
+## Decision
+
+- The AI scope of spec 0.3.0 ships in six stages, each releasable on its own: (1) model registry, text import, link fallback; (2) worker, import jobs, images and PDF; (3) capture from the phone; (4) ingredient catalogue; (5) "What can I cook?"; (6) recipe generation.
+- Stage 1 imports synchronously, like the link import. Jobs and the worker arrive with stage 2.
+- `ai` plugs into `importing` through an extension point: `importing` owns the extractor protocols, `ai` registers implementations. `importing` never imports `ai`.
+- PWA offline reading is not part of this series.
+
+## Context and consequences
+
+- Spec 3.2 wants every import to be a job. Stage 1 deviates until stage 2.
+- Stage 1 does not keep the original text of an import; stage 2 stores it as a `SourceAsset`.
+- Plan for stage 1: [plan-ai-stage-1.md](../plan-ai-stage-1.md).

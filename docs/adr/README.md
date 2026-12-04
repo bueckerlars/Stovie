@@ -25,3 +25,4 @@ New records start at ADR-0014: copy the shape of an existing one (Decision, Cont
 | [0018](0018-container-base-image.md) | Container base image: Alpine, flattened and slimmed |
 | [0019](0019-step-images.md) | Step images: versioned references, files kept |
 | [0020](0020-mcp-server.md) | MCP server with scoped API tokens |
+| [0021](0021-ai-release-stages.md) | AI release in stages |
