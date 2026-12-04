@@ -8,8 +8,8 @@ from collections import deque
 from datetime import datetime, timedelta
 from uuid import UUID
 
-import logfire_api
 import structlog
+from opentelemetry import trace
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent
 from pydantic_ai.models import Model
@@ -111,9 +111,11 @@ class LlmTextExtractor:
             model_settings={"timeout": TIMEOUT_S, "max_tokens": 8000},
             usage_limits=UsageLimits(request_limit=3),
         )
-        # The span is a no-op without Logfire; the coroutine inherits this thread's context. Errors are
-        # handled inside it: a span records an escaping exception, whose message can quote the input.
-        with logfire_api.span("llm", use_case="import.text", user_id=str(user_id)):
+        # Plain OpenTelemetry: a silent no-op without Logfire. The coroutine inherits this thread's context.
+        # Errors are handled inside the span, which would record the message, and that can quote the input.
+        with trace.get_tracer("stovie").start_as_current_span(
+            "llm", attributes={"use_case": "import.text", "user_id": str(user_id)}
+        ):
             future = asyncio.run_coroutine_threadsafe(asyncio.wait_for(run, TIMEOUT_S), self._loop)
             try:
                 found, error = future.result().output, None
