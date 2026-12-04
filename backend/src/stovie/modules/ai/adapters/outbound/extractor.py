@@ -14,14 +14,13 @@ from pydantic_ai import Agent
 from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 
-from stovie.modules.importing.api import ExtractionFailed, NoRecipeFound
+from stovie.modules.importing.api import MAX_TEXT_CHARS, ExtractionFailed, NoRecipeFound
 from stovie.modules.recipes.api import IngredientInput, RecipeDraft
 from stovie.platform.kernel.errors import RateLimitedError, ValidationFailed
 from stovie.platform.kernel.ids import Clock
 
 log = structlog.get_logger()
 
-MAX_TEXT_CHARS = 20_000
 CALLS_PER_HOUR = 20  # per user, to bound cost
 TIMEOUT_S = 60
 

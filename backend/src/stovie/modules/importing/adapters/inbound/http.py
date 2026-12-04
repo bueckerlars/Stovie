@@ -1,4 +1,4 @@
-"""HTTP adapter: POST /import/url and /import/save."""
+"""HTTP adapter: POST /import/url, /import/text and /import/save."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 
 from stovie.modules.identity.api import CurrentActor
-from stovie.modules.importing.application.use_cases import ImportService
+from stovie.modules.importing.application.ports import MAX_TEXT_CHARS
+from stovie.modules.importing.application.use_cases import ImportPreview, ImportService
 from stovie.modules.recipes.api import IngredientInput, RecipeDraft
 from stovie.platform.http.app import get_container
 from stovie.platform.kernel.container import Container
@@ -29,6 +30,10 @@ class Req(BaseModel):
 
 class ImportUrlIn(Req):
     url: Annotated[str, Field(max_length=2000, pattern=r"^https?://\S+$")]
+
+
+class ImportTextIn(Req):
+    text: str = Field(min_length=1, max_length=MAX_TEXT_CHARS)
 
 
 class IngredientDto(BaseModel):
@@ -76,6 +81,7 @@ class DraftDto(BaseModel):
             source_url=self.source_url,
             source_text=self.source_text,
             note=self.note,
+            origin=self.origin,
         )
 
     @classmethod
@@ -106,7 +112,7 @@ class DraftDto(BaseModel):
             source_url=d.source_url,
             source_text=None,
             note=None,
-            origin="import_url",
+            origin=d.origin,
         )
 
 
@@ -114,6 +120,10 @@ class ImportUrlOut(BaseModel):
     draft: DraftDto
     image_url: str | None
     duplicate_of: UUID | None
+
+
+def _out(p: ImportPreview) -> ImportUrlOut:
+    return ImportUrlOut(draft=DraftDto.of(p.draft), image_url=p.image_url, duplicate_of=p.duplicate_of)
 
 
 class SaveIn(Req):
@@ -131,8 +141,11 @@ def build_router() -> APIRouter:
 
     @router.post("/url")
     def import_url(body: ImportUrlIn, svc: Svc, actor: CurrentActor) -> ImportUrlOut:
-        p = svc.preview(body.url, actor)
-        return ImportUrlOut(draft=DraftDto.of(p.draft), image_url=p.image_url, duplicate_of=p.duplicate_of)
+        return _out(svc.preview(body.url, actor, ai_fallback=True))
+
+    @router.post("/text")
+    def import_text(body: ImportTextIn, svc: Svc, actor: CurrentActor) -> ImportUrlOut:
+        return _out(svc.preview_text(body.text, actor))
 
     @router.post("/save", status_code=201)
     def save(body: SaveIn, svc: Svc, actor: CurrentActor) -> SaveOut:

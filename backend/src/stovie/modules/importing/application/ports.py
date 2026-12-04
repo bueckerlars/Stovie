@@ -9,6 +9,8 @@ from uuid import UUID
 from stovie.modules.recipes.api import RecipeDraft
 from stovie.platform.kernel.errors import ValidationFailed
 
+MAX_TEXT_CHARS = 20_000  # most text a TextExtractor takes
+
 
 class ImportFailed(ValidationFailed):
     """Base of the import problems; all are 422 with a German detail for the UI."""

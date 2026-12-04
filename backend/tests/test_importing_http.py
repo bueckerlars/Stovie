@@ -7,10 +7,16 @@ from stovie.bootstrap.container import build
 from stovie.bootstrap.settings import Settings
 from stovie.modules.identity.module import IdentityModule
 from stovie.modules.importing.adapters.outbound.extractor import SchemaOrgExtractor
-from stovie.modules.importing.application.ports import FetchedPage, FetchFailed, UrlNotAllowedError
+from stovie.modules.importing.application.ports import (
+    FetchedPage,
+    FetchFailed,
+    NoRecipeFound,
+    UrlNotAllowedError,
+)
 from stovie.modules.importing.application.use_cases import ImportService
 from stovie.modules.importing.module import ImportingModule
 from stovie.modules.ingredients.module import module as ingredients_module
+from stovie.modules.recipes.api import IngredientInput, RecipeDraft
 from stovie.modules.recipes.module import RecipesModule
 from stovie.platform.http.app import create_app
 from stovie.platform.persistence.alembic_setup import upgrade_to_head
@@ -119,3 +125,60 @@ def test_save_with_image_and_image_failure(env):
     assert r.status_code == 201 and r.json()["image_error"] == "url_not_allowed"
     r = a.post("/import/save", {"draft": d, "image_url": "https://img/junk.png"})
     assert r.status_code == 201 and r.json()["image_error"]
+
+
+class FakeTextExtractor:
+    def __init__(self):
+        self.seen: list[str] = []
+        self.found = True
+
+    def extract(self, text, user_id):
+        self.seen.append(text)
+        if not self.found:
+            raise NoRecipeFound("In diesem Text wurde kein Rezept erkannt.")
+        return RecipeDraft(
+            title="Pfannkuchen", ingredients=[IngredientInput(raw_text="200 g Mehl", group="Teig")]
+        )
+
+
+def ai(env) -> FakeTextExtractor:
+    a, _ = env
+    fake = FakeTextExtractor()
+    a.c.app.state.container.get(ImportService).text_extractor = fake
+    return fake
+
+
+def test_text_import_is_off_without_a_model(env):
+    assert env[0].post("/import/text", {"text": "x"}).status_code == 404
+
+
+def test_text_import_keeps_its_origin(env):
+    a, _ = env
+    ai(env)
+    j = a.post("/import/text", {"text": "Pfannkuchen: 200 g Mehl"}).json()
+    d = j["draft"]
+    assert d["origin"] == "import_text" and j["image_url"] is None and d["source_url"] is None
+    assert d["ingredients"][0]["name"] == "Mehl" and d["ingredients"][0]["group"] == "Teig"
+    rid = a.post("/import/save", {"draft": d, "image_url": None}).json()["id"]
+    assert a.get(f"/recipes/{rid}").json()["origin"] == "import_text"
+    forged = a.post("/import/save", {"draft": d | {"origin": "manual"}, "image_url": None}).json()["id"]
+    assert a.get(f"/recipes/{forged}").json()["origin"] == "import_url"
+    assert a.post("/import/text", {"text": "x" * 20_001}).status_code == 422
+
+
+def test_link_falls_back_to_the_model(env):
+    a, fake_fetcher = env
+    fake = ai(env)
+    fake_fetcher.pages["https://koch.example/none"] = (
+        "<nav>Menü</nav><script>var x</script><h1>Pfannkuchen</h1><ul><li>200 g Mehl</li></ul>"
+    )
+    r = a.post("/import/url", {"url": "https://koch.example/none"})
+    assert r.status_code == 200, r.text
+    assert fake.seen == ["Pfannkuchen\n200 g Mehl"]
+    assert r.json()["draft"]["origin"] == "import_url"
+    assert r.json()["draft"]["source_url"] == "https://koch.example/none"
+    a.post("/import/url", {"url": "https://koch.example/r/1"})
+    assert len(fake.seen) == 1  # structured data never costs a model call
+    fake.found = False
+    r = a.post("/import/url", {"url": "https://koch.example/none"})
+    assert r.json()["detail"].startswith("Auf dieser Seite")

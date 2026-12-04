@@ -19,6 +19,7 @@ MAX_STEP_IMAGES = 500  # per recipe, replaced and unused ones included
 class Origin(StrEnum):
     MANUAL = "manual"
     IMPORT_URL = "import_url"
+    IMPORT_TEXT = "import_text"
 
 
 class Visibility(StrEnum):
