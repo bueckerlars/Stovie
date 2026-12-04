@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
+from stovie.modules.importing.api import ImportService
 from stovie.platform.health.model import HealthCheck
 from stovie.platform.kernel.container import Container
 from stovie.platform.kernel.events import Subscription
@@ -22,10 +23,12 @@ class AiModule:
         # Imported here so an instance without AI does not pay for the SDKs in memory.
         from pydantic_ai.models import Model
 
+        from stovie.modules.ai.adapters.outbound.extractor import LlmTextExtractor
         from stovie.modules.ai.adapters.outbound.registry import build_model
 
         model = build_model(ai.model_specification, ai.provider_api_key, ai.provider_base_url)
         container.provide(Model, model)
+        container.get(ImportService).text_extractor = LlmTextExtractor(model, container.clock)
 
     def routers(self) -> list[APIRouter]:
         return []

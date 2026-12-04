@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Protocol
+from uuid import UUID
 
 from stovie.modules.recipes.api import RecipeDraft
 from stovie.platform.kernel.errors import ValidationFailed
@@ -17,8 +18,18 @@ class NoRecipeFound(ImportFailed):
     code = "no_recipe_found"
     title = "No recipe found"
 
+    def __init__(
+        self, detail: str = "Auf dieser Seite wurde kein Rezept erkannt. Du kannst es manuell anlegen."
+    ) -> None:
+        super().__init__(detail)
+
+
+class ExtractionFailed(ImportFailed):
+    code = "extraction_failed"
+    title = "Extraction failed"
+
     def __init__(self) -> None:
-        super().__init__("Auf dieser Seite wurde kein Rezept erkannt. Du kannst es manuell anlegen.")
+        super().__init__("Die KI konnte den Text nicht verarbeiten. Bitte versuche es später erneut.")
 
 
 class FetchFailed(ImportFailed):
@@ -68,3 +79,10 @@ class PageFetcher(Protocol):
 class RecipeExtractor(Protocol):
     def extract(self, page: FetchedPage) -> Extracted:
         """Raises NoRecipeFound."""
+
+
+class TextExtractor(Protocol):
+    """Extension point (ADR-0021): free text to draft, provided by the `ai` module."""
+
+    def extract(self, text: str, user_id: UUID) -> RecipeDraft:
+        """Raises NoRecipeFound, ExtractionFailed or RateLimitedError."""

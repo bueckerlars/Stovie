@@ -13,6 +13,7 @@ from stovie.modules.importing.application.ports import (
     ImportFailed,
     PageFetcher,
     RecipeExtractor,
+    TextExtractor,
 )
 from stovie.modules.importing.domain.urls import normalise_url
 from stovie.modules.ingredients import api as ingredients
@@ -40,6 +41,7 @@ class ImportService:
     def __init__(self, fetcher: PageFetcher, extractor: RecipeExtractor) -> None:
         self._fetcher = fetcher
         self._extractor = extractor
+        self.text_extractor: TextExtractor | None = None  # set by the module that provides one
 
     def preview(self, url: str, actor: Actor) -> ImportPreview:
         page = self._fetcher.fetch_html(url)
