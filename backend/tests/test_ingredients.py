@@ -12,6 +12,14 @@ from stovie.platform.kernel.ids import SystemClock, Uuid7Generator
 
 # line -> (quantity, quantity_max, unit, name, note)
 PARSE = [
+    ("1 gr. Glas Schnittbohnen", D(1), None, "Glas", "Schnittbohnen", "groß"),
+    ("1 gr. Möhre", D(1), None, None, "Möhre", "groß"),
+    ("1gr. Dose Linsen", D(1), None, "Dose", "Linsen", "groß"),
+    ("200 gr. Mehl", D(200), None, "g", "Mehl", None),
+    ("2 gr Safran", D(2), None, "g", "Safran", None),
+    ("Kartoffeln (ca. 500g)", D(500), None, "g", "Kartoffeln", "ca."),
+    ("Milch (250-500 ml), warm", D(250), D(500), "ml", "Milch", "warm"),
+    ("Eier (Größe M)", None, None, None, "Eier", "Größe M"),
     ("200 g Mehl", D(200), None, "g", "Mehl", None),
     ("200g Mehl", D(200), None, "g", "Mehl", None),
     ("1,5 kg Kartoffeln", D("1.5"), None, "kg", "Kartoffeln", None),
@@ -63,7 +71,7 @@ PARSE = [
     ("Butter für die Form", None, None, None, "Butter für die Form", None),
     ("5-Minuten-Ei", None, None, None, "5-Minuten-Ei", None),
     ("  1   kg   Mehl  ", D(1), None, "kg", "Mehl", None),
-    ("Tomaten (400 g), gehackt", None, None, None, "Tomaten", "400 g, gehackt"),
+    ("Tomaten (400 g), gehackt", D(400), None, "g", "Tomaten", "gehackt"),
     ("", None, None, None, "", None),
 ]
 

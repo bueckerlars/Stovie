@@ -28,6 +28,16 @@ _VAGUE = re.compile(r"^(?:ein paar|ein wenig|einige|etwas|some|a few|a little|a 
 _HALF = re.compile(r"^(?:eine?n?|a|an)\s+(?:halbe[nrs]?|half)\s+", re.I)
 _WORD = re.compile(r"^(\w+)\s+", re.I)
 _UNIT = re.compile(r"^([^\W\d_]+)\.?(?=\s|$)")
+# "1 gr. Dose": before a small count "gr." is "groß", not gram.
+# shortcut: "5 gr. Hefe" is read as large too; "gr" without the dot and larger amounts stay gram.
+_LARGE = re.compile(r"^gr\.\s*(?=[^\W\d_])", re.I)
+_MAX_LARGE_COUNT = 5
+# A whole bracket that is an amount: "Kartoffeln (ca. 500 g)".
+_BRACKET_AMOUNT = re.compile(
+    rf"^\s*(?P<approx>ca\.?|circa|etwa|about)?\s*(?P<a>{_NUM})(?:\s*[-–—]\s*(?P<b>{_NUM}))?"
+    r"\s*(?P<unit>[^\W\d_]+)\.?\s*$",
+    re.I,
+)
 _BRACKET = re.compile(r"\(([^()]*)\)")
 _NOTE_COMMA = re.compile(r"(?<!\d),|,(?!\d)")  # a comma between digits is a decimal comma
 
@@ -55,7 +65,6 @@ def parse_line(text: str) -> ParsedIngredient:
     s = " ".join(_BRACKET.sub(" ", s).split())
     head, *tail = _NOTE_COMMA.split(s, maxsplit=1)
     notes += tail
-    note = ", ".join(n.strip() for n in notes if n.strip()) or None
     rest = head.strip()
 
     qty: Decimal | None = None
@@ -79,9 +88,23 @@ def parse_line(text: str) -> ParsedIngredient:
         if qty_max == qty:
             qty_max = None
 
+    size: str | None = None
+    if qty is not None and (qty_max or qty) <= _MAX_LARGE_COUNT and (m := _LARGE.match(rest)):
+        size, rest = "groß", rest[m.end() :]
+
     unit: str | None = None
     if qty is not None and (m := _UNIT.match(rest)) and m[1].lower() in UNITS:
         unit = UNITS[m[1].lower()]
         rest = re.sub(r"^(?:von|of)\s+", "", rest[m.end() :].strip(), flags=re.I)
 
+    # Only without a leading amount: in "1 Dose Tomaten (400 g)" the bracket describes the can.
+    if qty is None:
+        for i, bracket in enumerate(notes):
+            if (m := _BRACKET_AMOUNT.match(bracket)) and m["unit"].lower() in UNITS:
+                qty, unit = _dec(m["a"]), UNITS[m["unit"].lower()]
+                qty_max = _dec(m["b"]) if m["b"] else None
+                notes[i] = m["approx"] or ""
+                break
+
+    note = ", ".join(n.strip() for n in [size or "", *notes] if n.strip()) or None
     return ParsedIngredient(raw, qty, qty_max, unit, rest.strip(), note)
