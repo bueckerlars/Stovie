@@ -8,8 +8,8 @@ Operator reference for running Stovie in production. For the first install in fi
 
 | Tag | Meaning |
 | --- | --- |
-| `0.2.3` | exactly this release, never changes |
-| `0.2` | latest patch of the minor, for hands-off bugfixes |
+| `0.3.0` | exactly this release, never changes |
+| `0.3` | latest patch of the minor, for hands-off bugfixes |
 | `latest` | latest stable release (pre-releases like `0.2.0-rc.1` only get their exact tag) |
 
 Pin the exact version in production and update on purpose. Releases are built from tags by the Release workflow and carry provenance and SBOM attestations.
@@ -21,7 +21,7 @@ Pin the exact version in production and update on purpose. Releases are built fr
 ```yaml
 services:
   stovie:
-    image: ghcr.io/bueckerlars/stovie:0.2.3
+    image: ghcr.io/bueckerlars/stovie:0.3.0
     restart: unless-stopped
     env_file: .env
     ports:

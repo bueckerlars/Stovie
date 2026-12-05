@@ -4,8 +4,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Added
 
+- Ingredients can optionally be picked per step, single lines or whole groups. A pick overrides the detection in the cook view.
 - Optional AI, off unless `MODEL_SPECIFICATION` is set (Google, OpenAI, Anthropic, DeepSeek, OpenRouter, Ollama).
 - Import a recipe from pasted text and review it before saving.
 - Import a recipe from photos or screenshots (up to 10 pages, JPEG, PNG or WebP). Needs a model that reads images.
@@ -18,6 +21,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 - Ingredient lines: "1 gr. Dose" means a large one, not a gram; an amount in brackets ("Kartoffeln (ca. 500 g)") becomes the quantity.
 - The link import lets the model read pages without structured recipe data. Their text is sent to the configured provider.
 - Optional Logfire tracing of model calls, without prompts or answers.
+
+### Fixed
+
+- Scaling keeps fractions: spoons, pieces and unitless amounts are no longer rounded.
+- Cook view: a step only shows the ingredients of its own group.
+- Phones: the cook view, dialogs and sheets make room for the on-screen keyboard.
 
 ## [0.2.3] - 2026-12-04
 
