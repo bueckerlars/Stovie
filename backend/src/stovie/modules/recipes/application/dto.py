@@ -9,7 +9,7 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
-from stovie.modules.recipes.domain.model import Content, Origin, Visibility
+from stovie.modules.recipes.domain.model import Content, Origin, StepIngredients, Visibility
 
 
 class Sort(StrEnum):
@@ -64,6 +64,7 @@ class RecipeDraft:
     origin: str = Origin.MANUAL
     change_summary: str | None = None
     visibility: Visibility = Visibility.PRIVATE
+    step_ingredients: Sequence[StepIngredients | None] = ()  # parallel to `steps`
 
 
 @dataclass(frozen=True)

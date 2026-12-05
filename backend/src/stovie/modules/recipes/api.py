@@ -19,7 +19,13 @@ from stovie.modules.recipes.application.dto import (
 )
 from stovie.modules.recipes.application.shares import ShareInfo, ShareService
 from stovie.modules.recipes.application.use_cases import RecipeService
-from stovie.modules.recipes.domain.model import RecipeView, ShareKind, Visibility, clean_tags
+from stovie.modules.recipes.domain.model import (
+    RecipeView,
+    ShareKind,
+    StepIngredients,
+    Visibility,
+    clean_tags,
+)
 
 # The services are for the mcp module (`container.get(...)`): each use case authorizes its actor itself.
 __all__ = [
@@ -33,6 +39,7 @@ __all__ = [
     "ShareInfo",
     "ShareKind",
     "ShareService",
+    "StepIngredients",
     "Visibility",
     "add_image_from_bytes",
     "canonical_tags",

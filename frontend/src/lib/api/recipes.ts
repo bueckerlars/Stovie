@@ -30,6 +30,9 @@ export type RecipeImage = {
 
 export type StepImage = { id: string; url: string };
 
+/** Ingredients picked by hand for a step: positions in `ingredients`, and whole groups. */
+export type StepIngredients = { lines: number[]; groups: string[] };
+
 export type Visibility = 'private' | 'public';
 
 export type Recipe = {
@@ -44,6 +47,8 @@ export type Recipe = {
   steps: string[];
   /** One entry per step. */
   step_images: (StepImage | null)[];
+  /** One entry per step, null = detected automatically. */
+  step_ingredients?: (StepIngredients | null)[];
   tags: string[];
   source_url: string | null;
   source_text: string | null;
@@ -98,6 +103,7 @@ export type RecipeVersionContent = RecipeVersion & {
     | 'cook_min'
     | 'ingredients'
     | 'steps'
+    | 'step_ingredients'
     | 'tags'
     | 'source_url'
     | 'source_text'
@@ -131,6 +137,7 @@ export type RecipeInput = {
   steps: string[];
   /** Update only: image id per step. */
   step_images?: (string | null)[];
+  step_ingredients?: (StepIngredients | null)[];
   tags: string[];
   source_url: string | null;
   source_text: string | null;

@@ -17,7 +17,7 @@
   import { Text } from '$lib/components/ui/typography';
   import { ConfirmDialog, ErrorState, IngredientList } from '$lib/components/patterns';
   import { displayLines } from '$lib/utils/display';
-  import { matchIngredients, stepParagraphs } from './cook';
+  import { stepParagraphs, stepUses } from './cook';
   import { flyToTimer } from './fly-to-timer';
   import { implode } from './implode';
   import StepText from './step-text.svelte';
@@ -27,7 +27,7 @@
 
   type CookRecipe = Pick<
     Recipe,
-    'title' | 'servings' | 'steps' | 'ingredients' | 'scaled_ingredients'
+    'title' | 'servings' | 'steps' | 'ingredients' | 'scaled_ingredients' | 'step_ingredients'
   > & { step_images?: ({ url: string } | null)[] };
   type Props = {
     load: (servings?: number) => Promise<CookRecipe>;
@@ -82,12 +82,10 @@
   const lines = $derived(recipe ? displayLines(recipe) : []);
   const image = $derived(recipe?.step_images?.[current]);
   const paragraphs = $derived(stepParagraphs(steps[current] ?? ''));
-  const used = $derived(
-    matchIngredients(
-      steps[current] ?? '',
-      lines.map((l) => l.name)
-    )
-  );
+  const matches = $derived(stepUses(steps, lines, recipe?.title ?? '', recipe?.step_ingredients));
+  const used = $derived(matches[current] ?? lines.map(() => false));
+  /** A name listed twice needs its group on the chip. */
+  const twice = (name: string) => lines.filter((l) => l.name === name).length > 1;
   const unused = $derived(used.map((u) => !u));
   const anyUsed = $derived(used.some(Boolean));
   const doneTimers = $derived(timers.timers.filter((t) => t.done));
@@ -229,7 +227,7 @@
 <svelte:head><title>{recipe?.title ?? 'Kochansicht'} · Stovie</title></svelte:head>
 
 <!-- Covers the app shell: the cook view is full screen (design: Kochansicht). -->
-<div class="fixed inset-0 z-45 flex flex-col bg-background">
+<div class="fixed inset-0 bottom-(--keyboard,0px) z-45 flex flex-col bg-background">
   {#if error}
     <div class="p-4">
       <ErrorState message={error} onretry={() => load(servings ?? undefined)} />
@@ -389,7 +387,9 @@
                       {#if used[i]}
                         <li>
                           <Chip>
-                            {[line.quantity, line.unit, line.name].filter(Boolean).join(' ')}
+                            {[line.quantity, line.unit, line.name]
+                              .filter(Boolean)
+                              .join(' ')}{line.group && twice(line.name) ? ` · ${line.group}` : ''}
                           </Chip>
                         </li>
                       {/if}

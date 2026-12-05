@@ -41,7 +41,7 @@
     readonly
     aria-label={label}
     {value}
-    class="h-10 min-w-0 flex-1 basis-48 font-mono text-mono"
+    class="h-10 min-w-0 flex-1 basis-48 font-mono text-body md:text-mono"
     onfocus={(event) => event.currentTarget.select()}
   />
   <Button variant="outline" size="sm" class="h-10" onclick={copy}>

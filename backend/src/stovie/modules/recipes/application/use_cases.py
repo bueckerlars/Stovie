@@ -41,6 +41,7 @@ from stovie.modules.recipes.domain.model import (
     RecipeImage,
     RecipeVersion,
     RecipeView,
+    StepIngredients,
     Visibility,
     apply_changes,
     clean_tags,
@@ -54,7 +55,16 @@ from stovie.platform.kernel.ids import Clock, IdGenerator
 from stovie.platform.storage.blob import BlobStorage
 
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
-_CONTENT_KEYS = {"description", "servings", "prep_min", "cook_min", "ingredients", "steps", "note"}
+_CONTENT_KEYS = {
+    "description",
+    "servings",
+    "prep_min",
+    "cook_min",
+    "ingredients",
+    "steps",
+    "step_ingredients",
+    "note",
+}
 _IMAGE_EXT = {"image/webp": "webp", "image/jpeg": "jpg", "image/png": "png"}
 
 
@@ -77,20 +87,55 @@ def to_line(i: IngredientInput) -> IngredientLine:
 
 
 def _clean_steps(
-    steps: Sequence[str], images: Sequence[UUID | None] = ()
-) -> tuple[tuple[str, ...], tuple[UUID | None, ...]]:
-    """Drops empty steps together with their image slot."""
+    steps: Sequence[str],
+    images: Sequence[UUID | None] = (),
+    picks: Sequence[StepIngredients | None] = (),
+) -> tuple[tuple[str, ...], tuple[UUID | None, ...], tuple[StepIngredients | None, ...]]:
+    """Drops empty steps together with their image and ingredient slots."""
     if images and len(images) != len(steps):
         raise ValidationFailed(
             "Schritte und Schrittbilder passen nicht zusammen.", code="invalid_step_images"
         )
-    slots = list(images) or [None] * len(steps)
-    kept = [(s.strip(), i) for s, i in zip(steps, slots, strict=True) if s.strip()]
-    ids = tuple(i for _, i in kept)
-    return tuple(s for s, _ in kept), ids if any(ids) else ()
+    if picks and len(picks) != len(steps):
+        raise ValidationFailed(
+            "Schritte und Zutatenauswahl passen nicht zusammen.", code="invalid_step_ingredients"
+        )
+    kept = [
+        (text.strip(), images[n] if images else None, picks[n] if picks else None)
+        for n, text in enumerate(steps)
+        if text.strip()
+    ]
+    ids = tuple(i for _, i, _ in kept)
+    chosen = tuple(c for _, _, c in kept)
+    return (
+        tuple(t for t, _, _ in kept),
+        ids if any(ids) else (),
+        chosen if any(chosen) else (),
+    )
+
+
+def _clean_picks(
+    picks: Sequence[StepIngredients | None], ingredient_lines: Sequence[IngredientLine]
+) -> tuple[StepIngredients | None, ...]:
+    """Checks the picks against the ingredients; an empty pick means automatic."""
+    groups = {i.group for i in ingredient_lines}
+    out: list[StepIngredients | None] = []
+    for pick in picks:
+        if pick is None or not (pick.lines or pick.groups):
+            out.append(None)
+            continue
+        names = tuple(dict.fromkeys(g.strip() for g in pick.groups))
+        if any(not 0 <= n < len(ingredient_lines) for n in pick.lines) or any(g not in groups for g in names):
+            raise ValidationFailed(
+                "Die Zutatenauswahl passt nicht zu den Zutaten.", code="invalid_step_ingredients"
+            )
+        out.append(StepIngredients(tuple(sorted(set(pick.lines))), names))
+    return tuple(out) if any(out) else ()
 
 
 def _content(d: RecipeDraft, known_tags: list[str]) -> Content:
+    lines = tuple(to_line(i) for i in d.ingredients)
+    steps, _, picks = _clean_steps(d.steps, picks=d.step_ingredients)
     return Content(
         title=clean_title(d.title),
         tags=tuple(clean_tags(list(d.tags), known_tags)),
@@ -100,8 +145,9 @@ def _content(d: RecipeDraft, known_tags: list[str]) -> Content:
         servings=d.servings,
         prep_min=d.prep_min,
         cook_min=d.cook_min,
-        ingredients=tuple(to_line(i) for i in d.ingredients),
-        steps=_clean_steps(d.steps)[0],
+        ingredients=lines,
+        steps=steps,
+        step_ingredients=_clean_picks(picks, lines),
         note=d.note,
     )
 
@@ -194,16 +240,26 @@ class RecipeService:
                 content["source_text"] = (changes["source_text"] or "").strip() or None
             if "ingredients" in content:
                 content["ingredients"] = tuple(to_line(i) for i in content["ingredients"] or [])
-            if "steps" in content or "step_images" in changes:
+            content.pop("step_ingredients", None)
+            if {"steps", "ingredients", "step_images", "step_ingredients"} & changes.keys():
                 old = view.version.content
                 steps = (content.get("steps") or []) if "steps" in content else list(old.steps)
+                lines = content.get("ingredients", old.ingredients)
+                same_steps = _clean_steps(steps)[0] == old.steps
                 images = changes.get("step_images")
                 if images is None:  # not sent: keep them only while the steps stay the same
-                    images = old.step_images if _clean_steps(steps)[0] == old.steps else ()
+                    images = old.step_images if same_steps else ()
                 known = {i.id for i in view.step_files}
                 if any(i is not None and i not in known for i in images):
                     raise ValidationFailed("Unbekanntes Schrittbild.", code="invalid_step_images")
-                content["steps"], content["step_images"] = _clean_steps(steps, images)
+                picks = changes.get("step_ingredients")
+                if picks is None:  # positions only stay right while steps and ingredients do
+                    same = same_steps and [(i.name, i.group) for i in lines] == [
+                        (i.name, i.group) for i in old.ingredients
+                    ]
+                    picks = old.step_ingredients if same else ()
+                content["steps"], content["step_images"], picks = _clean_steps(steps, images, picks)
+                content["step_ingredients"] = _clean_picks(picks, lines)
             version = self._new_version(uow, view, apply_changes(view.version.content, content), summary, by)
             uow.collect(
                 RecipeVersionCreated(recipe_id=r.id, version_id=version.id, version_no=version.version_no)

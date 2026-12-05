@@ -40,6 +40,14 @@ class IngredientLine:
 
 
 @dataclass(frozen=True, slots=True)
+class StepIngredients:
+    """The ingredients picked by hand for one step (ADR-0022)."""
+
+    lines: tuple[int, ...] = ()  # positions in `Content.ingredients`
+    groups: tuple[str, ...] = ()  # every line of these groups
+
+
+@dataclass(frozen=True, slots=True)
 class Content:
     """The versioned part of a recipe. Title, tags and source are versioned too (ADR-0015); `Recipe`
     holds a denormalised copy of the current version's values."""
@@ -56,6 +64,7 @@ class Content:
     steps: tuple[str, ...] = ()
     step_images: tuple[UUID | None, ...] = ()  # parallel to `steps`; () = none
     note: str | None = None
+    step_ingredients: tuple[StepIngredients | None, ...] = ()  # parallel to `steps`; () = all automatic
 
 
 @dataclass(frozen=True, slots=True)

@@ -13,12 +13,33 @@
   import { Stack } from '$lib/components/ui/stack';
   import { Textarea } from '$lib/components/ui/textarea';
   import { moveItem } from '$lib/utils/move';
-  import { newId, type StepRow } from './form-model';
+  import { matchIngredients } from './cook';
+  import { newId, type Row, type StepRow } from './form-model';
+  import StepIngredients from './step-ingredients.svelte';
   import { downscale } from '$lib/utils/image-resize';
 
-  type Props = { steps: StepRow[] };
+  type Props = { steps: StepRow[]; rows: Row[]; title: string };
 
-  let { steps = $bindable() }: Props = $props();
+  let { steps = $bindable(), rows, title }: Props = $props();
+
+  const ingredients = $derived.by(() => {
+    let group: string | null = null;
+    return rows.flatMap((row) => {
+      if (row.kind === 'group') group = row.title.trim() || null;
+      return row.kind === 'ingredient' && row.name.trim()
+        ? [{ id: row.id, name: row.name, group }]
+        : [];
+    });
+  });
+  const matches = $derived(
+    matchIngredients(
+      steps.map((s) => s.text),
+      ingredients,
+      title
+    )
+  );
+  const autoIds = (i: number) =>
+    ingredients.filter((_, n) => matches[i]?.[n]).map((line) => line.id);
 
   async function pick(step: StepRow, file: File) {
     const blob = await downscale(file);
@@ -41,7 +62,17 @@
         >
           {index + 1}
         </span>
-        <Textarea bind:value={step.text} aria-label={`Schritt ${index + 1}`} rows={2} />
+        <Stack gap={1} class="min-w-0 flex-1">
+          <Textarea bind:value={step.text} aria-label={`Schritt ${index + 1}`} rows={2} />
+          {#if ingredients.length}
+            <StepIngredients
+              bind:step={steps[index]}
+              number={index + 1}
+              {rows}
+              auto={autoIds(index)}
+            />
+          {/if}
+        </Stack>
         <!-- Both actions share one narrow column, so a step is no taller with or without an image. -->
         <Stack gap={1} align="center">
           {#if step.image}

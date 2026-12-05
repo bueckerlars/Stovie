@@ -14,7 +14,8 @@ export type Row = IngredientRow | GroupRow;
 export type ImageItem = { id: string; url: string };
 /** `blob` is a picked image that is not uploaded yet; `id` is set once it is stored. */
 export type StepImageDraft = { id?: string; url: string; blob?: Blob };
-export type StepRow = { id: string; text: string; image?: StepImageDraft };
+/** `uses`: ids of ingredient or group rows picked for the step; none = automatic. */
+export type StepRow = { id: string; text: string; image?: StepImageDraft; uses?: string[] };
 
 /** Everything the form edits, as plain strings (inputs) and rows (sortable lists). */
 export type FormValues = {
@@ -114,19 +115,36 @@ export function valuesFromRecipe(
     | 'source_url'
     | 'source_text'
     | 'note'
-  > & { step_images?: ({ id: string; url: string } | string | null)[] }
+  > & {
+    step_images?: ({ id: string; url: string } | string | null)[];
+    step_ingredients?: RecipeInput['step_ingredients'];
+  }
 ): FormValues {
+  const rows = rowsFromLines(r.ingredients);
+  const lineRows = rows.filter((row) => row.kind === 'ingredient');
+  const usesOf = (i: number): string[] | undefined => {
+    const pick = r.step_ingredients?.[i];
+    if (!pick) return undefined;
+    const groups = rows.filter((row) => row.kind === 'group' && pick.groups.includes(row.title));
+    return [...pick.lines.map((n) => lineRows[n]?.id), ...groups.map((g) => g.id)].filter(Boolean);
+  };
   return {
     title: r.title,
     description: r.description ?? '',
     servings: r.servings?.toString() ?? '',
     prep: r.prep_min?.toString() ?? '',
     cook: r.cook_min?.toString() ?? '',
-    rows: rowsFromLines(r.ingredients),
+    rows,
     steps: r.steps.length
       ? r.steps.map((text, i) => {
           const image = r.step_images?.[i];
-          return { id: newId(), text, ...(image && typeof image === 'object' ? { image } : {}) };
+          const uses = usesOf(i);
+          return {
+            id: newId(),
+            text,
+            ...(image && typeof image === 'object' ? { image } : {}),
+            ...(uses ? { uses } : {})
+          };
         })
       : emptyValues().steps,
     tags: [...r.tags],
@@ -134,6 +152,25 @@ export function valuesFromRecipe(
     sourceText: r.source_text ?? '',
     note: r.note ?? ''
   };
+}
+
+/** The ingredient rows that get saved, in saving order. */
+const savedRows = (rows: Row[]) =>
+  rows.filter((row): row is IngredientRow => row.kind === 'ingredient' && !!row.name.trim());
+
+/** Row ids picked per saved step -> positions and group titles. */
+function toStepIngredients(v: FormValues): RecipeInput['step_ingredients'] {
+  const ids = savedRows(v.rows).map((row) => row.id);
+  const used = new Set(toIngredients(v.rows).map((line) => line.group));
+  return filledSteps(v.steps).map((step) => {
+    const lines = ids.flatMap((id, n) => (step.uses?.includes(id) ? [n] : []));
+    const groups = v.rows.flatMap((row) =>
+      row.kind === 'group' && step.uses?.includes(row.id) && used.has(orNull(row.title))
+        ? [row.title.trim()]
+        : []
+    );
+    return lines.length || groups.length ? { lines, groups } : null;
+  });
 }
 
 export function toIngredients(rows: Row[]): Partial<IngredientLine>[] {
@@ -176,6 +213,7 @@ export function toInput(v: FormValues): RecipeInput {
     cook_min: toNumber(v.cook),
     ingredients: toIngredients(v.rows),
     steps: filledSteps(v.steps).map((s) => s.text.trim()),
+    step_ingredients: toStepIngredients(v),
     tags: v.tags,
     source_url: orNull(v.sourceUrl),
     source_text: orNull(v.sourceText),

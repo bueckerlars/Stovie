@@ -1,3 +1,4 @@
+import type { StepIngredients } from './recipes';
 import { client } from './client';
 import type { IngredientLine, ScaledLine } from './recipes';
 
@@ -35,6 +36,7 @@ export type SharedRecipe = {
   scaled_ingredients: ScaledLine[] | null;
   steps: string[];
   step_images: ({ id: string; url: string } | null)[];
+  step_ingredients?: (StepIngredients | null)[];
   tags: string[];
   source_url: string | null;
   source_text: string | null;

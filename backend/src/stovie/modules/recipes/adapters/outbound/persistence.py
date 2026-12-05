@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unicodedata
+from dataclasses import asdict
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -45,6 +46,7 @@ from stovie.modules.recipes.domain.model import (
     RecipeVersion,
     RecipeView,
     ShareKind,
+    StepIngredients,
     Visibility,
 )
 from stovie.platform.kernel.errors import ConflictError, NotFoundError
@@ -122,6 +124,7 @@ class RecipeVersionRow(Base):
     cook_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
     steps: Mapped[list[str]] = mapped_column(JSON)
     step_images: Mapped[list[str | None] | None] = mapped_column(JSON, nullable=True)
+    step_ingredients: Mapped[list[dict[str, Any] | None] | None] = mapped_column(JSON, nullable=True)
     # nullable only for the expand migration; every write sets them
     title: Mapped[str | None] = mapped_column(String(200), nullable=True)
     tags: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
@@ -192,6 +195,8 @@ def _version(r: RecipeVersionRow, lines: list[RecipeIngredientRow]) -> RecipeVer
         r.title or "", tuple(r.tags or ()), r.source_url, r.source_text, r.description, r.servings,
         r.prep_min, r.cook_min, ingredients, tuple(r.steps),
         tuple(None if i is None else UUID(i) for i in r.step_images or ()), r.note,
+        tuple(None if p is None else StepIngredients(tuple(p["lines"]), tuple(p["groups"]))
+              for p in r.step_ingredients or ()),
     )  # fmt: skip
     return RecipeVersion(
         r.id,
@@ -308,6 +313,7 @@ class SqlRecipeRepository:
                 parent_version_id=v.parent_version_id,
                 description=c.description, servings=c.servings, prep_min=c.prep_min, cook_min=c.cook_min,
                 steps=list(c.steps), step_images=[None if i is None else str(i) for i in c.step_images],
+                step_ingredients=[None if p is None else asdict(p) for p in c.step_ingredients],
                 title=c.title, tags=list(c.tags), source_url=c.source_url,
                 source_text=c.source_text, note=c.note, change_summary=v.change_summary,
                 created_by=v.created_by, created_at=v.created_at,

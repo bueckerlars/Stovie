@@ -492,3 +492,28 @@ def test_step_images(api):
     assert patch({"steps": ["Alles neu"]}).json()["step_images"] == [None]
     restored = api.post(f"/recipes/{rid}/versions/{with_image}/restore").json()
     assert restored["step_images"][1]["id"] == img
+
+
+def test_step_ingredients_follow_steps_and_ingredients(api):
+    lines = [{"raw_text": "200 g Mehl", "group": "Vorteig"}, {"raw_text": "2 Eier", "group": "Teig"}]
+    pick = {"lines": [1], "groups": ["Vorteig"]}
+    r = api.post(
+        "/recipes",
+        json={
+            "title": "T",
+            "ingredients": lines,
+            "steps": ["a", " ", "b"],
+            "step_ingredients": [None, pick, pick],
+        },
+    ).json()
+    assert r["step_ingredients"] == [None, pick]  # the empty step took its slot with it
+    url = f"/recipes/{r['id']}"
+    assert api.patch(url, json={"description": "x"}).json()["step_ingredients"] == [None, pick]
+    copy = api.post(f"{url}/duplicate").json()
+    assert api.get(f"/recipes/{copy['id']}").json()["step_ingredients"] == [None, pick]
+    # positions would point elsewhere: back to automatic unless sent again
+    assert api.patch(url, json={"ingredients": lines[::-1]}).json()["step_ingredients"] == [None, None]
+    for bad in ([{"lines": [5]}, None], [{"groups": ["Nein"]}, None], [None]):
+        assert api.patch(url, json={"step_ingredients": bad}).status_code == 422
+    empty = api.patch(url, json={"step_ingredients": [{"lines": [], "groups": []}, None]})
+    assert empty.json()["step_ingredients"] == [None, None]

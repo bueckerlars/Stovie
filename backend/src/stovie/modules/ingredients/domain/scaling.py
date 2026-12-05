@@ -3,9 +3,9 @@
 Rounding (after scaling, before display):
 - g, ml: below 10 in steps of 0.5, below 100 whole numbers, above in steps of 5.
 - kg, l: steps of 0.05. Promotion: g/ml >= 1000 become kg/l. Demotion: kg/l < 1 become g/ml.
-- EL, TL, cup, Tasse, oz, lb, dl, cl: quarters below 10, whole numbers above.
-- everything else (pieces, unitless): halves below 10, whole numbers above.
-A positive amount never rounds to 0; it becomes the smallest step.
+- everything else (spoons, cups, pieces, unitless): not rounded, so ¼ stays ¼; display picks a fraction or
+  two decimals.
+A positive amount never becomes 0; it is at least the smallest step (0.01 where nothing is rounded).
 Ranges are converted to one common unit (decided by the upper value) and both ends are rounded.
 
 Display (`format_quantity`): whole numbers plain ("2"), fractions that have a glyph (halves, thirds,
@@ -23,7 +23,6 @@ from decimal import ROUND_HALF_UP, Decimal
 from stovie.modules.ingredients.domain.model import ParsedIngredient
 
 _THOUSAND = Decimal(1000)
-_QUARTERS = {"EL", "TL", "cup", "Tasse", "oz", "lb", "dl", "cl"}
 _PROMOTE = {"g": "kg", "ml": "l"}
 _DEMOTE = {v: k for k, v in _PROMOTE.items()}
 _GLYPHS = [
@@ -36,18 +35,13 @@ _GLYPHS = [
 ]  # fmt: skip
 
 
-def _step(value: Decimal, unit: str | None) -> Decimal:
-    if unit in ("g", "ml"):
-        return Decimal("0.5") if value < 10 else Decimal(1) if value < 100 else Decimal(5)
-    if unit in ("kg", "l"):
-        return Decimal("0.05")
-    if unit in _QUARTERS:
-        return Decimal("0.25") if value < 10 else Decimal(1)
-    return Decimal("0.5") if value < 10 else Decimal(1)
-
-
 def _round(value: Decimal, unit: str | None) -> Decimal:
-    step = _step(value, unit)
+    if unit in ("g", "ml"):
+        step = Decimal("0.5") if value < 10 else Decimal(1) if value < 100 else Decimal(5)
+    elif unit in ("kg", "l"):
+        step = Decimal("0.05")
+    else:
+        return max(value, Decimal("0.01"))
     return max((value / step).quantize(Decimal(1), ROUND_HALF_UP) * step, step)
 
 

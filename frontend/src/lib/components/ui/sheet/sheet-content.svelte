@@ -6,9 +6,9 @@
     variants: {
       side: {
         bottom:
-          'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-xl border-t border-border data-[state=open]:slide-in-from-bottom',
+          'inset-x-0 bottom-(--keyboard,0px) max-h-[calc(85dvh-var(--keyboard,0px))] rounded-t-xl border-t border-border data-[state=open]:slide-in-from-bottom',
         right:
-          'inset-y-0 right-0 w-full max-w-md border-l border-border data-[state=open]:slide-in-from-right'
+          'top-0 right-0 bottom-(--keyboard,0px) w-full max-w-md border-l border-border data-[state=open]:slide-in-from-right'
       }
     },
     defaultVariants: { side: 'bottom' }

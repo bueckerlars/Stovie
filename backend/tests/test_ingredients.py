@@ -108,11 +108,13 @@ SCALE = [
     ("33.3", None, "g", "1", "33", None, "g"),
     ("7.3", None, "g", "1", "7.5", None, "g"),
     ("1", None, "EL", "1.5", "1.5", None, "EL"),
-    ("1", None, "TL", "0.3", "0.25", None, "TL"),
-    ("1", None, "TL", "0.01", "0.25", None, "TL"),  # never 0
+    ("1", None, "TL", "0.3", "0.3", None, "TL"),
+    ("1", None, "TL", "0.001", "0.01", None, "TL"),  # never 0
     ("0.5", None, "TL", "3", "1.5", None, "TL"),
     ("3", None, None, "1.5", "4.5", None, None),
-    ("3", None, None, "1.1", "3.5", None, None),
+    ("3", None, None, "1.1", "3.3", None, None),
+    ("0.5", None, None, "0.5", "0.25", None, None),  # fractions are not rounded away
+    ("0.5", None, "Packung", "1.5", "0.75", None, "Packung"),
     ("12", None, "Stück", "1.5", "18", None, "Stück"),
     ("1", "2", "EL", "2", "2", "4", "EL"),
     ("500", "800", "g", "2", "1", "1.6", "kg"),  # range follows the upper value

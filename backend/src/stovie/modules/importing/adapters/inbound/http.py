@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from stovie.modules.identity.api import CurrentActor
 from stovie.modules.importing.application.ports import MAX_IMPORT_IMAGES, MAX_TEXT_CHARS
 from stovie.modules.importing.application.use_cases import MAX_IMAGE_BYTES, ImportPreview, ImportService
-from stovie.modules.recipes.api import IngredientInput, RecipeDraft
+from stovie.modules.recipes.api import IngredientInput, RecipeDraft, StepIngredients
 from stovie.platform.http.app import get_container
 from stovie.platform.kernel.container import Container
 
@@ -59,6 +59,7 @@ class DraftDto(BaseModel):
     source_text: str | None = Field(None, max_length=2000)
     note: str | None = Field(None, max_length=5000)
     origin: str = "import_url"
+    step_ingredients: list[StepIngredients | None] = Field(default_factory=list, max_length=100)
 
     def to_draft(self) -> RecipeDraft:
         def dec(x: float | None) -> Decimal | None:
@@ -82,6 +83,7 @@ class DraftDto(BaseModel):
             source_text=self.source_text,
             note=self.note,
             origin=self.origin,
+            step_ingredients=self.step_ingredients,
         )
 
     @classmethod

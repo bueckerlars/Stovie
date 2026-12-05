@@ -1,5 +1,6 @@
 <script lang="ts">
   import '$lib/styles/app.css';
+  import { onMount } from 'svelte';
   import { onNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { ModeWatcher } from 'mode-watcher';
@@ -15,10 +16,12 @@
     Slot
   } from '$lib/features';
   import { recipeTransition } from '$lib/features/recipes';
+  import { trackKeyboard } from '$lib/utils/keyboard';
 
   let { data, children } = $props();
 
   onNavigate(recipeTransition);
+  onMount(trackKeyboard);
 
   $effect.pre(() => {
     capabilities.current = data.capabilities;

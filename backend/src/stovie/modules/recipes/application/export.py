@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from dataclasses import asdict
 from typing import Any
 
 from stovie.modules.recipes.application.formatting import format_line
@@ -54,6 +55,7 @@ def to_jsonld(
             "source_text": r.source_text,
             "origin": r.origin,
             "is_favorite": r.is_favorite,
+            "step_ingredients": [None if p is None else asdict(p) for p in c.step_ingredients],
             "ingredients": [
                 {
                     "raw_text": i.raw_text,

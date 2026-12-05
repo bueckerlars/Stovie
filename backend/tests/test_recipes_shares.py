@@ -162,7 +162,7 @@ def test_public_view_anonymous(api, guest):
     assert rec["scaled_ingredients"] is None and rec["ingredients"][0]["name"] == "Rindfleisch"
     assert set(rec) == {
         "id", "title", "description", "servings", "prep_min", "cook_min", "ingredients", "scaled_ingredients",
-        "steps", "step_images", "tags", "source_url", "source_text", "note", "images",
+        "steps", "step_images", "step_ingredients", "tags", "source_url", "source_text", "note", "images",
     }  # fmt: skip
     # logged in: the same link shows id and note
     d = api.get("/shares/gulasch").json()

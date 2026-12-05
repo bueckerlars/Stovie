@@ -26,3 +26,4 @@ New records start at ADR-0014: copy the shape of an existing one (Decision, Cont
 | [0019](0019-step-images.md) | Step images: versioned references, files kept |
 | [0020](0020-mcp-server.md) | MCP server with scoped API tokens |
 | [0021](0021-ai-release-stages.md) | AI release in stages |
+| [0022](0022-step-ingredients.md) | Hand-picked ingredients per step |

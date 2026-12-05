@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from stovie.modules.identity.api import Actor, ClientIp, CurrentActor, OptionalActor
 from stovie.modules.recipes.adapters.inbound.http import IngredientOut, ScaledOut
 from stovie.modules.recipes.application.shares import SharedRecipe, ShareInfo, ShareService
-from stovie.modules.recipes.domain.model import RecipeImage, ShareKind
+from stovie.modules.recipes.domain.model import RecipeImage, ShareKind, StepIngredients
 from stovie.platform.http.app import API_PREFIX, get_container
 from stovie.platform.http.auth import PublicRouter
 from stovie.platform.kernel.container import Container
@@ -91,6 +91,7 @@ class SharedRecipeBody(BaseModel):
     scaled_ingredients: list[ScaledOut] | None
     steps: list[str]
     step_images: list[SharedImageOut | None]  # one per step
+    step_ingredients: list[StepIngredients | None]  # one per step, None = automatic
     tags: list[str]
     source_url: str | None
     source_text: str | None
@@ -116,6 +117,7 @@ class SharedOut(BaseModel):
             prep_min=c.prep_min, cook_min=c.cook_min,
             ingredients=[IngredientOut.of(i) for i in c.ingredients],
             scaled_ingredients=None if s.scaled is None else [ScaledOut.of(x) for x in s.scaled],
+            step_ingredients=list(c.step_ingredients) or [None] * len(c.steps),
             steps=list(c.steps), tags=r.tags, source_url=r.source_url, source_text=r.source_text,
             note=c.note if s.is_owner else None,
             images=[image(i) for i in s.view.images],

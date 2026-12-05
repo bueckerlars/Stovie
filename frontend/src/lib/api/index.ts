@@ -42,7 +42,8 @@ export type {
   RecipeSort,
   RecipeVersion,
   RecipeVersionContent,
-  ScaledLine
+  ScaledLine,
+  StepIngredients
 } from './recipes';
 export type { ImportResult } from './importing';
 export type { ParsedIngredient } from './ingredients';

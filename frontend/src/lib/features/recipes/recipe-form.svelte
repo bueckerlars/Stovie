@@ -488,7 +488,7 @@
           <CardSection>
             <Stack gap={4}>
               <Heading variant="h2">Zubereitung</Heading>
-              <StepEditor bind:steps={values.steps} />
+              <StepEditor bind:steps={values.steps} rows={values.rows} title={values.title} />
             </Stack>
           </CardSection>
         </Card>

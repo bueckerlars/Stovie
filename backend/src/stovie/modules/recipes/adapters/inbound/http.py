@@ -24,7 +24,14 @@ from stovie.modules.recipes.application.dto import (
     VersionInfo,
 )
 from stovie.modules.recipes.application.use_cases import MAX_IMAGE_BYTES, RecipeService
-from stovie.modules.recipes.domain.model import IngredientLine, Origin, RecipeImage, RecipeView, Visibility
+from stovie.modules.recipes.domain.model import (
+    IngredientLine,
+    Origin,
+    RecipeImage,
+    RecipeView,
+    StepIngredients,
+    Visibility,
+)
 from stovie.platform.http.app import API_PREFIX, get_container
 from stovie.platform.http.paging import Page, PageParams, decode_cursor, make_page, page_params
 from stovie.platform.kernel.container import Container
@@ -93,12 +100,14 @@ class RecipeIn(Req):
     origin: Origin = Origin.MANUAL
     change_summary: str | None = Field(None, max_length=300)
     visibility: Visibility = Visibility.PRIVATE
+    step_ingredients: list[StepIngredients | None] = Field([], max_length=100)  # parallel to steps
 
     def to_draft(self) -> RecipeDraft:
         return RecipeDraft(
             self.title, self.description, self.servings, self.prep_min, self.cook_min,
             [i.to_input() for i in self.ingredients], self.steps, self.tags, self.source_url,
             self.source_text, self.note, self.origin, self.change_summary, self.visibility,
+            self.step_ingredients,
         )  # fmt: skip
 
 
@@ -118,9 +127,12 @@ class RecipePatchIn(Req):
     note: str | None = Field(None, max_length=5000)
     change_summary: str | None = Field(None, max_length=300)
     step_images: list[UUID | None] | None = Field(None, max_length=100)  # parallel to steps
+    step_ingredients: list[StepIngredients | None] | None = Field(None, max_length=100)
 
     def changes(self) -> dict[str, Any]:
         out = self.model_dump(exclude_unset=True)
+        if "step_ingredients" in out:
+            out["step_ingredients"] = self.step_ingredients
         if "ingredients" in out:
             out["ingredients"] = [i.to_input() for i in (self.ingredients or [])]
         return out
@@ -205,6 +217,7 @@ class RecipeOut(BaseModel):
     scaled_ingredients: list[ScaledOut] | None = None  # only with ?servings=N
     steps: list[str]
     step_images: list[StepImageOut | None]  # one per step
+    step_ingredients: list[StepIngredients | None]  # one per step, None = automatic
     tags: list[str]
     source_url: str | None
     source_text: str | None
@@ -231,6 +244,7 @@ class RecipeOut(BaseModel):
             steps=list(c.steps),
             step_images=[None if i is None else StepImageOut(id=i.id, url=f"{API_PREFIX}/media/{i.id}")
                          for i in v.step_images()],
+            step_ingredients=list(c.step_ingredients) or [None] * len(c.steps),
             tags=r.tags, source_url=r.source_url, source_text=r.source_text,
             note=c.note if owner else None,  # the note is the owner's
             origin=r.origin, is_favorite=r.is_favorite, created_at=r.created_at,
@@ -289,6 +303,7 @@ class VersionContentOut(VersionOut):
     ingredients: list[IngredientOut]
     steps: list[str]
     step_image_ids: list[UUID | None]  # () = no step has one
+    step_ingredients: list[StepIngredients | None]  # () = all automatic
     tags: list[str]
     source_url: str | None
     source_text: str | None
@@ -301,6 +316,7 @@ class VersionContentOut(VersionOut):
             **vars(d.info), description=c.description, servings=c.servings, prep_min=c.prep_min,
             cook_min=c.cook_min, ingredients=[IngredientOut.of(i) for i in c.ingredients],
             steps=list(c.steps), step_image_ids=list(c.step_images),
+            step_ingredients=list(c.step_ingredients),
             tags=list(c.tags), source_url=c.source_url, source_text=c.source_text,
             created_by_name=d.info.editor_name,
         )  # fmt: skip

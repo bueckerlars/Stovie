@@ -169,3 +169,28 @@ const stepImageRecipe = {
   source_text: null,
   note: null
 };
+
+describe('step ingredients', () => {
+  const line = (name: string, group: string) => ({ name, group, raw_text: name });
+  const recipe = {
+    title: 'T',
+    description: null,
+    servings: null,
+    prep_min: null,
+    cook_min: null,
+    ingredients: [line('Mehl', 'Vorteig'), line('Mehl', 'Teig'), line('Salz', 'Teig')],
+    steps: ['a', 'b'],
+    step_ingredients: [{ lines: [2], groups: ['Vorteig'] }, null],
+    tags: [],
+    source_url: null,
+    source_text: null,
+    note: null
+  };
+
+  it('round-trips and follows a removed row', () => {
+    const values = valuesFromRecipe(recipe);
+    expect(toInput(values).step_ingredients).toEqual(recipe.step_ingredients);
+    values.rows = values.rows.filter((r) => r.kind !== 'ingredient' || r.name !== 'Salz');
+    expect(toInput(values).step_ingredients).toEqual([{ lines: [], groups: ['Vorteig'] }, null]);
+  });
+});

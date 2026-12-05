@@ -19,6 +19,7 @@ type Content = Pick<
   | 'steps'
 > & {
   step_image_ids?: (string | null)[];
+  step_ingredients?: RecipeVersionContent['step_ingredients'];
   step_images?: ({ id: string } | null)[];
 };
 
@@ -50,6 +51,15 @@ export function diffVersions(before: Content, after: Content): VersionDiff {
   const [a, b] = [imageIds(before), imageIds(after)];
   if (a.filter(Boolean).join() !== b.filter(Boolean).join())
     fields.push({ label: 'Schrittbilder', before: count(a), after: count(b) });
+  const picks = (c: Content) =>
+    c.steps.flatMap((_, i) => {
+      const pick = c.step_ingredients?.[i];
+      if (!pick) return [];
+      const names = [...pick.groups, ...pick.lines.map((n) => c.ingredients[n]?.name)];
+      return [`Schritt ${i + 1}: ${names.join(', ')}`];
+    });
+  const [was, now] = [picks(before).join(' · '), picks(after).join(' · ')];
+  if (was !== now) fields.push({ label: 'Zutaten je Schritt', before: was, after: now });
   return {
     fields,
     ingredients: lineDiff(ingredientTexts(before), ingredientTexts(after)),
