@@ -5,14 +5,18 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter
+from sqlalchemy.orm import Session, sessionmaker
 
 from stovie.modules.importing.adapters.inbound.http import build_router
 from stovie.modules.importing.adapters.outbound.extractor import SchemaOrgExtractor
 from stovie.modules.importing.adapters.outbound.fetcher import HttpxFetcher
+from stovie.modules.importing.adapters.outbound.persistence import SqlImportingUow
+from stovie.modules.importing.application.jobs import ImportJobs
 from stovie.modules.importing.application.use_cases import ImportService
 from stovie.platform.health.model import HealthCheck
 from stovie.platform.kernel.container import Container
 from stovie.platform.kernel.events import Subscription
+from stovie.platform.storage.blob import BlobStorage
 
 
 class ImportingModule:
@@ -21,7 +25,17 @@ class ImportingModule:
 
     def register(self, container: Container) -> None:
         hosts = frozenset(container.settings.importing_allowed_internal_hosts)
-        container.provide(ImportService, ImportService(HttpxFetcher(hosts), SchemaOrgExtractor()))
+        service = ImportService(HttpxFetcher(hosts), SchemaOrgExtractor())
+        container.provide(ImportService, service)
+        sessions = container.get(sessionmaker[Session])
+        jobs = ImportJobs(
+            uow=lambda: SqlImportingUow(sessions, container.bus),
+            blobs=container.get(BlobStorage),
+            imports=service,
+            clock=container.clock,
+            ids=container.ids,
+        )
+        container.provide(ImportJobs, jobs)
 
     def routers(self) -> list[APIRouter]:
         return [build_router()]

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from datetime import datetime
+from types import TracebackType
+from typing import Protocol, Self
 from uuid import UUID
 
+from stovie.modules.importing.domain.job import ImportJob, SourceAsset
 from stovie.modules.recipes.api import RecipeDraft
 from stovie.platform.kernel.errors import ValidationFailed
 
@@ -100,3 +103,32 @@ class ModelExtractor(Protocol):
 
     def extract_images(self, images: list[bytes], user_id: UUID, known_tags: list[str]) -> RecipeDraft:
         """WebP pages of one recipe, in order. Raises like `extract`, or NoVisionModel."""
+
+
+class ImportJobRepository(Protocol):
+    def add(self, job: ImportJob) -> None: ...
+    def get(self, job_id: UUID) -> ImportJob | None: ...
+    def update(self, job: ImportJob) -> None: ...
+    def delete(self, job_id: UUID) -> None: ...  # with its assets
+    def claim_next(self, now: datetime) -> ImportJob | None:
+        """Moves the oldest queued job to extracting in one statement; only one caller gets it."""
+
+    def open_jobs(self, user_id: UUID) -> list[ImportJob]: ...  # not done, newest first
+    def count_ai_since(self, user_id: UUID, since: datetime) -> int: ...  # used_ai, created after `since`
+    def add_asset(self, asset: SourceAsset) -> None: ...
+    def assets(self, job_id: UUID) -> list[SourceAsset]: ...  # by page_no
+    def get_asset(self, asset_id: UUID) -> SourceAsset | None: ...
+    def recipe_assets(self, recipe_id: UUID) -> list[SourceAsset]: ...
+    def link_assets(self, job_id: UUID, recipe_id: UUID) -> None: ...
+
+
+class ImportingUow(Protocol):
+    @property
+    def jobs(self) -> ImportJobRepository: ...
+
+    def commit(self) -> None: ...
+    def rollback(self) -> None: ...
+    def __enter__(self) -> Self: ...
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
+    ) -> None: ...

@@ -1,0 +1,243 @@
+"""Import jobs (SPEC 3.2): keep the sources, extract in the worker, review, save with the sources."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass, replace
+from datetime import timedelta
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+import structlog
+
+from stovie.modules.identity.api import Actor, Role
+from stovie.modules.importing.application.ports import MAX_TEXT_CHARS, ImportingUow
+from stovie.modules.importing.application.use_cases import (
+    ImportPreview,
+    ImportService,
+    SaveResult,
+    prepare_images,
+)
+from stovie.modules.importing.domain.job import (
+    AssetKind,
+    ImportJob,
+    JobError,
+    JobStatus,
+    SourceAsset,
+    SourceType,
+)
+from stovie.modules.importing.domain.urls import normalise_url
+from stovie.modules.recipes.api import IngredientInput, RecipeDraft, StepIngredients
+from stovie.platform.kernel.errors import (
+    ConflictError,
+    NotFoundError,
+    RateLimitedError,
+    ValidationFailed,
+)
+from stovie.platform.kernel.ids import Clock, IdGenerator
+from stovie.platform.storage.blob import BlobStorage
+
+log = structlog.get_logger()
+
+AI_JOBS_PER_HOUR = 20  # per user, to bound cost
+_ORIGIN = {SourceType.URL: "import_url", SourceType.TEXT: "import_text", SourceType.IMAGE: "import_image"}
+_UNEXPECTED = JobError("import_failed", "Der Import ist fehlgeschlagen. Bitte versuche es erneut.")
+
+
+@dataclass(frozen=True)
+class Source:
+    """Exactly one of them."""
+
+    url: str | None = None
+    text: str | None = None
+    files: Sequence[bytes] = ()
+
+
+@dataclass(frozen=True)
+class JobView:
+    job: ImportJob
+    assets: list[SourceAsset]
+    preview: ImportPreview | None  # in review
+
+
+def _encode(p: ImportPreview) -> dict[str, Any]:
+    draft: dict[str, Any] = json.loads(json.dumps(asdict(p.draft), default=str))  # Decimal as text
+    return {"draft": draft, "image_url": p.image_url, "duplicate_of": p.duplicate_of and str(p.duplicate_of)}
+
+
+def _decode(data: dict[str, Any]) -> ImportPreview:
+    d = dict(data["draft"])
+
+    def dec(x: str | None) -> Decimal | None:
+        return None if x is None else Decimal(x)
+
+    d["ingredients"] = [
+        IngredientInput(**(i | {"quantity": dec(i["quantity"]), "quantity_max": dec(i["quantity_max"])}))
+        for i in d["ingredients"]
+    ]
+    d["step_ingredients"] = [
+        None if s is None else StepIngredients(tuple(s["lines"]), tuple(s["groups"]))
+        for s in d["step_ingredients"]
+    ]
+    duplicate = data["duplicate_of"]
+    return ImportPreview(RecipeDraft(**d), data["image_url"], UUID(duplicate) if duplicate else None)
+
+
+class ImportJobs:
+    def __init__(
+        self,
+        uow: Callable[[], ImportingUow],
+        blobs: BlobStorage,
+        imports: ImportService,
+        clock: Clock,
+        ids: IdGenerator,
+    ) -> None:
+        self._uow, self._blobs, self._imports = uow, blobs, imports
+        self._clock, self._ids = clock, ids
+
+    def submit(self, source: Source, actor: Actor) -> ImportJob:
+        """Stores the sources and queues the job. Raises ValidationFailed, NotFoundError (no model)."""
+        now = self._clock.now()
+        job_id = self._ids.new_id()
+        assets: list[SourceAsset] = []
+        if source.url:
+            kind = SourceType.URL
+            url = normalise_url(source.url)
+            assets.append(SourceAsset(self._ids.new_id(), job_id, AssetKind.URL, url=url))
+        elif source.text is not None:
+            kind = SourceType.TEXT
+            text = source.text.strip()
+            if not text or len(text) > MAX_TEXT_CHARS:
+                raise ValidationFailed(f"Bitte 1 bis {MAX_TEXT_CHARS} Zeichen Text einfügen.")
+            assets.append(self._file(job_id, AssetKind.TEXT, text.encode(), "text/plain"))
+        else:
+            kind = SourceType.IMAGE
+            assets += [
+                self._file(job_id, AssetKind.IMAGE, img, "image/webp", page)
+                for page, img in enumerate(prepare_images(list(source.files)), 1)
+            ]
+        if kind is not SourceType.URL and not self._imports.model_extractor:
+            raise NotFoundError()
+        job = ImportJob(
+            job_id, kind, JobStatus.QUEUED, actor.id, now, now, used_ai=kind is not SourceType.URL
+        )
+        try:
+            with self._uow() as uow:
+                self._check_rate(uow, actor)
+                uow.jobs.add(job)
+                for a in assets:
+                    uow.jobs.add_asset(a)
+                uow.commit()
+        except Exception:
+            self._delete_blobs(assets)
+            raise
+        return job
+
+    def _file(
+        self, job_id: UUID, kind: AssetKind, data: bytes, mime: str, page: int | None = None
+    ) -> SourceAsset:
+        blob = self._blobs.put(data)
+        return SourceAsset(self._ids.new_id(), job_id, kind, mime, blob_path=blob, page_no=page)
+
+    def _check_rate(self, uow: ImportingUow, actor: Actor) -> None:
+        since = self._clock.now() - timedelta(hours=1)
+        if uow.jobs.count_ai_since(actor.id, since) >= AI_JOBS_PER_HOUR:
+            raise RateLimitedError("Zu viele KI-Importe. Bitte versuche es später erneut.")
+
+    def _delete_blobs(self, assets: Sequence[SourceAsset]) -> None:
+        for a in assets:
+            if a.blob_path:
+                self._blobs.delete(a.blob_path)
+
+    def run_next(self) -> bool:
+        """Claims the oldest queued job and extracts it. False if there was none."""
+        with self._uow() as uow:
+            job = uow.jobs.claim_next(self._clock.now())
+            uow.commit()
+        if job is None:
+            return False
+        with self._uow() as uow:
+            assets = uow.jobs.assets(job.id)
+        structlog.contextvars.bind_contextvars(import_job_id=str(job.id))
+        try:
+            preview = self._extract(job, assets)
+            job.to_review(_encode(preview), preview.used_ai, self._clock.now())
+        except ValidationFailed as e:  # ImportFailed and input limits: German detail for the UI
+            job.fail(JobError(e.code, e.detail or e.title), self._clock.now())
+        except Exception as e:
+            log.warning("import_job_failed", error=type(e).__name__)
+            job.fail(_UNEXPECTED, self._clock.now())
+        finally:
+            structlog.contextvars.unbind_contextvars("import_job_id")
+        with self._uow() as uow:
+            uow.jobs.update(job)
+            uow.commit()
+        return True
+
+    def _extract(self, job: ImportJob, assets: list[SourceAsset]) -> ImportPreview:
+        actor = Actor(job.created_by, Role.MEMBER)  # only the id is used: tags and duplicates it may read
+        if job.source_type is SourceType.URL:
+            url = next(a.url for a in assets if a.url)
+            return self._imports.preview(url, actor, ai_fallback=True)
+        files = [self._blobs.get(a.blob_path) for a in assets if a.blob_path]
+        if job.source_type is SourceType.TEXT:
+            return self._imports.preview_text(files[0].decode(), actor)
+        return self._imports.preview_images(files, actor)
+
+    def _own(self, uow: ImportingUow, job_id: UUID, actor: Actor) -> ImportJob:
+        job = uow.jobs.get(job_id)
+        if job is None or job.created_by != actor.id:
+            raise NotFoundError()
+        return job
+
+    def get(self, job_id: UUID, actor: Actor) -> JobView:
+        with self._uow() as uow:
+            job = self._own(uow, job_id, actor)
+            assets = uow.jobs.assets(job_id)
+        preview = _decode(job.draft_json) if job.draft_json and job.status is JobStatus.REVIEW else None
+        return JobView(job, assets, preview)
+
+    def list_open(self, actor: Actor) -> list[ImportJob]:
+        with self._uow() as uow:
+            return uow.jobs.open_jobs(actor.id)
+
+    def confirm(self, job_id: UUID, draft: RecipeDraft, actor: Actor) -> SaveResult:
+        """Saves the reviewed draft as a recipe that keeps the job's sources."""
+        with self._uow() as uow:
+            job = self._own(uow, job_id, actor)
+        if job.status is not JobStatus.REVIEW or not job.draft_json:
+            raise ConflictError("Dieser Import wartet nicht auf die Prüfung.")
+        image_url = _decode(job.draft_json).image_url  # from the job, never from the client
+        result = self._imports.save(replace(draft, origin=_ORIGIN[job.source_type]), image_url, actor)
+        with self._uow() as uow:
+            job = self._own(uow, job_id, actor)
+            job.done(result.id, self._clock.now())
+            uow.jobs.update(job)
+            uow.jobs.link_assets(job_id, result.id)
+            uow.commit()
+        return result
+
+    def retry(self, job_id: UUID, actor: Actor) -> ImportJob:
+        with self._uow() as uow:
+            job = self._own(uow, job_id, actor)
+            if job.status is not JobStatus.FAILED:
+                raise ConflictError("Nur fehlgeschlagene Importe können wiederholt werden.")
+            if job.used_ai:
+                self._check_rate(uow, actor)
+            job.requeue(self._clock.now())
+            uow.jobs.update(job)
+            uow.commit()
+        return job
+
+    def discard(self, job_id: UUID, actor: Actor) -> None:
+        """Deletes the job and its sources. Not while it runs, and not once saved as a recipe."""
+        with self._uow() as uow:
+            job = self._own(uow, job_id, actor)
+            if not job.discardable:
+                raise ConflictError("Dieser Import kann gerade nicht verworfen werden.")
+            assets = uow.jobs.assets(job_id)
+            uow.jobs.delete(job_id)
+            uow.commit()
+        self._delete_blobs(assets)

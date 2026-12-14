@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections import deque
-from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -19,12 +17,10 @@ from pydantic_ai.usage import UsageLimits
 
 from stovie.modules.importing.api import MAX_TEXT_CHARS, ExtractionFailed, NoRecipeFound, NoVisionModel
 from stovie.modules.recipes.api import IngredientInput, RecipeDraft
-from stovie.platform.kernel.errors import RateLimitedError, ValidationFailed
-from stovie.platform.kernel.ids import Clock
+from stovie.platform.kernel.errors import ValidationFailed
 
 log = structlog.get_logger()
 
-CALLS_PER_HOUR = 20  # per user, to bound cost
 TIMEOUT_S = 60
 
 # Step 1, images only: get at what is there. Step 2 turns it into a recipe for the app.
@@ -159,28 +155,14 @@ def _to_draft(r: LlmRecipe) -> RecipeDraft:
 
 
 class LlmExtractor:
-    def __init__(self, model: Model, clock: Clock, vision: Model | None = None) -> None:
+    def __init__(self, model: Model, vision: Model | None = None) -> None:
         """`vision` reads images: the specification's vision entries only, None if it has none."""
         self._reader = Agent(model, output_type=LlmSource, instructions=READ_INSTRUCTIONS)
         self._writer = Agent(model, output_type=LlmRecipe, instructions=INSTRUCTIONS)
         self._vision = vision
-        self._clock = clock
-        self._lock = threading.Lock()
-        # shortcut: the rate limit lives in memory (one API process); persist it when the worker calls LLMs.
-        self._calls: dict[UUID, deque[datetime]] = {}
         # The provider's async HTTP client is bound to one event loop, but callers are threadpool threads.
         self._loop = asyncio.new_event_loop()
         threading.Thread(target=self._loop.run_forever, name="llm", daemon=True).start()
-
-    def _count_call(self, user_id: UUID) -> None:
-        now = self._clock.now()
-        with self._lock:
-            calls = self._calls.setdefault(user_id, deque())
-            while calls and calls[0] <= now - timedelta(hours=1):
-                calls.popleft()
-            if len(calls) >= CALLS_PER_HOUR:
-                raise RateLimitedError("Zu viele KI-Importe. Bitte versuche es später erneut.")
-            calls.append(now)
 
     def extract(self, text: str, user_id: UUID, known_tags: list[str]) -> RecipeDraft:
         text = text.strip()
@@ -226,7 +208,6 @@ class LlmExtractor:
         use_case: str,
         nothing: str,
     ) -> RecipeDraft:
-        self._count_call(user_id)
         # Plain OpenTelemetry: a silent no-op without Logfire. The coroutine inherits this thread's context.
         # Errors are handled inside the span, which would record the message, and that can quote the input.
         with trace.get_tracer("stovie").start_as_current_span(

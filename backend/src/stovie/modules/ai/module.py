@@ -62,7 +62,7 @@ class AiModule:
             from stovie.modules.ai.adapters.outbound.registry import build_model
 
             model = build_model(ai.model_specification, keys, urls)
-            return LlmExtractor(model, container.clock, build_model(vision, keys, urls) if vision else None)
+            return LlmExtractor(model, build_model(vision, keys, urls) if vision else None)
 
         container.get(ImportService).model_extractor = LazyExtractor(build)
 

@@ -1,0 +1,312 @@
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import pytest
+from sqlalchemy.orm import sessionmaker
+
+from importing_fakes import FakeImportingUow, FakeJobRepo
+from recipes_fakes import FakeBlobs, World
+from stovie.modules.identity.api import Actor, Role
+from stovie.modules.importing.adapters.outbound.extractor import SchemaOrgExtractor
+from stovie.modules.importing.adapters.outbound.persistence import SqlImportingUow
+from stovie.modules.importing.application.jobs import AI_JOBS_PER_HOUR, ImportJobs, Source
+from stovie.modules.importing.application.ports import ExtractionFailed, FetchedPage, NoRecipeFound
+from stovie.modules.importing.application.use_cases import ImportService
+from stovie.modules.importing.domain.job import (
+    AssetKind,
+    ImportJob,
+    JobError,
+    JobStatus,
+    SourceAsset,
+    SourceType,
+)
+from stovie.modules.recipes import api as recipes_api
+from stovie.modules.recipes.api import IngredientInput, RecipeDraft
+from stovie.platform.kernel.errors import ConflictError, NotFoundError, RateLimitedError, ValidationFailed
+from stovie.platform.kernel.events import EventBus
+from stovie.platform.kernel.ids import Uuid7Generator, uuid7
+from stovie.platform.persistence import create_sqlite_engine
+from stovie.platform.persistence.alembic_setup import upgrade_to_head
+from test_importing_extractor import FIX
+
+T0 = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def job(**kw):
+    defaults = {"source_type": SourceType.TEXT, "status": JobStatus.QUEUED, "created_by": uuid4()}
+    return ImportJob(**({"id": uuid7(), "created_at": T0, "updated_at": T0} | defaults | kw))
+
+
+# Domain: the status machine
+
+
+def test_happy_path_and_retry():
+    j = job()
+    j.start(T0)
+    assert (j.status, j.attempts) == (JobStatus.EXTRACTING, 1)
+    j.fail(JobError("x", "kaputt"), T0)
+    j.requeue(T0)
+    assert j.error is None and j.status is JobStatus.QUEUED
+    j.start(T0)
+    j.to_review({"draft": {}}, True, T0)
+    j.done(uuid4(), T0)
+    assert j.status is JobStatus.DONE and j.used_ai and not j.discardable
+
+
+@pytest.mark.parametrize(
+    ("status", "move"),
+    [
+        (JobStatus.QUEUED, "to_review"),
+        (JobStatus.REVIEW, "start"),
+        (JobStatus.DONE, "requeue"),
+        (JobStatus.REVIEW, "requeue"),
+        (JobStatus.QUEUED, "done"),
+    ],
+)
+def test_illegal_moves(status, move):
+    j = job(status=status)
+    args = {"to_review": ({}, False, T0), "start": (T0,), "requeue": (T0,), "done": (uuid4(), T0)}[move]
+    with pytest.raises(ConflictError):
+        getattr(j, move)(*args)
+
+
+def test_discardable_only_when_not_running_and_not_saved():
+    assert [s for s in JobStatus if job(status=s).discardable] == [
+        JobStatus.QUEUED,
+        JobStatus.REVIEW,
+        JobStatus.FAILED,
+    ]
+
+
+# Repository contract: the fake and SQLAlchemy behave the same.
+
+
+@pytest.fixture(params=["fake", "sql"])
+def uow(request, tmp_path):
+    if request.param == "fake":
+        repo = FakeJobRepo()
+        return lambda: FakeImportingUow(repo)
+    engine = create_sqlite_engine(tmp_path / "t.db")
+    upgrade_to_head(engine)
+    sessions = sessionmaker(engine, expire_on_commit=False)
+    return lambda: SqlImportingUow(sessions, EventBus())
+
+
+def save(uow, *jobs, assets=()):
+    with uow() as u:
+        for j in jobs:
+            u.jobs.add(j)
+        for a in assets:
+            u.jobs.add_asset(a)
+        u.commit()
+
+
+def test_contract_round_trip_and_update(uow):
+    j = job(draft_json={"draft": {"title": "x"}}, error=JobError("c", "d"), used_ai=True)
+    save(uow, j)
+    with uow() as u:
+        assert u.jobs.get(j.id) == j
+        j.status, j.error = JobStatus.EXTRACTING, None
+        u.jobs.update(j)
+        u.commit()
+    with uow() as u:
+        assert u.jobs.get(j.id) == j
+        assert u.jobs.get(uuid4()) is None
+
+
+def test_contract_claims_the_oldest_queued_job_once(uow):
+    old, new, busy = job(), job(created_at=T0 + timedelta(1)), job(status=JobStatus.REVIEW)
+    save(uow, new, old, busy)
+    claimed = []
+    for _ in range(3):
+        with uow() as u:
+            claimed.append(u.jobs.claim_next(T0 + timedelta(2)))
+            u.commit()
+    assert [c and c.id for c in claimed] == [old.id, new.id, None]
+    assert claimed[0].status is JobStatus.EXTRACTING and claimed[0].attempts == 1
+    with uow() as u:
+        assert u.jobs.get(old.id).status is JobStatus.EXTRACTING
+
+
+def test_contract_open_jobs_and_ai_count(uow):
+    me = uuid4()
+    a = job(created_by=me, used_ai=True)
+    b = job(created_by=me, created_at=T0 + timedelta(1), status=JobStatus.FAILED)
+    done = job(created_by=me, status=JobStatus.DONE, used_ai=True, created_at=T0 + timedelta(2))
+    save(uow, a, b, done, job(used_ai=True))
+    with uow() as u:
+        assert [j.id for j in u.jobs.open_jobs(me)] == [b.id, a.id]
+        assert u.jobs.count_ai_since(me, T0 - timedelta(seconds=1)) == 2
+        assert u.jobs.count_ai_since(me, T0 + timedelta(hours=1)) == 1
+
+
+def test_contract_assets_link_and_cascade(uow):
+    j, recipe = job(), uuid4()
+    p2 = SourceAsset(uuid7(), j.id, AssetKind.IMAGE, "image/webp", blob_path="ab/" + "c" * 32, page_no=2)
+    p1 = SourceAsset(uuid7(), j.id, AssetKind.IMAGE, "image/webp", blob_path="ab/" + "d" * 32, page_no=1)
+    save(uow, j, assets=[p2, p1])
+    with uow() as u:
+        assert u.jobs.assets(j.id) == [p1, p2]
+        assert u.jobs.get_asset(p1.id) == p1
+        u.jobs.link_assets(j.id, recipe)
+        u.commit()
+    with uow() as u:
+        assert [a.id for a in u.jobs.recipe_assets(recipe)] == [p1.id, p2.id]
+        u.jobs.delete(j.id)
+        u.commit()
+    with uow() as u:
+        assert u.jobs.get(j.id) is None and u.jobs.get_asset(p1.id) is None
+
+
+# Use cases against fakes
+
+
+class Fetcher:
+    def fetch_html(self, url):
+        page = "https://koch.example/r/1"
+        return FetchedPage(url, (FIX / "chefkoch_jsonld.html").read_text() if url == page else "<p>x</p>")
+
+    def fetch_image(self, url, max_bytes):
+        raise AssertionError("no image in these tests")
+
+
+class Model:
+    def __init__(self):
+        self.fail: Exception | None = None
+        self.images: list[bytes] = []
+
+    def extract(self, text, user_id, known_tags):
+        if self.fail:
+            raise self.fail
+        return RecipeDraft(title="Suppe", ingredients=[IngredientInput(raw_text="1 l Wasser")])
+
+    def extract_images(self, images, user_id, known_tags):
+        self.images = images
+        return self.extract("", user_id, known_tags)
+
+
+class Clock:
+    t = T0
+
+    def now(self):
+        return self.t
+
+
+@pytest.fixture
+def world(monkeypatch):
+    w = World()
+    monkeypatch.setattr(recipes_api, "_service", w.service)
+    repo, blobs, model, clock = FakeJobRepo(), FakeBlobs(), Model(), Clock()
+    imports = ImportService(Fetcher(), SchemaOrgExtractor())
+    imports.model_extractor = model
+    jobs = ImportJobs(lambda: FakeImportingUow(repo), blobs, imports, clock, Uuid7Generator())
+    return jobs, repo, blobs, model, clock, Actor(uuid4(), Role.MEMBER)
+
+
+def test_text_job_runs_to_review_and_is_confirmed(world):
+    jobs, repo, blobs, _, _, me = world
+    j = jobs.submit(Source(text="  Suppe: 1 l Wasser "), me)
+    assert j.status is JobStatus.QUEUED and j.used_ai
+    (asset,) = repo.assets(j.id)
+    assert asset.kind is AssetKind.TEXT and blobs.get(asset.blob_path) == b"Suppe: 1 l Wasser"
+    assert jobs.run_next() and not jobs.run_next()
+    view = jobs.get(j.id, me)
+    assert view.job.status is JobStatus.REVIEW and view.preview.draft.title == "Suppe"
+    assert view.preview.draft.ingredients[0].quantity == 1
+    result = jobs.confirm(j.id, view.preview.draft, me)
+    assert jobs.get(j.id, me).job.recipe_id == result.id
+    assert repo.recipe_assets(result.id) == [replace(asset, recipe_id=result.id)]
+    assert w_origin(result.id, me) == "import_text"
+    assert jobs.list_open(me) == []
+    with pytest.raises(ConflictError):
+        jobs.confirm(j.id, view.preview.draft, me)
+
+
+def w_origin(recipe_id, actor):
+    return recipes_api._service.get(recipe_id, actor).recipe.origin
+
+
+def test_url_job_keeps_the_link_and_needs_no_model(world):
+    jobs, repo, *_, me = world
+    jobs._imports.model_extractor = None
+    j = jobs.submit(Source(url="https://koch.example/r/1?utm_source=x"), me)
+    assert not j.used_ai and repo.assets(j.id)[0].url == "https://koch.example/r/1"
+    jobs.run_next()
+    view = jobs.get(j.id, me)
+    assert view.preview.draft.title == "Spaghetti Bolognese" and not view.job.used_ai
+    with pytest.raises(NotFoundError):
+        jobs.submit(Source(text="x"), me)
+
+
+def test_image_job_keeps_processed_pages(world):
+    jobs, repo, blobs, model, _, me = world
+    j = jobs.submit(Source(files=[b"p1", b"p2"]), me)
+    assert [(a.page_no, blobs.get(a.blob_path)) for a in repo.assets(j.id)] == [(1, b"p1"), (2, b"p2")]
+    jobs.run_next()
+    assert model.images == [b"p1", b"p2"]
+    with pytest.raises(ValidationFailed):
+        jobs.submit(Source(files=[b"x"] * 11), me)
+    with pytest.raises(ValidationFailed):
+        jobs.submit(Source(files=[b"bad"]), me)
+    with pytest.raises(ValidationFailed):
+        jobs.submit(Source(text=" "), me)
+
+
+def test_failures_keep_the_source_and_store_only_code_and_detail(world):
+    jobs, repo, blobs, model, _, me = world
+    model.fail = NoRecipeFound("In diesem Text wurde kein Rezept erkannt.")
+    j = jobs.submit(Source(text="Hallo"), me)
+    jobs.run_next()
+    failed = jobs.get(j.id, me).job
+    assert failed.status is JobStatus.FAILED
+    assert failed.error == JobError("no_recipe_found", "In diesem Text wurde kein Rezept erkannt.")
+    model.fail = RuntimeError("secret model answer")
+    jobs.retry(j.id, me)
+    jobs.run_next()
+    assert "secret" not in jobs.get(j.id, me).job.error.detail
+    model.fail = ExtractionFailed()
+    jobs.retry(j.id, me)
+    jobs.run_next()
+    assert jobs.get(j.id, me).job.error.code == "extraction_failed"
+    assert repo.assets(j.id) and blobs.data
+    model.fail = None
+    jobs.retry(j.id, me)
+    jobs.run_next()
+    assert jobs.get(j.id, me).job.status is JobStatus.REVIEW
+    with pytest.raises(ConflictError):
+        jobs.retry(j.id, me)
+
+
+def test_only_the_owner_sees_and_discards(world):
+    jobs, repo, blobs, _, _, me = world
+    j = jobs.submit(Source(text="Suppe"), me)
+    other = Actor(uuid4(), Role.ADMIN)
+    for call in (jobs.get, jobs.retry, jobs.discard):
+        with pytest.raises(NotFoundError):
+            call(j.id, other)
+    assert jobs.list_open(other) == []
+    assert [x.id for x in jobs.list_open(me)] == [j.id]
+    jobs.discard(j.id, me)
+    assert repo.get(j.id) is None and repo.assets(j.id) == [] and not blobs.data
+
+
+def test_a_running_job_cannot_be_discarded(world):
+    jobs, repo, _, _, clock, me = world
+    j = jobs.submit(Source(text="Suppe"), me)
+    repo.claim_next(clock.now())
+    with pytest.raises(ConflictError):
+        jobs.discard(j.id, me)
+
+
+def test_rate_limit_counts_ai_jobs_per_user_and_hour(world):
+    jobs, _, blobs, _, clock, me = world
+    for _ in range(AI_JOBS_PER_HOUR):
+        jobs.submit(Source(text="Suppe"), me)
+    stored = len(blobs.data)
+    with pytest.raises(RateLimitedError):
+        jobs.submit(Source(text="Suppe"), me)
+    assert len(blobs.data) == stored  # the refused source is not kept
+    jobs.submit(Source(text="Suppe"), Actor(uuid4(), Role.MEMBER))
+    clock.t += timedelta(hours=1)
+    jobs.submit(Source(text="Suppe"), me)

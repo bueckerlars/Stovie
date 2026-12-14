@@ -11,7 +11,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from stovie.modules.identity.api import CurrentActor
 from stovie.modules.importing.application.ports import MAX_IMPORT_IMAGES, MAX_TEXT_CHARS
-from stovie.modules.importing.application.use_cases import MAX_IMAGE_BYTES, ImportPreview, ImportService
+from stovie.modules.importing.application.use_cases import (
+    MAX_IMAGE_BYTES,
+    ImportPreview,
+    ImportService,
+    prepare_images,
+)
 from stovie.modules.recipes.api import IngredientInput, RecipeDraft, StepIngredients
 from stovie.platform.http.app import get_container
 from stovie.platform.kernel.container import Container
@@ -155,7 +160,7 @@ def build_router() -> APIRouter:
     ) -> ImportUrlOut:
         # One more than allowed is enough to reject; never more than the limit per file into memory.
         data = [f.file.read(MAX_IMAGE_BYTES + 1) for f in files[: MAX_IMPORT_IMAGES + 1]]
-        return _out(svc.preview_images(data, actor))
+        return _out(svc.preview_images(prepare_images(data), actor))
 
     @router.post("/save", status_code=201)
     def save(body: SaveIn, svc: Svc, actor: CurrentActor) -> SaveOut:
