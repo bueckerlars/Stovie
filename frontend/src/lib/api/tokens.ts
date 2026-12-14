@@ -1,7 +1,14 @@
 import { client } from './client';
 
+/** Token scopes; `imports:create` is not MCP but `POST /imports` (iOS Shortcut), outside the ceiling. */
 export type McpScope =
-  'mcp:read' | 'mcp:create' | 'mcp:update' | 'mcp:delete' | 'mcp:share' | 'mcp:import';
+  | 'mcp:read'
+  | 'mcp:create'
+  | 'mcp:update'
+  | 'mcp:delete'
+  | 'mcp:share'
+  | 'mcp:import'
+  | 'imports:create';
 
 export type ApiToken = {
   id: string;

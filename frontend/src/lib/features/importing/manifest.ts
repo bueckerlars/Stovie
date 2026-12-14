@@ -1,5 +1,6 @@
 import { defineFeature } from '../registry';
 import CaptureListener from './capture-listener.svelte';
+import CaptureSettings from './capture-settings.svelte';
 import ImportMenuItem from './import-menu-item.svelte';
 import ImportUrlDialog from './import-url-dialog.svelte';
 import OpenImportsDialog from './open-imports-dialog.svelte';
@@ -20,6 +21,9 @@ export default defineFeature({
       { label: 'Import-Dialog', order: 10, component: ImportUrlDialog },
       { label: 'Offene-Importe-Dialog', order: 19, component: OpenImportsDialog },
       { label: 'Einfügen und Ablegen', order: 20, component: CaptureListener }
+    ],
+    'settings.sections': [
+      { label: 'Vom Handy und Browser importieren', order: 40, component: CaptureSettings }
     ],
     'recipe.form.aside': [{ label: 'Original', order: 10, component: SourcePanel }],
     'recipe.detail.aside': [{ label: 'Original', order: 10, component: RecipeSources }]

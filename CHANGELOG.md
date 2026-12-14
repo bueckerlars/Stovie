@@ -14,6 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 - Share links, text, photos and PDFs from other Android apps to the installed Stovie app ("Teilen" → Stovie). The new page `/import` shows what arrived and starts the import with "Importieren".
 - Photo import on phones: "Seite fotografieren" opens the camera; each shot adds a page until "Laden".
 - On the collection page, paste a screenshot (Ctrl+V) or drop images or a PDF anywhere to import them.
+- "Haushalt & Konto" has a section "Vom Handy und Browser importieren": the bookmarklet "Zu Stovie" (imports the open page after one tap), an import-only token for the iPhone Shortcut, and how to share on Android.
 - Personal API tokens can carry the scope `imports:create`, which lets `POST /api/v1/imports` take `Authorization: Bearer` (for the iOS Shortcut). Tokens work on no other REST route; the admin's limit still covers only `mcp:*` scopes.
 - Photo import is offered only when `MODEL_SPECIFICATION` has a model that reads images (a built-in table, overridable with `MODEL_CAPABILITIES`). Images go to those models only; without one, this is logged at start.
 

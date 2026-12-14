@@ -1,0 +1,108 @@
+<script lang="ts">
+  import { api } from '$lib/api';
+  import { Alert } from '$lib/components/ui/alert';
+  import { Button } from '$lib/components/ui/button';
+  import { Card } from '$lib/components/ui/card';
+  import { Form } from '$lib/components/ui/form';
+  import { Input } from '$lib/components/ui/input';
+  import { Link } from '$lib/components/ui/link';
+  import { Select } from '$lib/components/ui/select';
+  import { Stack } from '$lib/components/ui/stack';
+  import { Text } from '$lib/components/ui/typography';
+  import { CopyField, FormField, SettingsSection } from '$lib/components/patterns';
+  import { formAction } from '../form-action.svelte';
+
+  const GUIDE = 'https://github.com/bueckerlars/Stovie/blob/main/docs/ios-shortcut.md';
+  const origin = typeof location === 'undefined' ? '' : location.origin;
+  // A top-level navigation: the session cookie works and the page never calls the API cross-origin.
+  const bookmarklet = `javascript:void(open('${origin}/import?url='+encodeURIComponent(location.href)))`;
+
+  let name = $state('iPhone');
+  let days = $state('365');
+  /** The raw token is only returned on creation; revoke it under "MCP-Zugriff". */
+  let secret = $state('');
+
+  const create = formAction(async () => {
+    const created = await api.tokens.create({
+      name: name.trim(),
+      scopes: ['imports:create'],
+      expires_in_days: days === 'never' ? null : Number(days)
+    });
+    secret = created.token;
+  });
+</script>
+
+<SettingsSection
+  title="Vom Handy und Browser importieren"
+  description="Rezepte aus anderen Apps und Webseiten direkt an Stovie schicken."
+>
+  <Stack gap={5}>
+    <Stack gap={2}>
+      <Text variant="label">Android</Text>
+      <Text variant="sm" tone="muted">
+        Installiere Stovie über das Browser-Menü als App. Danach steht Stovie im Teilen-Menü für
+        Links, Texte, Fotos und PDFs.
+      </Text>
+    </Stack>
+
+    <Stack gap={2}>
+      <Text variant="label">Browser</Text>
+      <Text variant="sm" tone="muted">
+        Zieh diesen Link in deine Lesezeichenleiste. Ein Klick darauf importiert die geöffnete
+        Seite.
+      </Text>
+      <Link
+        href={bookmarklet}
+        class="self-start rounded-md border border-input px-3 py-2 no-underline"
+        onclick={(e) => e.preventDefault()}
+      >
+        Zu Stovie
+      </Link>
+    </Stack>
+
+    <Stack gap={2}>
+      <Text variant="label">iPhone und iPad</Text>
+      <Text variant="sm" tone="muted">
+        Der Kurzbefehl „Zu Stovie“ schickt Links und Fotos mit einem eigenen Token, das nur Importe
+        anlegen darf. <Link href={GUIDE} target="_blank" rel="noreferrer">
+          Anleitung zum Kurzbefehl
+        </Link>
+      </Text>
+      {#if secret}
+        <Card tone="butter" class="p-3">
+          <Stack gap={2}>
+            <Text variant="sm">
+              Das Token wird nur jetzt angezeigt. Widerrufen unter „MCP-Zugriff“.
+            </Text>
+            <CopyField label="Server-Adresse" value={origin} />
+            <CopyField label="Token für den Kurzbefehl" value={secret} />
+          </Stack>
+        </Card>
+      {:else}
+        <Form onsubmit={create.submit}>
+          <Stack gap={3}>
+            {#if create.error}<Alert>{create.error}</Alert>{/if}
+            <Stack direction="row" gap={3} wrap align="end">
+              <FormField label="Name" id="capture_name">
+                {#snippet children(props)}
+                  <Input {...props} bind:value={name} required maxlength={80} autocomplete="off" />
+                {/snippet}
+              </FormField>
+              <FormField label="Gültig für" id="capture_days">
+                {#snippet children(props)}
+                  <Select {...props} bind:value={days}>
+                    <option value="30">30 Tage</option>
+                    <option value="90">90 Tage</option>
+                    <option value="365">1 Jahr</option>
+                    <option value="never">Ohne Ablauf</option>
+                  </Select>
+                {/snippet}
+              </FormField>
+              <Button type="submit" disabled={create.pending}>Token erstellen</Button>
+            </Stack>
+          </Stack>
+        </Form>
+      {/if}
+    </Stack>
+  </Stack>
+</SettingsSection>
