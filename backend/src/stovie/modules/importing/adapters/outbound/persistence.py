@@ -158,6 +158,15 @@ class SqlImportJobRepository:
         self._s.expire_all()
         return self.get(claimed)
 
+    def move(self, job_id: UUID, old: JobStatus, new: JobStatus, now: datetime) -> bool:
+        moved = self._s.execute(
+            update(ImportJobRow)
+            .where(ImportJobRow.id == job_id, ImportJobRow.status == old)
+            .values(status=new, updated_at=now.astimezone(UTC).replace(tzinfo=None))
+            .returning(ImportJobRow.id)
+        ).scalar_one_or_none()
+        return moved is not None
+
     def running(self) -> list[ImportJob]:
         rows = self._s.scalars(select(ImportJobRow).where(ImportJobRow.status == JobStatus.EXTRACTING))
         return [_job(r) for r in rows]

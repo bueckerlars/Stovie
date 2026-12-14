@@ -272,17 +272,26 @@ class ImportJobs:
     def confirm(
         self, job_id: UUID, draft: RecipeDraft, actor: Actor, *, keep_image: bool = True
     ) -> SaveResult:
-        """Saves the reviewed draft as a recipe that keeps the job's sources."""
+        """Saves the reviewed draft as a recipe that keeps the job's sources. Only one call wins."""
         with self._uow() as uow:
             job = self._own(uow, job_id, actor)
-        if job.status is not JobStatus.REVIEW or not job.draft_json:
-            raise ConflictError("Dieser Import wartet nicht auf die Prüfung.")
+            # Claimed before saving, like the worker claims a job: a second confirm cannot save again.
+            now = self._clock.now()
+            if not job.draft_json or not uow.jobs.move(job_id, JobStatus.REVIEW, JobStatus.DONE, now):
+                raise ConflictError("Dieser Import wartet nicht auf die Prüfung.")
+            uow.commit()
         # From the job, never from the client.
         image_url = _decode(job.draft_json).image_url if keep_image else None
-        result = self._imports.save(replace(draft, origin=_ORIGIN[job.source_type]), image_url, actor)
+        try:
+            result = self._imports.save(replace(draft, origin=_ORIGIN[job.source_type]), image_url, actor)
+        except Exception:
+            with self._uow() as uow:  # nothing saved: the draft can be confirmed again
+                uow.jobs.move(job_id, JobStatus.DONE, JobStatus.REVIEW, self._clock.now())
+                uow.commit()
+            raise
+        # The job stays done even if this fails: the recipe exists, the sources just stay unlinked.
         with self._uow() as uow:
-            job = self._own(uow, job_id, actor)
-            job.done(result.id, self._clock.now())
+            job.status, job.recipe_id, job.updated_at = JobStatus.DONE, result.id, self._clock.now()
             uow.jobs.update(job)
             uow.jobs.link_assets(job_id, result.id)
             uow.commit()

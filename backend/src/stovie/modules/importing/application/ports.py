@@ -9,7 +9,7 @@ from types import TracebackType
 from typing import Protocol, Self
 from uuid import UUID
 
-from stovie.modules.importing.domain.job import ImportJob, SourceAsset
+from stovie.modules.importing.domain.job import ImportJob, JobStatus, SourceAsset
 from stovie.modules.recipes.api import RecipeDraft
 from stovie.platform.kernel.errors import ValidationFailed
 
@@ -121,6 +121,9 @@ class ImportJobRepository(Protocol):
     def delete(self, job_id: UUID) -> None: ...  # with its assets
     def claim_next(self, now: datetime) -> ImportJob | None:
         """Moves the oldest queued job to extracting in one statement; only one caller gets it."""
+
+    def move(self, job_id: UUID, old: JobStatus, new: JobStatus, now: datetime) -> bool:
+        """Sets `new` only if the job is in `old`, in one statement. False if another caller was first."""
 
     def running(self) -> list[ImportJob]: ...  # in extracting
     def count_queued(self) -> int: ...

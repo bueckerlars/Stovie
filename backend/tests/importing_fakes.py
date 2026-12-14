@@ -39,6 +39,13 @@ class FakeJobRepo:
         queued[0].start(now)
         return replace(queued[0])
 
+    def move(self, job_id: UUID, old: JobStatus, new: JobStatus, now: datetime) -> bool:
+        job = self.jobs.get(job_id)
+        if job is None or job.status is not old:
+            return False
+        job.status, job.updated_at = new, now
+        return True
+
     def running(self) -> list[ImportJob]:
         return [replace(j) for j in self.jobs.values() if j.status is JobStatus.EXTRACTING]
 

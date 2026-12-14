@@ -367,3 +367,44 @@ def test_pdf_upload_rules(world):
     j = jobs.submit(Source(files=[b"%PDF-1.4 kaputt"]), me)
     jobs.run_next()
     assert jobs.get(j.id, me).job.error.code == "pdf_invalid"
+
+
+def test_contract_move_only_from_the_expected_status(uow):
+    j = job(status=JobStatus.REVIEW)
+    save(uow, j)
+    with uow() as u:
+        assert u.jobs.move(j.id, JobStatus.REVIEW, JobStatus.DONE, T0)
+        assert not u.jobs.move(j.id, JobStatus.REVIEW, JobStatus.DONE, T0)
+        u.commit()
+    with uow() as u:
+        assert u.jobs.get(j.id).status is JobStatus.DONE
+
+
+def test_a_job_is_confirmed_once(world, monkeypatch):
+    jobs, repo, _, _, _, me = world
+    j = jobs.submit(Source(text="Suppe"), me)
+    jobs.run_next()
+    draft = jobs.get(j.id, me).preview.draft
+
+    def broken(*_):
+        raise RuntimeError("database locked")
+
+    real = jobs._imports.save
+    monkeypatch.setattr(jobs._imports, "save", broken)
+    with pytest.raises(RuntimeError):
+        jobs.confirm(j.id, draft, me)
+    assert repo.get(j.id).status is JobStatus.REVIEW  # nothing saved: confirmable again
+
+    saved = []
+
+    def save_while_another_confirms(*args):
+        with pytest.raises(ConflictError):  # e.g. a double click: the second call loses
+            jobs.confirm(j.id, draft, me)
+        saved.append(real(*args))
+        return saved[-1]
+
+    monkeypatch.setattr(jobs._imports, "save", save_while_another_confirms)
+    result = jobs.confirm(j.id, draft, me)
+    assert len(saved) == 1 and repo.get(j.id).recipe_id == result.id
+    with pytest.raises(ConflictError):
+        jobs.confirm(j.id, draft, me)
