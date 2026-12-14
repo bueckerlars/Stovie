@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
-  import { api, errorMessage } from '$lib/api';
+  import { errorMessage } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
   import { Dropzone } from '$lib/components/ui/dropzone';
@@ -11,8 +9,8 @@
   import { Text } from '$lib/components/ui/typography';
   import { ResponsiveDialog } from '$lib/components/patterns';
   import { downscale } from '$lib/utils/image-resize';
-  import { handOverImport } from '../contracts';
   import { imageImportDialog } from './import-state.svelte';
+  import { startImport } from './start-import';
 
   const MAX_FILES = 10;
 
@@ -45,8 +43,8 @@
     error = '';
     try {
       const images = await Promise.all(files.map((file) => downscale(file)));
-      handOverImport(await api.importing.fromImages(images));
-      await goto(resolve('/recipes/new'));
+      await startImport({ files: images });
+      imageImportDialog.open = false;
     } catch (e) {
       error = errorMessage(e);
     } finally {
@@ -86,7 +84,7 @@
       {#if error}<Alert>{error}</Alert>{/if}
       <Stack direction="row" gap={3} justify="end">
         <Button type="submit" disabled={loading}>
-          <Icon name="image-plus" size="sm" />{loading ? 'Wird gelesen …' : 'Laden'}
+          <Icon name="image-plus" size="sm" />{loading ? 'Wird gesendet …' : 'Laden'}
         </Button>
       </Stack>
     </Stack>

@@ -10,6 +10,7 @@ export type SlotId =
   | 'recipe.detail.overlays'
   | 'recipe.detail.tabs'
   | 'recipe.detail.aside'
+  | 'recipe.form.aside'
   | 'collection.create'
   | 'collection.overlays'
   | 'collection.filters'

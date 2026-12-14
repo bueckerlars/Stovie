@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
-  import { api, errorMessage } from '$lib/api';
+  import { errorMessage } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
   import { Form } from '$lib/components/ui/form';
@@ -11,8 +9,8 @@
   import { Text } from '$lib/components/ui/typography';
   import { FormField, ResponsiveDialog } from '$lib/components/patterns';
   import { capabilities } from '../capabilities.svelte';
-  import { handOverImport } from '../contracts';
   import { importDialog } from './import-state.svelte';
+  import { startImport } from './start-import';
 
   let url = $state('');
   let loading = $state(false);
@@ -34,8 +32,8 @@
     loading = true;
     error = '';
     try {
-      handOverImport(await api.importing.fromUrl(target));
-      await goto(resolve('/recipes/new'));
+      await startImport({ url: target });
+      importDialog.open = false;
     } catch (e) {
       error = errorMessage(e);
     } finally {
@@ -59,7 +57,7 @@
       {#if error}<Alert>{error}</Alert>{/if}
       <Stack direction="row" gap={3} justify="end">
         <Button type="submit" disabled={loading}>
-          <Icon name="link" size="sm" />{loading ? 'Wird abgerufen …' : 'Laden'}
+          <Icon name="link" size="sm" />{loading ? 'Wird gesendet …' : 'Laden'}
         </Button>
       </Stack>
       <Text variant="sm" tone="muted">Sonst lege das Rezept von Hand an.</Text>

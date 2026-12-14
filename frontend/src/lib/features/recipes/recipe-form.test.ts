@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '$lib/api';
-import { handOverImport } from '../contracts';
 import RecipeForm from './recipe-form.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -111,8 +110,10 @@ describe('RecipeForm visibility', () => {
 });
 
 describe('RecipeForm link import', () => {
-  it('prefills from the handed-over import and says where it came from', async () => {
-    handOverImport({
+  it('prefills from the import job, saves by confirming it and says where it came from', async () => {
+    const importJob = {
+      id: 'j1',
+      sources: [],
       draft: {
         title: 'Carbonara',
         description: null,
@@ -129,12 +130,20 @@ describe('RecipeForm link import', () => {
       },
       image_url: 'https://example.org/c.jpg',
       duplicate_of: null
-    } as never);
-    render(RecipeForm, { mode: 'create' });
+    } as never;
+    const confirm = vi.spyOn(api.importing, 'confirm').mockResolvedValue({ id: 'r1' });
+    const user = userEvent.setup();
+    render(RecipeForm, { mode: 'create', importJob });
     expect(screen.getByLabelText('Titel')).toHaveValue('Carbonara');
     expect(screen.getByText(/Rezept erkannt auf example\.org/)).toHaveTextContent(
       'Bitte prüfen und speichern.'
     );
+    await user.click(screen.getByRole('button', { name: 'Nicht übernehmen' }));
+    await user.click(save());
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(confirm.mock.calls[0][0]).toBe('j1');
+    expect(confirm.mock.calls[0][1]).toMatchObject({ title: 'Carbonara' });
+    expect(confirm.mock.calls[0][2]).toBe(false);
   });
 
   it('starts empty without an import', () => {

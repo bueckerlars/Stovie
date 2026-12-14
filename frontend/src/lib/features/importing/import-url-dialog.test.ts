@@ -2,8 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '../../../test-utils/a11y';
-import { ApiError, api, type ImportResult } from '$lib/api';
-import { takeImport } from '../contracts';
+import { ApiError, api, type ImportJobDetail } from '$lib/api';
 import { importDialog } from './import-state.svelte';
 import ImportUrlDialog from './import-url-dialog.svelte';
 
@@ -12,16 +11,11 @@ vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 
 import { goto } from '$app/navigation';
 
-const result = {
-  draft: { title: 'Carbonara', ingredients: [], steps: [] },
-  image_url: null,
-  duplicate_of: null
-} as unknown as ImportResult;
+const job = { id: 'j1', status: 'queued' } as ImportJobDetail;
 
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.mocked(goto).mockClear();
-  takeImport();
   importDialog.open = true;
   window.matchMedia ??= ((q: string) => ({
     matches: true,
@@ -39,33 +33,30 @@ async function submit(url = 'https://example.org/c') {
 
 describe('ImportUrlDialog', () => {
   it('asks for a link first, without calling the api', async () => {
-    const fromUrl = vi.spyOn(api.importing, 'fromUrl');
+    const submitted = vi.spyOn(api.importing, 'submit');
     render(ImportUrlDialog);
     await expectNoA11yViolations(document.body);
     await submit('');
     expect(await screen.findByRole('alert')).toHaveTextContent('Füge zuerst einen Link ein.');
-    expect(fromUrl).not.toHaveBeenCalled();
+    expect(submitted).not.toHaveBeenCalled();
   });
 
-  it('hands the result over and opens the new recipe form', async () => {
-    const fromUrl = vi.spyOn(api.importing, 'fromUrl').mockResolvedValue(result);
+  it('queues the link and opens the form that waits for it', async () => {
+    const submitted = vi.spyOn(api.importing, 'submit').mockResolvedValue(job);
     render(ImportUrlDialog);
     await submit();
-    expect(fromUrl).toHaveBeenCalledWith('https://example.org/c');
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/recipes/new'));
-    expect(takeImport()).toBe(result);
+    expect(submitted).toHaveBeenCalledWith({ url: 'https://example.org/c' });
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/recipes/new?import=j1'));
+    expect(importDialog.open).toBe(false);
   });
 
-  it('shows the no recipe message and stays', async () => {
-    vi.spyOn(api.importing, 'fromUrl').mockRejectedValue(
-      new ApiError(422, { code: 'no_recipe_found', status: 422 })
+  it('shows a refused link and stays', async () => {
+    vi.spyOn(api.importing, 'submit').mockRejectedValue(
+      new ApiError(429, { code: 'rate_limited', status: 429 })
     );
     render(ImportUrlDialog);
     await submit();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Auf dieser Seite wurde kein Rezept erkannt. Du kannst es manuell anlegen.'
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Zu viele Versuche.');
     expect(goto).not.toHaveBeenCalled();
-    expect(takeImport()).toBeNull();
   });
 });

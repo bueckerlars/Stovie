@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
-  import { api, errorMessage } from '$lib/api';
+  import { errorMessage } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
   import { Form } from '$lib/components/ui/form';
@@ -9,8 +7,8 @@
   import { Stack } from '$lib/components/ui/stack';
   import { Textarea } from '$lib/components/ui/textarea';
   import { FormField, ResponsiveDialog } from '$lib/components/patterns';
-  import { handOverImport } from '../contracts';
   import { textImportDialog } from './import-state.svelte';
+  import { startImport } from './start-import';
 
   let text = $state('');
   let loading = $state(false);
@@ -32,8 +30,8 @@
     loading = true;
     error = '';
     try {
-      handOverImport(await api.importing.fromText(source));
-      await goto(resolve('/recipes/new'));
+      await startImport({ text: source });
+      textImportDialog.open = false;
     } catch (e) {
       error = errorMessage(e);
     } finally {
@@ -57,7 +55,7 @@
       {#if error}<Alert>{error}</Alert>{/if}
       <Stack direction="row" gap={3} justify="end">
         <Button type="submit" disabled={loading}>
-          <Icon name="file-text" size="sm" />{loading ? 'Wird gelesen …' : 'Laden'}
+          <Icon name="file-text" size="sm" />{loading ? 'Wird gesendet …' : 'Laden'}
         </Button>
       </Stack>
     </Stack>

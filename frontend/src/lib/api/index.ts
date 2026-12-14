@@ -45,6 +45,12 @@ export type {
   ScaledLine,
   StepIngredients
 } from './recipes';
-export type { ImportResult } from './importing';
+export type {
+  ImportInput,
+  ImportJob,
+  ImportJobDetail,
+  ImportSource,
+  ImportStatus
+} from './importing';
 export type { ParsedIngredient } from './ingredients';
 export type { Share, ShareInput, ShareKind, SharedRecipe, SharedView } from './shares';

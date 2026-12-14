@@ -6,6 +6,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ### Added
 
+- Imports run in the background: the dialog closes at once and the new recipe form shows the progress, then the draft beside its original (page images, text or link; on phones under "Original"). "Offene Importe" in the "Neues Rezept" menu lists unfinished and failed imports to open, retry or discard.
+- A recipe's page shows the original it was imported from.
 - Import a recipe from a PDF (up to 10 pages, 15 MB). Its text goes to the model; a scanned PDF goes as page images and needs a model that reads images. The PDF and its pages are kept with the recipe.
 - Import jobs: `POST /api/v1/imports` (link, text or images) answers at once with a job to poll; open, retry, discard and confirm it under `/api/v1/imports`. Failed and unfinished imports keep their source until you discard them. A saved recipe keeps its sources (`GET /api/v1/imports/sources?recipe_id=`).
 - A third process, the worker, runs imports one at a time (`stovie-worker`, started by the container's supervisor). Its heartbeat shows in `/health` as `worker`; without it the status is `degraded`.

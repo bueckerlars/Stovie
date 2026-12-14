@@ -157,6 +157,7 @@ class SaveOut(BaseModel):
 
 class ConfirmIn(Req):
     draft: DraftDto
+    keep_image: bool = True  # adopt the page image of a link import
 
 
 class ErrorOut(BaseModel):
@@ -321,7 +322,7 @@ def build_jobs_router() -> APIRouter:
 
     @router.post("/{job_id}/confirm", status_code=201)
     def confirm(job_id: UUID, body: ConfirmIn, actor: CurrentActor, jobs: Jobs) -> SaveOut:
-        r = jobs.confirm(job_id, body.draft.to_draft(), actor)
+        r = jobs.confirm(job_id, body.draft.to_draft(), actor, keep_image=body.keep_image)
         return SaveOut(id=r.id, image_error=r.image_error)
 
     @router.post("/{job_id}/retry", status_code=202)

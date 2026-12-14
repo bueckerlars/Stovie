@@ -269,13 +269,16 @@ class ImportJobs:
         with self._uow() as uow:
             return uow.jobs.open_jobs(actor.id)
 
-    def confirm(self, job_id: UUID, draft: RecipeDraft, actor: Actor) -> SaveResult:
+    def confirm(
+        self, job_id: UUID, draft: RecipeDraft, actor: Actor, *, keep_image: bool = True
+    ) -> SaveResult:
         """Saves the reviewed draft as a recipe that keeps the job's sources."""
         with self._uow() as uow:
             job = self._own(uow, job_id, actor)
         if job.status is not JobStatus.REVIEW or not job.draft_json:
             raise ConflictError("Dieser Import wartet nicht auf die Prüfung.")
-        image_url = _decode(job.draft_json).image_url  # from the job, never from the client
+        # From the job, never from the client.
+        image_url = _decode(job.draft_json).image_url if keep_image else None
         result = self._imports.save(replace(draft, origin=_ORIGIN[job.source_type]), image_url, actor)
         with self._uow() as uow:
             job = self._own(uow, job_id, actor)

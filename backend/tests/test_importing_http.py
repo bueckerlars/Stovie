@@ -329,6 +329,9 @@ def test_url_job_and_link_source(env):
     assert j["sources"][0] | {"id": None} == {
         "id": None, "kind": "url", "mime": None, "page_no": None, "url": "https://koch.example/r/1",
     }  # fmt: skip
+    r = a.post(f"/imports/{j['id']}/confirm", {"draft": j["draft"], "keep_image": False})
+    assert r.status_code == 201 and r.json()["image_error"] is None
+    assert a.get(f"/recipes/{r.json()['id']}").json()["images"] == []  # the page image was declined
 
 
 def test_failed_job_keeps_its_source_and_can_be_retried_or_discarded(env):
