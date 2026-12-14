@@ -158,6 +158,14 @@ class SqlImportJobRepository:
         self._s.expire_all()
         return self.get(claimed)
 
+    def running(self) -> list[ImportJob]:
+        rows = self._s.scalars(select(ImportJobRow).where(ImportJobRow.status == JobStatus.EXTRACTING))
+        return [_job(r) for r in rows]
+
+    def count_queued(self) -> int:
+        query = select(func.count()).select_from(ImportJobRow).where(ImportJobRow.status == JobStatus.QUEUED)
+        return self._s.scalar(query) or 0
+
     def open_jobs(self, user_id: UUID) -> list[ImportJob]:
         rows = self._s.scalars(
             select(ImportJobRow)

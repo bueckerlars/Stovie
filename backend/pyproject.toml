@@ -27,6 +27,7 @@ dev = ["pytest", "pytest-asyncio", "ruff", "mypy", "import-linter"]
 [project.scripts]
 stovie-api = "stovie.bootstrap.api_main:main"
 stovie-health = "stovie.bootstrap.health_main:main"
+stovie-worker = "stovie.bootstrap.worker_main:main"
 stovie-migrate = "stovie.bootstrap.migrate:main"
 
 [build-system]

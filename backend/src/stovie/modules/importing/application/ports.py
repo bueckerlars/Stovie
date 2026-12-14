@@ -113,6 +113,8 @@ class ImportJobRepository(Protocol):
     def claim_next(self, now: datetime) -> ImportJob | None:
         """Moves the oldest queued job to extracting in one statement; only one caller gets it."""
 
+    def running(self) -> list[ImportJob]: ...  # in extracting
+    def count_queued(self) -> int: ...
     def open_jobs(self, user_id: UUID) -> list[ImportJob]: ...  # not done, newest first
     def count_ai_since(self, user_id: UUID, since: datetime) -> int: ...  # used_ai, created after `since`
     def add_asset(self, asset: SourceAsset) -> None: ...

@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ### Added
 
+- A third process, the worker, runs imports one at a time (`stovie-worker`, started by the container's supervisor). Its heartbeat shows in `/health` as `worker`; without it the status is `degraded`.
 - Photo import is offered only when `MODEL_SPECIFICATION` has a model that reads images (a built-in table, overridable with `MODEL_CAPABILITIES`). Images go to those models only; without one, this is logged at start.
 
 ## [0.3.0] - 2026-12-05

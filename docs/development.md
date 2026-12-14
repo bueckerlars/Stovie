@@ -11,6 +11,7 @@ cd backend
 uv sync
 export APP_SECRET_KEY=$(openssl rand -hex 32) APP_ENV=dev APP_BASE_URL=http://localhost:5173
 uv run python -m stovie.bootstrap.api_main      # :8000, migrates ./data on start
+uv run python -m stovie.bootstrap.worker_main   # imports: link, text, photo and PDF jobs (terminal 3)
 uv run python -m stovie.bootstrap.health_main   # :8081 (optional)
 ```
 
@@ -22,7 +23,7 @@ npm ci
 npm run dev    # http://localhost:5173, proxies /api to :8000
 ```
 
-`APP_ENV=dev` turns off `Secure` cookies so plain http works. `APP_BASE_URL` must be the Vite origin, otherwise the Origin check rejects requests.
+Without the worker, imports stay queued. `APP_ENV=dev` turns off `Secure` cookies so plain http works. `APP_BASE_URL` must be the Vite origin, otherwise the Origin check rejects requests.
 
 ## Checks (same as CI)
 

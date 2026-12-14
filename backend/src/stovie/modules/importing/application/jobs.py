@@ -44,6 +44,8 @@ log = structlog.get_logger()
 AI_JOBS_PER_HOUR = 20  # per user, to bound cost
 _ORIGIN = {SourceType.URL: "import_url", SourceType.TEXT: "import_text", SourceType.IMAGE: "import_image"}
 _UNEXPECTED = JobError("import_failed", "Der Import ist fehlgeschlagen. Bitte versuche es erneut.")
+_CRASHED = JobError("import_crashed", "Der Import wurde zweimal abgebrochen. Bitte prüfe die Datei.")
+MAX_ATTEMPTS = 2  # a source that crashes the worker must not loop
 
 
 @dataclass(frozen=True)
@@ -175,6 +177,22 @@ class ImportJobs:
             uow.jobs.update(job)
             uow.commit()
         return True
+
+    def recover(self) -> None:
+        """At worker start: jobs left in extracting go back to the queue, or fail after MAX_ATTEMPTS."""
+        with self._uow() as uow:
+            for job in uow.jobs.running():
+                if job.attempts >= MAX_ATTEMPTS:
+                    job.fail(_CRASHED, self._clock.now())
+                else:
+                    job.requeue(self._clock.now())
+                log.warning("import_job_recovered", import_job_id=str(job.id), status=job.status)
+                uow.jobs.update(job)
+            uow.commit()
+
+    def queued(self) -> int:
+        with self._uow() as uow:
+            return uow.jobs.count_queued()
 
     def _extract(self, job: ImportJob, assets: list[SourceAsset]) -> ImportPreview:
         actor = Actor(job.created_by, Role.MEMBER)  # only the id is used: tags and duplicates it may read

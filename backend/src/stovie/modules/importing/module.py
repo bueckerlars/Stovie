@@ -16,12 +16,16 @@ from stovie.modules.importing.application.use_cases import ImportService
 from stovie.platform.health.model import HealthCheck
 from stovie.platform.kernel.container import Container
 from stovie.platform.kernel.events import Subscription
+from stovie.platform.kernel.module import JobRunner
 from stovie.platform.storage.blob import BlobStorage
 
 
 class ImportingModule:
     name = "importing"
     requires: tuple[str, ...] = ("identity", "ingredients", "recipes")
+
+    def __init__(self) -> None:
+        self._jobs: ImportJobs | None = None
 
     def register(self, container: Container) -> None:
         hosts = frozenset(container.settings.importing_allowed_internal_hosts)
@@ -36,6 +40,7 @@ class ImportingModule:
             ids=container.ids,
         )
         container.provide(ImportJobs, jobs)
+        self._jobs = jobs
 
     def routers(self) -> list[APIRouter]:
         return [build_router()]
@@ -45,6 +50,11 @@ class ImportingModule:
 
     def health_checks(self) -> list[HealthCheck]:
         return []
+
+    def jobs(self) -> list[JobRunner]:
+        jobs = self._jobs
+        assert jobs is not None  # noqa: S101  (register runs first)
+        return [JobRunner("import", jobs.run_next, jobs.recover, jobs.queued)]
 
     def capabilities(self, settings: Any) -> dict[str, bool]:
         return {"recipes.import_url": True}

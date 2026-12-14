@@ -39,6 +39,12 @@ class FakeJobRepo:
         queued[0].start(now)
         return replace(queued[0])
 
+    def running(self) -> list[ImportJob]:
+        return [replace(j) for j in self.jobs.values() if j.status is JobStatus.EXTRACTING]
+
+    def count_queued(self) -> int:
+        return sum(1 for j in self.jobs.values() if j.status is JobStatus.QUEUED)
+
     def open_jobs(self, user_id: UUID) -> list[ImportJob]:
         mine = [replace(j) for j in self.jobs.values() if j.created_by == user_id and j.status in OPEN]
         return sorted(mine, key=lambda j: (j.created_at, j.id), reverse=True)

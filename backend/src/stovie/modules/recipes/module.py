@@ -19,6 +19,7 @@ from stovie.modules.recipes.events import RecipeCreated, RecipeDeleted, RecipeRe
 from stovie.platform.health.model import HealthCheck
 from stovie.platform.kernel.container import Container
 from stovie.platform.kernel.events import Subscription
+from stovie.platform.kernel.module import JobRunner
 from stovie.platform.storage.blob import BlobStorage
 
 
@@ -69,6 +70,9 @@ class RecipesModule:
         ]
 
     def health_checks(self) -> list[HealthCheck]:
+        return []
+
+    def jobs(self) -> list[JobRunner]:
         return []
 
     def capabilities(self, settings: Any) -> dict[str, bool]:
