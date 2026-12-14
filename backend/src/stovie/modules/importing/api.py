@@ -9,6 +9,7 @@ from stovie.modules.importing.application.ports import (
     ExtractionFailed,
     ModelExtractor,
     NoRecipeFound,
+    NoVisionModel,
 )
 from stovie.modules.importing.application.use_cases import ImportService
 
@@ -19,4 +20,5 @@ __all__ = [
     "ImportService",
     "ModelExtractor",
     "NoRecipeFound",
+    "NoVisionModel",
 ]

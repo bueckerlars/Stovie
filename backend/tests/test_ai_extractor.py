@@ -9,7 +9,8 @@ from pydantic_ai.models.function import FunctionModel
 from stovie.bootstrap.container import build
 from stovie.bootstrap.settings import AiSettings
 from stovie.modules.ai.adapters.outbound.extractor import CALLS_PER_HOUR, MAX_TEXT_CHARS, LlmExtractor
-from stovie.modules.importing.api import ExtractionFailed, ImportService, NoRecipeFound
+from stovie.modules.ai.module import LazyExtractor
+from stovie.modules.importing.api import ExtractionFailed, ImportService, NoRecipeFound, NoVisionModel
 from stovie.platform.kernel.errors import RateLimitedError, ValidationFailed
 
 
@@ -85,7 +86,8 @@ def test_wired_into_importing_only_with_a_model(settings):
     settings.ai = AiSettings(_env_file=None)
     assert build(settings).container.get(ImportService).model_extractor is None
     settings.ai = AiSettings(_env_file=None, model_specification=["gpt-x"], provider_api_key={"openai": "k"})
-    assert isinstance(build(settings).container.get(ImportService).model_extractor, LlmExtractor)
+    lazy = build(settings).container.get(ImportService).model_extractor
+    assert isinstance(lazy, LazyExtractor) and isinstance(lazy.get(), LlmExtractor)
 
 
 def test_images_are_read_first_and_then_written():
@@ -98,12 +100,19 @@ def test_images_are_read_first_and_then_written():
             parts=[ToolCallPart(info.output_tools[0].name, source if len(seen) == 1 else GOOD)]
         )
 
-    LlmExtractor(FunctionModel(reply), Clock()).extract_images([b"a", b"b"], uuid4(), ["Suppe"])
+    vision = FunctionModel(reply)
+    LlmExtractor(answering(**GOOD), Clock(), vision).extract_images([b"a", b"b"], uuid4(), ["Suppe"])
     images, written = seen
     assert [(c.data, c.media_type) for c in images] == [(b"a", "image/webp"), (b"b", "image/webp")]
     assert written == [*images, "200 g Mehl", "Existing tags: Suppe"]
 
 
 def test_images_without_a_recipe_stop_after_reading():
+    model = answering(is_recipe=False, text="")
     with pytest.raises(NoRecipeFound):
-        LlmExtractor(answering(is_recipe=False, text=""), Clock()).extract_images([b"a"], uuid4(), [])
+        LlmExtractor(model, Clock(), model).extract_images([b"a"], uuid4(), [])
+
+
+def test_images_need_a_vision_model():
+    with pytest.raises(NoVisionModel):
+        LlmExtractor(answering(**GOOD), Clock()).extract_images([b"a"], uuid4(), [])

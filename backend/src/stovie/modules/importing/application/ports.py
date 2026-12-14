@@ -35,6 +35,14 @@ class ExtractionFailed(ImportFailed):
         super().__init__("Die KI konnte die Eingabe nicht verarbeiten. Bitte versuche es später erneut.")
 
 
+class NoVisionModel(ImportFailed):
+    code = "no_vision_model"
+    title = "No vision model"
+
+    def __init__(self, detail: str = "Für Bilder ist ein Bildmodell nötig.") -> None:
+        super().__init__(detail)
+
+
 class FetchFailed(ImportFailed):
     code = "fetch_failed"
     title = "Fetch failed"
@@ -91,4 +99,4 @@ class ModelExtractor(Protocol):
         """`known_tags` are reused where they fit. Raises NoRecipeFound or ImportFailed."""
 
     def extract_images(self, images: list[bytes], user_id: UUID, known_tags: list[str]) -> RecipeDraft:
-        """WebP pages of one recipe, in order. Raises like `extract`."""
+        """WebP pages of one recipe, in order. Raises like `extract`, or NoVisionModel."""

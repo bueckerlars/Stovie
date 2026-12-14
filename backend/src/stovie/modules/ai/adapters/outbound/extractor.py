@@ -17,7 +17,7 @@ from pydantic_ai.messages import UserContent
 from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 
-from stovie.modules.importing.api import MAX_TEXT_CHARS, ExtractionFailed, NoRecipeFound
+from stovie.modules.importing.api import MAX_TEXT_CHARS, ExtractionFailed, NoRecipeFound, NoVisionModel
 from stovie.modules.recipes.api import IngredientInput, RecipeDraft
 from stovie.platform.kernel.errors import RateLimitedError, ValidationFailed
 from stovie.platform.kernel.ids import Clock
@@ -159,9 +159,11 @@ def _to_draft(r: LlmRecipe) -> RecipeDraft:
 
 
 class LlmExtractor:
-    def __init__(self, model: Model, clock: Clock) -> None:
+    def __init__(self, model: Model, clock: Clock, vision: Model | None = None) -> None:
+        """`vision` reads images: the specification's vision entries only, None if it has none."""
         self._reader = Agent(model, output_type=LlmSource, instructions=READ_INSTRUCTIONS)
         self._writer = Agent(model, output_type=LlmRecipe, instructions=INSTRUCTIONS)
+        self._vision = vision
         self._clock = clock
         self._lock = threading.Lock()
         # shortcut: the rate limit lives in memory (one API process); persist it when the worker calls LLMs.
@@ -190,13 +192,16 @@ class LlmExtractor:
         return self._run(None, text, known_tags, user_id, "import.text", nothing)
 
     def extract_images(self, images: list[bytes], user_id: UUID, known_tags: list[str]) -> RecipeDraft:
+        if self._vision is None:
+            raise NoVisionModel
         prompt: list[UserContent] = [BinaryContent(data=i, media_type="image/webp") for i in images]
         nothing = "Auf den Bildern wurde kein Rezept erkannt."
         return self._run(prompt, "", known_tags, user_id, "import.image", nothing)
 
-    async def _ask[T](self, agent: Agent[None, T], prompt: list[UserContent]) -> T:
+    async def _ask[T](self, agent: Agent[None, T], prompt: list[UserContent], model: Model | None) -> T:
         run = agent.run(
             prompt,
+            model=model,
             model_settings={"timeout": TIMEOUT_S, "max_tokens": 8000},
             usage_limits=UsageLimits(request_limit=3),
         )
@@ -204,12 +209,13 @@ class LlmExtractor:
 
     async def _recipe(self, images: list[UserContent] | None, text: str, known_tags: list[str]) -> LlmRecipe:
         if images:
-            source = await self._ask(self._reader, images)
+            source = await self._ask(self._reader, images, self._vision)
             text = source.text.strip()[:MAX_TEXT_CHARS]
             if not source.is_recipe or not text:
                 return LlmRecipe(is_recipe=False, title="", servings=0, prep_min=0, cook_min=0)
         # The images go along so that the writer can check what the transcript got wrong.
-        return await self._ask(self._writer, [*(images or []), text, _tag_list(known_tags)])
+        model = self._vision if images else None
+        return await self._ask(self._writer, [*(images or []), text, _tag_list(known_tags)], model)
 
     def _run(
         self,
