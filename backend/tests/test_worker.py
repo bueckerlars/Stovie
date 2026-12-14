@@ -67,9 +67,8 @@ def test_restart_puts_running_jobs_back_or_fails_them(db):
     engine, _ = db
     once, twice = (add(engine, status=JobStatus.EXTRACTING, attempts=n)[0] for n in (1, 2))
     sessions = sessionmaker(engine, expire_on_commit=False)
-    jobs = ImportJobs(
-        lambda: SqlImportingUow(sessions, EventBus()), None, None, SystemClock(), Uuid7Generator()
-    )  # type: ignore[arg-type]
+    uow = lambda: SqlImportingUow(sessions, EventBus())  # noqa: E731
+    jobs = ImportJobs(uow, blobs=None, imports=None, pdf=None, clock=SystemClock(), ids=Uuid7Generator())
     jobs.recover()
     with SqlImportingUow(sessions, EventBus()) as u:
         assert u.jobs.get(once.id).status is JobStatus.QUEUED

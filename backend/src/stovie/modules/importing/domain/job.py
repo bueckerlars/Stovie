@@ -38,12 +38,15 @@ class SourceType(StrEnum):
     URL = "url"
     TEXT = "text"
     IMAGE = "image"
+    PDF = "pdf"
 
 
 class AssetKind(StrEnum):
     URL = "url"
     TEXT = "text"
     IMAGE = "image"
+    PDF = "pdf"
+    PAGE = "page"  # a rendered PDF page
 
 
 @dataclass(frozen=True)

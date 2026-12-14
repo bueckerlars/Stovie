@@ -14,8 +14,16 @@ from uuid import UUID
 import structlog
 
 from stovie.modules.identity.api import Actor, Role
-from stovie.modules.importing.application.ports import MAX_TEXT_CHARS, ImportFailed, ImportingUow
+from stovie.modules.importing.application.ports import (
+    MAX_TEXT_CHARS,
+    MIN_PDF_TEXT,
+    ImportFailed,
+    ImportingUow,
+    NoVisionModel,
+    PdfReader,
+)
 from stovie.modules.importing.application.use_cases import (
+    MAX_IMAGE_BYTES,
     ImportPreview,
     ImportService,
     SaveResult,
@@ -44,7 +52,12 @@ from stovie.platform.storage.blob import BlobStorage
 log = structlog.get_logger()
 
 AI_JOBS_PER_HOUR = 20  # per user, to bound cost
-_ORIGIN = {SourceType.URL: "import_url", SourceType.TEXT: "import_text", SourceType.IMAGE: "import_image"}
+_ORIGIN = {
+    SourceType.URL: "import_url",
+    SourceType.TEXT: "import_text",
+    SourceType.IMAGE: "import_image",
+    SourceType.PDF: "import_pdf",
+}
 _UNEXPECTED = JobError("import_failed", "Der Import ist fehlgeschlagen. Bitte versuche es erneut.")
 _CRASHED = JobError("import_crashed", "Der Import wurde zweimal abgebrochen. Bitte prüfe die Datei.")
 MAX_ATTEMPTS = 2  # a source that crashes the worker must not loop
@@ -95,10 +108,11 @@ class ImportJobs:
         uow: Callable[[], ImportingUow],
         blobs: BlobStorage,
         imports: ImportService,
+        pdf: PdfReader,
         clock: Clock,
         ids: IdGenerator,
     ) -> None:
-        self._uow, self._blobs, self._imports = uow, blobs, imports
+        self._uow, self._blobs, self._imports, self._pdf = uow, blobs, imports, pdf
         self._clock, self._ids = clock, ids
 
     def submit(self, source: Source, actor: Actor) -> ImportJob:
@@ -116,6 +130,13 @@ class ImportJobs:
             if not text or len(text) > MAX_TEXT_CHARS:
                 raise ValidationFailed(f"Bitte 1 bis {MAX_TEXT_CHARS} Zeichen Text einfügen.")
             assets.append(self._file(job_id, AssetKind.TEXT, text.encode(), "text/plain"))
+        elif source.files and source.files[0].startswith(b"%PDF-"):
+            kind = SourceType.PDF
+            if len(source.files) != 1:
+                raise ValidationFailed("Bitte ein PDF allein hochladen.")
+            if len(source.files[0]) > MAX_IMAGE_BYTES:
+                raise ValidationFailed("Die Datei ist größer als 15 MB.", code="file_too_large")
+            assets.append(self._file(job_id, AssetKind.PDF, source.files[0], "application/pdf"))
         else:
             kind = SourceType.IMAGE
             assets += [
@@ -201,10 +222,35 @@ class ImportJobs:
         if job.source_type is SourceType.URL:
             url = next(a.url for a in assets if a.url)
             return self._imports.preview(url, actor, ai_fallback=True)
+        if job.source_type is SourceType.PDF:
+            return self._read_pdf(job, assets, actor)
         files = [self._blobs.get(a.blob_path) for a in assets if a.blob_path]
         if job.source_type is SourceType.TEXT:
             return self._imports.preview_text(files[0].decode(), actor)
         return self._imports.preview_images(files, actor)
+
+    def _read_pdf(self, job: ImportJob, assets: list[SourceAsset], actor: Actor) -> ImportPreview:
+        """Text layer to the text model; a scan (too little text) goes as page images to a vision model."""
+        pdf = next(a for a in assets if a.kind is AssetKind.PDF and a.blob_path)
+        texts, pages = [], []
+        for text, image in self._pdf.pages(self._blobs.get(pdf.blob_path or "")):
+            texts.append(text.strip())
+            pages.append(recipes.process_image(image))
+        if not any(a.kind is AssetKind.PAGE for a in assets):  # a retry keeps the first rendering
+            stored = [self._file(job.id, AssetKind.PAGE, p, "image/webp", n) for n, p in enumerate(pages, 1)]
+            with self._uow() as uow:
+                for a in stored:
+                    uow.jobs.add_asset(a)
+                uow.commit()
+        text = "\n\n".join(t for t in texts if t)
+        if len(text) >= MIN_PDF_TEXT:
+            preview = self._imports.preview_text(text[:MAX_TEXT_CHARS], actor)
+        else:
+            try:
+                preview = self._imports.preview_images(pages, actor)
+            except NoVisionModel:
+                raise NoVisionModel("Für gescannte PDFs ist ein Bildmodell nötig.") from None
+        return replace(preview, draft=replace(preview.draft, origin="import_pdf"))
 
     def _own(self, uow: ImportingUow, job_id: UUID, actor: Actor) -> ImportJob:
         job = uow.jobs.get(job_id)

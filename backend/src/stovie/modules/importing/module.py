@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from stovie.modules.importing.adapters.inbound.http import build_jobs_router, build_router
 from stovie.modules.importing.adapters.outbound.extractor import SchemaOrgExtractor
 from stovie.modules.importing.adapters.outbound.fetcher import HttpxFetcher
+from stovie.modules.importing.adapters.outbound.pdf import PdfiumReader
 from stovie.modules.importing.adapters.outbound.persistence import SqlImportingUow
 from stovie.modules.importing.application.jobs import ImportJobs
 from stovie.modules.importing.application.use_cases import ImportService
@@ -36,6 +37,7 @@ class ImportingModule:
             uow=lambda: SqlImportingUow(sessions, container.bus),
             blobs=container.get(BlobStorage),
             imports=service,
+            pdf=PdfiumReader(),
             clock=container.clock,
             ids=container.ids,
         )

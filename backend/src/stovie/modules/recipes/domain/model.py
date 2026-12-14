@@ -21,6 +21,7 @@ class Origin(StrEnum):
     IMPORT_URL = "import_url"
     IMPORT_TEXT = "import_text"
     IMPORT_IMAGE = "import_image"
+    IMPORT_PDF = "import_pdf"
 
 
 class Visibility(StrEnum):

@@ -232,7 +232,7 @@ def test_image_import(env):
     assert len(fake.images) == 2 and all(i[8:12] == b"WEBP" for i in fake.images)  # re-encoded
     rid = a.post("/import/save", {"draft": d, "image_url": None}).json()["id"]
     assert a.get(f"/recipes/{rid}").json()["origin"] == "import_image"
-    assert upload(b"%PDF-1.4").json()["code"] == "image_type_unsupported"
+    assert upload(b"%PDF-1.4").json()["code"] == "pdf_invalid"  # a PDF job now
     assert upload(*[png()] * 11).status_code == 422
     assert len(fake.seen) == 1  # rejected uploads never reach the model
 
@@ -358,8 +358,25 @@ def test_submit_limits(env):
     assert multipart(a, {"text": "x" * 20_001}).status_code == 422
     assert multipart(a, files=[png()] * 11).status_code == 422
     assert multipart(a, files=[b"x" * (15 * 1024 * 1024 + 1)]).json()["code"] == "image_too_large"
-    assert multipart(a, files=[b"%PDF-1.4"]).json()["code"] == "image_type_unsupported"
+    assert multipart(a, files=[b"GIF89a"]).json()["code"] == "image_type_unsupported"
+    assert multipart(a, files=[b"%PDF-1.4", png()]).status_code == 422
     assert a.get("/imports").json() == []  # nothing refused is kept
+
+
+def test_pdf_job(env):
+    a, _ = env
+    ai(env)
+    job = multipart(a, files=[(FIX / "text.pdf").read_bytes()]).json()
+    assert job["source_type"] == "pdf"
+    j = until(a, job["id"], "review")
+    assert j["draft"]["origin"] == "import_pdf"
+    pdf, page = j["sources"]
+    assert (pdf["kind"], page["kind"], page["page_no"]) == ("pdf", "page", 1)
+    r = a.get(pdf["url"].removeprefix("/api/v1"))
+    assert r.headers["content-type"] == "application/pdf"
+    assert r.headers["content-disposition"].startswith("attachment") and r.content[:5] == b"%PDF-"
+    rid = a.post(f"/imports/{job['id']}/confirm", {"draft": j["draft"]}).json()["id"]
+    assert a.get(f"/recipes/{rid}").json()["origin"] == "import_pdf"
 
 
 def test_old_endpoints_are_deprecated_but_not_removed(env):

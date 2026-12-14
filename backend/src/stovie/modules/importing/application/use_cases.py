@@ -113,7 +113,9 @@ class ImportService:
         return replace(draft, ingredients=lines[:200], tags=recipes.canonical_tags(list(draft.tags), actor))
 
     def save(self, draft: RecipeDraft, image_url: str | None, actor: Actor) -> SaveResult:
-        origin = draft.origin if draft.origin in ("import_text", "import_image") else "import_url"
+        origin = (
+            draft.origin if draft.origin in ("import_text", "import_image", "import_pdf") else "import_url"
+        )
         recipe_id = recipes.create_recipe(replace(draft, origin=origin), actor)
         if not image_url:
             return SaveResult(recipe_id)

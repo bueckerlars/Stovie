@@ -9,9 +9,15 @@ from importing_fakes import FakeImportingUow, FakeJobRepo
 from recipes_fakes import FakeBlobs, World
 from stovie.modules.identity.api import Actor, Role
 from stovie.modules.importing.adapters.outbound.extractor import SchemaOrgExtractor
+from stovie.modules.importing.adapters.outbound.pdf import PdfiumReader
 from stovie.modules.importing.adapters.outbound.persistence import SqlImportingUow
 from stovie.modules.importing.application.jobs import AI_JOBS_PER_HOUR, ImportJobs, Source
-from stovie.modules.importing.application.ports import ExtractionFailed, FetchedPage, NoRecipeFound
+from stovie.modules.importing.application.ports import (
+    ExtractionFailed,
+    FetchedPage,
+    NoRecipeFound,
+    NoVisionModel,
+)
 from stovie.modules.importing.application.use_cases import ImportService
 from stovie.modules.importing.domain.job import (
     AssetKind,
@@ -174,14 +180,19 @@ class Fetcher:
 class Model:
     def __init__(self):
         self.fail: Exception | None = None
+        self.vision = True
         self.images: list[bytes] = []
+        self.texts: list[str] = []
 
     def extract(self, text, user_id, known_tags):
+        self.texts.append(text)
         if self.fail:
             raise self.fail
         return RecipeDraft(title="Suppe", ingredients=[IngredientInput(raw_text="1 l Wasser")])
 
     def extract_images(self, images, user_id, known_tags):
+        if not self.vision:
+            raise NoVisionModel
         self.images = images
         return self.extract("", user_id, known_tags)
 
@@ -200,7 +211,7 @@ def world(monkeypatch):
     repo, blobs, model, clock = FakeJobRepo(), FakeBlobs(), Model(), Clock()
     imports = ImportService(Fetcher(), SchemaOrgExtractor())
     imports.model_extractor = model
-    jobs = ImportJobs(lambda: FakeImportingUow(repo), blobs, imports, clock, Uuid7Generator())
+    jobs = ImportJobs(lambda: FakeImportingUow(repo), blobs, imports, PdfiumReader(), clock, Uuid7Generator())
     return jobs, repo, blobs, model, clock, Actor(uuid4(), Role.MEMBER)
 
 
@@ -310,3 +321,49 @@ def test_rate_limit_counts_ai_jobs_per_user_and_hour(world):
     jobs.submit(Source(text="Suppe"), Actor(uuid4(), Role.MEMBER))
     clock.t += timedelta(hours=1)
     jobs.submit(Source(text="Suppe"), me)
+
+
+def test_text_pdf_goes_to_the_text_model_and_keeps_its_pages(world):
+    jobs, repo, blobs, model, _, me = world
+    data = (FIX / "text.pdf").read_bytes()
+    j = jobs.submit(Source(files=[data]), me)
+    assert j.source_type is SourceType.PDF and blobs.get(repo.assets(j.id)[0].blob_path) == data
+    jobs.run_next()
+    view = jobs.get(j.id, me)
+    assert view.preview.draft.origin == "import_pdf" and model.images == []
+    assert model.texts[0].startswith("Linsensuppe\nZutaten:") and "30 Minuten" in model.texts[0]
+    assert [(a.kind, a.mime, a.page_no) for a in view.assets] == [
+        (AssetKind.PDF, "application/pdf", None),
+        (AssetKind.PAGE, "image/webp", 1),
+    ]
+    page = blobs.get(view.assets[1].blob_path)  # the fake processor keeps the rendered JPEG
+    assert page[:3] == b"\xff\xd8\xff"
+    result = jobs.confirm(j.id, view.preview.draft, me)
+    assert w_origin(result.id, me) == "import_pdf"
+
+
+def test_scanned_pdf_goes_to_the_vision_model_or_fails_without_one(world):
+    jobs, _, _, model, _, me = world
+    model.vision = False
+    j = jobs.submit(Source(files=[(FIX / "scanned.pdf").read_bytes()]), me)
+    jobs.run_next()
+    failed = jobs.get(j.id, me).job
+    assert failed.error == JobError("no_vision_model", "Für gescannte PDFs ist ein Bildmodell nötig.")
+    model.vision = True
+    jobs.retry(j.id, me)
+    jobs.run_next()
+    view = jobs.get(j.id, me)
+    assert view.job.status is JobStatus.REVIEW and len(model.images) == 1
+    assert [a.kind for a in view.assets].count(AssetKind.PAGE) == 1  # the retry rendered no second copy
+
+
+def test_pdf_upload_rules(world):
+    jobs, *_, me = world
+    pdf = (FIX / "text.pdf").read_bytes()
+    with pytest.raises(ValidationFailed):
+        jobs.submit(Source(files=[pdf, pdf]), me)
+    with pytest.raises(ValidationFailed, match="15 MB"):
+        jobs.submit(Source(files=[pdf + b" " * 15 * 1024 * 1024]), me)
+    j = jobs.submit(Source(files=[b"%PDF-1.4 kaputt"]), me)
+    jobs.run_next()
+    assert jobs.get(j.id, me).job.error.code == "pdf_invalid"

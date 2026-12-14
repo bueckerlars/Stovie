@@ -151,5 +151,6 @@ def test_the_api_process_never_imports_pydantic_ai(tmp_path):
         "s.ai = AiSettings(_env_file=None, model_specification=['gpt-4o'], provider_api_key={'openai': 'k'})\n"
         "create_api_app(s)\n"
         "assert 'pydantic_ai' not in sys.modules, 'pydantic_ai imported'\n"
+        "assert 'pypdfium2' not in sys.modules, 'pypdfium2 imported'\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True)  # noqa: S603  (fixed code)

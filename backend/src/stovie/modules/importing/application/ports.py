@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from types import TracebackType
@@ -14,6 +15,8 @@ from stovie.platform.kernel.errors import ValidationFailed
 
 MAX_TEXT_CHARS = 20_000  # most text a ModelExtractor takes
 MAX_IMPORT_IMAGES = 10  # pages of one recipe (SPEC 8.1)
+MAX_PDF_PAGES = 10
+MIN_PDF_TEXT = 200  # characters of text layer below which a PDF counts as scanned
 
 
 class ImportFailed(ValidationFailed):
@@ -103,6 +106,12 @@ class ModelExtractor(Protocol):
 
     def extract_images(self, images: list[bytes], user_id: UUID, known_tags: list[str]) -> RecipeDraft:
         """WebP pages of one recipe, in order. Raises like `extract`, or NoVisionModel."""
+
+
+class PdfReader(Protocol):
+    def pages(self, data: bytes) -> Iterator[tuple[str, bytes]]:
+        """Per page, one at a time: its text layer and the page rendered as an image.
+        Raises ValidationFailed: broken, password protected, or not 1 to MAX_PDF_PAGES pages."""
 
 
 class ImportJobRepository(Protocol):
