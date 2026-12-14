@@ -6,8 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ### Added
 
+- Import jobs: `POST /api/v1/imports` (link, text or images) answers at once with a job to poll; open, retry, discard and confirm it under `/api/v1/imports`. Failed and unfinished imports keep their source until you discard them. A saved recipe keeps its sources (`GET /api/v1/imports/sources?recipe_id=`).
 - A third process, the worker, runs imports one at a time (`stovie-worker`, started by the container's supervisor). Its heartbeat shows in `/health` as `worker`; without it the status is `degraded`.
 - Photo import is offered only when `MODEL_SPECIFICATION` has a model that reads images (a built-in table, overridable with `MODEL_CAPABILITIES`). Images go to those models only; without one, this is logged at start.
+
+### Deprecated
+
+- `POST /api/v1/import/text` and `/import/images`: they now wait for an import job (up to 120 s). Use `POST /api/v1/imports`.
 
 ## [0.3.0] - 2026-12-05
 

@@ -26,6 +26,7 @@ from stovie.modules.recipes.domain.model import (
     Visibility,
     clean_tags,
 )
+from stovie.platform.kernel.errors import NotFoundError
 
 # The services are for the mcp module (`container.get(...)`): each use case authorizes its actor itself.
 __all__ = [
@@ -42,6 +43,7 @@ __all__ = [
     "StepIngredients",
     "Visibility",
     "add_image_from_bytes",
+    "can_read",
     "canonical_tags",
     "create_recipe",
     "find_by_source_url",
@@ -72,6 +74,15 @@ def add_image_from_bytes(recipe_id: UUID, data: bytes, actor: Actor) -> UUID:
 def find_by_source_url(url: str, actor: Actor) -> UUID | None:
     """Only recipes the actor may read count."""
     return _svc().find_by_source_url(url, actor)
+
+
+def can_read(recipe_id: UUID, actor: Actor) -> bool:
+    """Whether the recipe exists (not deleted) and the actor may read it."""
+    try:
+        _svc().get(recipe_id, actor)
+    except NotFoundError:
+        return False
+    return True
 
 
 def process_image(data: bytes) -> bytes:

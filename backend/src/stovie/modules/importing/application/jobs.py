@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import timedelta
@@ -13,7 +14,7 @@ from uuid import UUID
 import structlog
 
 from stovie.modules.identity.api import Actor, Role
-from stovie.modules.importing.application.ports import MAX_TEXT_CHARS, ImportingUow
+from stovie.modules.importing.application.ports import MAX_TEXT_CHARS, ImportFailed, ImportingUow
 from stovie.modules.importing.application.use_cases import (
     ImportPreview,
     ImportService,
@@ -29,6 +30,7 @@ from stovie.modules.importing.domain.job import (
     SourceType,
 )
 from stovie.modules.importing.domain.urls import normalise_url
+from stovie.modules.recipes import api as recipes
 from stovie.modules.recipes.api import IngredientInput, RecipeDraft, StepIngredients
 from stovie.platform.kernel.errors import (
     ConflictError,
@@ -248,6 +250,44 @@ class ImportJobs:
             uow.jobs.update(job)
             uow.commit()
         return job
+
+    def wait(self, job_id: UUID, actor: Actor, timeout_s: float = 120) -> ImportPreview:
+        """For the deprecated synchronous endpoints: the preview once the worker is done.
+        Raises the job's error; a job still running after `timeout_s` stays in the open imports."""
+        deadline = time.monotonic() + timeout_s
+        while True:
+            view = self.get(job_id, actor)
+            if view.preview:
+                return view.preview
+            if view.job.error:
+                raise ImportFailed(view.job.error.detail, code=view.job.error.code)
+            if time.monotonic() > deadline:
+                detail = "Der Import dauert länger. Du findest ihn unter „Offene Importe“."
+                raise ImportFailed(detail, code="import_pending")
+            time.sleep(0.25)
+
+    def source(self, asset_id: UUID, actor: Actor) -> tuple[SourceAsset, bytes]:
+        """A kept file, for the job's owner or anyone who may read the recipe it was saved as."""
+        with self._uow() as uow:
+            asset = uow.jobs.get_asset(asset_id)
+            job = uow.jobs.get(asset.import_job_id) if asset else None
+        if asset is None or job is None or not asset.blob_path or not self._may_see(job, asset, actor):
+            raise NotFoundError()
+        try:
+            return asset, self._blobs.get(asset.blob_path)
+        except KeyError:
+            raise NotFoundError() from None
+
+    def _may_see(self, job: ImportJob, asset: SourceAsset, actor: Actor) -> bool:
+        if job.created_by == actor.id:
+            return True
+        return asset.recipe_id is not None and recipes.can_read(asset.recipe_id, actor)
+
+    def recipe_sources(self, recipe_id: UUID, actor: Actor) -> list[SourceAsset]:
+        if not recipes.can_read(recipe_id, actor):
+            raise NotFoundError()
+        with self._uow() as uow:
+            return uow.jobs.recipe_assets(recipe_id)
 
     def discard(self, job_id: UUID, actor: Actor) -> None:
         """Deletes the job and its sources. Not while it runs, and not once saved as a recipe."""
