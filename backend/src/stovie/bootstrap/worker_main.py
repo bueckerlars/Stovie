@@ -5,6 +5,7 @@ Only this process calls models, so only it loads pydantic_ai and the provider SD
 
 from __future__ import annotations
 
+import os
 import signal
 import threading
 from collections.abc import Sequence
@@ -70,6 +71,7 @@ def main() -> None:
         fields = ", ".join(str(e["loc"][0]) + ": " + e["msg"] for e in exc.errors())
         raise SystemExit(f"Invalid configuration: {fields}") from None
     configure_logging(dev=settings.app_env == "dev")
+    os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")  # pydantic_ai prints a banner to stdout otherwise
     if settings.ai.model_specification and settings.ai.logfire_token:
         configure_telemetry(settings.ai.logfire_token)
     try:
