@@ -11,6 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 - Import a recipe from a PDF (up to 10 pages, 15 MB). Its text goes to the model; a scanned PDF goes as page images and needs a model that reads images. The PDF and its pages are kept with the recipe.
 - Import jobs: `POST /api/v1/imports` (link, text or images) answers at once with a job to poll; open, retry, discard and confirm it under `/api/v1/imports`. Failed and unfinished imports keep their source until you discard them. A saved recipe keeps its sources (`GET /api/v1/imports/sources?recipe_id=`).
 - A third process, the worker, runs imports one at a time (`stovie-worker`, started by the container's supervisor). Its heartbeat shows in `/health` as `worker`; without it the status is `degraded`.
+- Personal API tokens can carry the scope `imports:create`, which lets `POST /api/v1/imports` take `Authorization: Bearer` (for the iOS Shortcut). Tokens work on no other REST route; the admin's limit still covers only `mcp:*` scopes.
 - Photo import is offered only when `MODEL_SPECIFICATION` has a model that reads images (a built-in table, overridable with `MODEL_CAPABILITIES`). Images go to those models only; without one, this is logged at start.
 
 ### Deprecated

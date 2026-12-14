@@ -1,5 +1,5 @@
-"""Personal API tokens for MCP clients (ADR-0020): own tokens, the admin's per-user ceiling, and
-authentication of a presented token."""
+"""Personal API tokens for MCP clients (ADR-0020) and REST imports (ADR-0024): own tokens, the admin's
+per-user ceiling on `mcp:*` scopes, and authentication of a presented token."""
 
 from __future__ import annotations
 
@@ -121,9 +121,9 @@ class ApiTokens:
     def set_ceiling(
         self, actor: Actor, user_id: UUID, scopes: Collection[ApiScope], client: ClientInfo
     ) -> frozenset[ApiScope]:
-        """An empty set blocks MCP for the user."""
+        """An empty set blocks MCP for the user. The ceiling covers only `mcp:*` scopes."""
         require_admin(actor)
-        wanted = frozenset(scopes)
+        wanted = frozenset(scopes) & MCP_SCOPES
         with self.d.uow() as uow:
             if uow.users.get(user_id) is None:
                 raise NotFoundError()
@@ -145,7 +145,7 @@ class ApiTokens:
             user = uow.users.get(token.user_id)
             if user is None or not user.is_active:
                 return None
-            scopes = token.scopes & _ceiling(uow, user.id)
+            scopes = (token.scopes - MCP_SCOPES) | (token.scopes & _ceiling(uow, user.id))
             if not scopes:
                 return None
             if token.last_used_at is None or now - token.last_used_at >= _TOUCH_EVERY:

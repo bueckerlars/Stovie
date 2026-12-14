@@ -8,10 +8,11 @@ from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Response, Security, UploadFile
+from fastapi.security import HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
-from stovie.modules.identity.api import Actor, CurrentActor
+from stovie.modules.identity.api import Actor, ApiScope, CurrentActor, accepts_token
 from stovie.modules.importing.application.jobs import ImportJobs, JobView, Source
 from stovie.modules.importing.application.ports import (
     MAX_IMPORT_IMAGES,
@@ -275,7 +276,12 @@ def build_router() -> APIRouter:
 def build_jobs_router() -> APIRouter:
     router = APIRouter(prefix="/imports", tags=["importing"])
 
-    @router.post("", status_code=202)
+    @router.post(
+        "",
+        status_code=202,
+        openapi_extra=accepts_token(ApiScope.IMPORTS_CREATE),
+        dependencies=[Security(HTTPBearer(auto_error=False))],  # documents the token in OpenAPI
+    )
     def submit(
         actor: CurrentActor,
         jobs: Jobs,
@@ -283,7 +289,8 @@ def build_jobs_router() -> APIRouter:
         text: Annotated[str | None, Form(max_length=MAX_TEXT_CHARS)] = None,
         files: Annotated[list[UploadFile] | None, File()] = None,
     ) -> ImportJobDetailOut:
-        """Exactly one of `url`, `text` or `files` (images). The worker extracts; poll GET /imports/{id}."""
+        """Exactly one of `url`, `text` or `files` (images). The worker extracts; poll GET /imports/{id}.
+        Also takes `Authorization: Bearer` with a personal API token holding `imports:create`."""
         if sum(x is not None for x in (url, text, files)) != 1:
             raise ValidationFailed("Bitte genau eine Quelle angeben: Link, Text oder Dateien.")
         job = jobs.submit(Source(url=url, text=text, files=_read(files or [])), actor)
