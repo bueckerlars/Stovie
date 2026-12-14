@@ -9,7 +9,7 @@ import SourcePanel from './source-panel.svelte';
 export default defineFeature({
   id: 'importing',
   requires: 'recipes.import_url',
-  routes: [],
+  routes: ['/import'],
   slots: {
     'collection.create': [
       { label: 'Von Link importieren', order: 10, component: ImportMenuItem },

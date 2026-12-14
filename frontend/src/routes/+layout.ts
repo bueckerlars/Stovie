@@ -9,10 +9,11 @@ export const prerender = false;
 export async function load({ url }) {
   // Re-runs on every navigation (reads url), the status itself is fetched only once.
   await loadSession();
-  const target = guardRedirect(url.pathname, {
-    setup_required: session.setupRequired,
-    user: session.user
-  });
+  const target = guardRedirect(
+    url.pathname,
+    { setup_required: session.setupRequired, user: session.user },
+    url.search
+  );
   if (target) redirect(307, target);
 
   // Without a reachable backend the shell still renders, with no optional features.
