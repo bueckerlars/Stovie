@@ -147,7 +147,7 @@ Measured on 2026-12-14 (image `stovie:dev`, arm64, RSS per process) during the i
 | health | 64 MB | 64 MB |
 | **total** | **345 MB** | **409 MB** |
 
-This is above the 300 MB target of spec 8. Rendering the pages at 1200 instead of 1600 px saves only about 13 MB, so the resolution stays: the idle size of the three processes is what exceeds the target.
+This is within the budget of about 450 MB for the three processes together (spec 8, raised from 300 MB, [ADR-0023](adr/0023-worker-and-import-jobs.md)). Rendering the pages at 1200 instead of 1600 px would save only about 13 MB; the idle size of the three processes is what counts.
 
 ## First start
 

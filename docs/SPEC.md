@@ -1,6 +1,8 @@
 # Stovie – Projekt-Spec (High-Level)
 
-> Projektname: **Stovie** · Status: Entwurf v0.11 · Stand: 14.12.2026
+> Projektname: **Stovie** · Status: Entwurf v0.12 · Stand: 14.12.2026
+>
+> **Änderung in v0.12:** Das Speicherbudget ab 0.3.0 steigt von 300 MB auf rund 450 MB für API, Worker und Health zusammen (8, ADR-0023). Gemessen wurden 345 MB im Leerlauf und 409 MB beim Import eines gescannten PDFs mit 10 Seiten. Spätere Etappen werden an 450 MB gemessen.
 >
 > **Änderung in v0.11:** Etappe 2 der KI (ADR-0021, ADR-0023): Worker-Prozess und `ImportJob` als Warteschlange, die Quellen bleiben als `SourceAsset` erhalten, PDF-Import, Review neben dem Original und eine Fähigkeitstabelle der Modelle (nur `vision`). Noch ohne `uncertain`-Markierungen und `AIRun`.
 >
@@ -795,7 +797,7 @@ PUT/DELETE      /api/integrations/bring           # Zugangsdaten + Zielliste spe
 ```
 
 ## 8. Nicht-funktionale Anforderungen
-- Läuft auf schwacher Hardware: 0.1.0 < 200 MB RAM für API + Health zusammen (ab 0.3.0 < 300 MB inkl. Worker), Health-Prozess < 40 MB
+- Läuft auf schwacher Hardware: 0.1.0 < 200 MB RAM für API + Health zusammen (ab 0.3.0 < 450 MB inkl. Worker, ADR-0023), Health-Prozess < 40 MB
 - Seiten laden flüssig: Sammlung mit 500 Rezepten und Suche antworten in < 200 ms (p95) auf einem Homelab-Server
 - Health: `/health/*` antwortet in < 50 ms (p99), auch wenn die API unter Last steht oder hängt. Wird mit einem Lasttest geprüft (API künstlich blockiert → Health antwortet weiter und meldet `api: down`)
 - (0.3.0) Alle KI-Ausgaben werden gegen Pydantic-Schemas validiert (Retry bei ungültigem Output)

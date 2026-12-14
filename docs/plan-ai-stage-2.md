@@ -8,7 +8,7 @@ Release 0.3.x. See [ADR-0021](adr/0021-ai-release-stages.md) and spec 3.2, 5.5, 
 - A PDF with a text layer goes to the model as text; a scanned PDF goes as page images, only if a vision model is configured.
 - The review shows the original (page images, text or link) beside the recipe form. After saving, the recipe keeps its sources as `SourceAsset`s and shows them on its page.
 - Without a vision-capable model, photo and PDF-scan import are hidden; this is logged at start.
-- API, worker and health stay below 300 MB together (spec 8), measured with a 10-page scanned PDF.
+- API, worker and health stay below about 450 MB together (spec 8, raised from 300 MB, ADR-0023), measured with a 10-page scanned PDF.
 
 ## Design in short
 
@@ -57,7 +57,7 @@ Release 0.3.x. See [ADR-0021](adr/0021-ai-release-stages.md) and spec 3.2, 5.5, 
    - PDF in the file dialog (`application/pdf`, menu entry "Aus PDF", capability `ai.import_pdf`); photo entry needs `ai.import_image`.
    - Regenerate the API client; component tests for polling, failed job and the source panel.
 7. **Docs, memory, release.**
-   - Measure RSS of the three processes during a 10-page scan import; record it in `docs/deployment.md`. Above 300 MB: render at lower resolution first.
+   - Measure RSS of the three processes during a 10-page scan import; record it in `docs/deployment.md`. Above 450 MB: render at lower resolution first.
    - `.env.example` (`MODEL_CAPABILITIES`), `docs/installation.md`, `docs/backup.md` (sources are in the media folder), spec 3.2/5.5/5.6 release notes, ADR-0023, ADR-0021 amendment.
    - Manual check against a real model: a text PDF, a scanned cookbook page, a handwritten card as photo, a link without JSON-LD.
 

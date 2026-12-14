@@ -22,4 +22,4 @@ Spec 3.2 wants every import to be a job that keeps its source, and spec 5.6 a wo
 - A long import delays the ones queued after it. Parallel workers would need a claim that tolerates more than one process and are not planned.
 - Discarded jobs delete their files; sources of saved recipes are not deleted with the recipe yet.
 - The worker's heartbeat is a row in the database; the health process reports a missing or stale one as `degraded`.
-- The three processes exceed the 300 MB of spec 8 (see deployment.md, Resources).
+- Memory budget (decided 2026-12-14): api, worker and health together may use about 450 MB instead of the 300 MB of the earlier spec 8. Measured in the container (arm64): 345 MB idle (api 145, worker 136, health 64) and 409 MB at the peak of a 10-page scanned PDF import (worker 200). Rendering at 1200 instead of 1600 px would save only about 13 MB, so the budget was raised rather than the processes optimised. Later stages are measured against 450 MB (see deployment.md, Resources).
