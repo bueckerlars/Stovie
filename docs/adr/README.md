@@ -27,3 +27,4 @@ New records start at ADR-0014: copy the shape of an existing one (Decision, Cont
 | [0020](0020-mcp-server.md) | MCP server with scoped API tokens |
 | [0021](0021-ai-release-stages.md) | AI release in stages |
 | [0022](0022-step-ingredients.md) | Hand-picked ingredients per step |
+| [0023](0023-worker-and-import-jobs.md) | Worker and import jobs |

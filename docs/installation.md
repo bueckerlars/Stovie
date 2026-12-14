@@ -45,16 +45,16 @@ All settings are environment variables in `.env`, see [.env.example](../.env.exa
 
 ## AI (optional)
 
-Without configuration Stovie makes no AI calls. To import recipes from pasted text, photos or screenshots, and from links whose page has no structured recipe data, set a model and its key in `.env`, then `docker compose up -d`:
+Without configuration Stovie makes no AI calls. To import recipes from pasted text, photos or screenshots, PDFs, and from links whose page has no structured recipe data, set a model and its key in `.env`, then `docker compose up -d`:
 
 ```sh
 MODEL_SPECIFICATION=["<provider>/<model>"]
 PROVIDER_API_KEY__<PROVIDER>=...
 ```
 
-Providers: `google`, `openai`, `anthropic`, `deepseek`, `openrouter`, and `ollama` (set `PROVIDER_BASE_URL__OLLAMA`, no key). Model names are only checked on first use. Photo import needs a model that reads images; this is not checked at startup.
+Providers: `google`, `openai`, `anthropic`, `deepseek`, `openrouter`, and `ollama` (set `PROVIDER_BASE_URL__OLLAMA`, no key). Model names are only checked on first use. Photo import and scanned PDFs need a model that reads images: a built-in table knows Gemini, GPT-4o/4.1/5, Claude 3 and later, Pixtral, Mistral Small/Medium and Llava, Qwen-VL and Gemma 3. Photo import is hidden without one, and the start log says so (`ai_no_vision_model`). For a model the table does not know, set `MODEL_CAPABILITIES={"ollama/my-model": ["vision"]}` (or `[]` to turn vision off).
 
-What leaves your server: the pasted text, the uploaded images (re-encoded, without EXIF data), or the visible text of such a page, goes to the configured provider. This costs money with cloud providers; each user is limited to 20 AI imports per hour.
+What leaves your server: the pasted text, the uploaded images (re-encoded, without EXIF data), the text or the pages of a PDF, or the visible text of such a page, goes to the configured provider. Imports run in the worker process; the originals are kept with the recipe. This costs money with cloud providers; each user is limited to 20 AI imports per hour.
 
 ## Reverse proxy
 
@@ -79,4 +79,4 @@ Database migrations run automatically on startup. Back up first, see [backup.md]
 
 ## Single-process mode
 
-The image runs API and health under supervisord (installed in the app's virtualenv). To run them as separate services from the same image, use `command: api` and `command: health` with a shared `/data` volume.
+The image runs API, worker and health under supervisord (installed in the app's virtualenv). To run them as separate services from the same image, use `command: api`, `command: worker` and `command: health` with a shared `/data` volume. Without a worker, imports stay queued.

@@ -1,6 +1,8 @@
 # Stovie – Projekt-Spec (High-Level)
 
-> Projektname: **Stovie** · Status: Entwurf v0.10 · Stand: 04.12.2026
+> Projektname: **Stovie** · Status: Entwurf v0.11 · Stand: 14.12.2026
+>
+> **Änderung in v0.11:** Etappe 2 der KI (ADR-0021, ADR-0023): Worker-Prozess und `ImportJob` als Warteschlange, die Quellen bleiben als `SourceAsset` erhalten, PDF-Import, Review neben dem Original und eine Fähigkeitstabelle der Modelle (nur `vision`). Noch ohne `uncertain`-Markierungen und `AIRun`.
 >
 > **Änderung in v0.10:** Das KI-Release wird in Etappen geliefert (ADR-0021). **0.3.0 ist Etappe 1:** ModelRegistry, Text-Import, Foto-/Screenshot-Import und KI-Fallback beim Link-Import, noch synchron ohne Worker und `ImportJob`, ohne Aufbewahrung des Originaltexts und ohne `AIRun`. Alles Weitere, das unten mit „0.3.0“ markiert ist, folgt in späteren Etappen; deren Versionsnummern sind offen. PWA-Offline-Lesen gehört nicht mehr zu dieser Reihe.
 >
@@ -119,6 +121,8 @@ Pro Quellentyp gibt es einen eigenen Extractor-Adapter. Die Pipeline und das Zie
 - Ein Bild darf auch Nicht-Rezepte enthalten. Dann gibt es eine klare Meldung statt eines halluzinierten Rezepts
 - Duplikaterkennung über die URL bzw. Titel plus Zutaten-Ähnlichkeit, mit Hinweis „Gibt es schon – als neue Version übernehmen?“
 - Für Bild-Import muss ein **vision-fähiges Modell** konfiguriert sein. Ohne Vision sind diese Wege in der UI deaktiviert
+
+**Stand Etappe 2 (ADR-0023):** Link, Text, Foto und PDF laufen als `ImportJob` im Worker. Fehlgeschlagene und offene Importe behalten ihre Quelle, bis der Nutzer sie verwirft. Die Markierung `uncertain`, Übersetzung, Einheitenumrechnung und die Duplikaterkennung über Titel und Zutaten fehlen noch. Der MCP-Link-Import bleibt synchron und nur JSON-LD.
 
 ### 3.3 Finden („Was kann ich kochen?“) · 0.3.0
 - Eingabe: Liste vorhandener Zutaten (Freitext oder Chips), optional Filter (Zeit, Tags, vegetarisch …)
@@ -603,7 +607,7 @@ LOGFIRE_TOKEN=...
 - Für jeden benötigten Provider ist ein Key gesetzt (Ausnahme: Provider ohne Key wie Ollama, dann ist eine Base-URL Pflicht)
 - Die Fehlermeldung nennt Eintrag, erkannten Provider und die fehlende Variable, z. B. `MODEL_SPECIFICATION[1] "openai/gpt-5.6": PROVIDER_API_KEY__OPENAI fehlt`
 - Optional `MODEL_VALIDATE_ONLINE=true`: ein günstiger Ping je Modell beim Start
-- **Capabilities:** Die Registry kennt pro Modell `vision`, `structured_output` und `pdf`, aus einer gepflegten Tabelle mit der Möglichkeit, Werte zu überschreiben. Ist kein vision-fähiges Modell in der Spec, sind Bild- und PDF-Scan-Import deaktiviert. Das wird beim Start geloggt und in der UI angezeigt
+- **Capabilities:** Die Registry kennt pro Modell `vision`, `structured_output` und `pdf`, aus einer gepflegten Tabelle mit der Möglichkeit, Werte zu überschreiben. Ist kein vision-fähiges Modell in der Spec, sind Bild- und PDF-Scan-Import deaktiviert. Das wird beim Start geloggt und in der UI angezeigt. **Etappe 2:** Die Tabelle kennt nur `vision`, Override per `MODEL_CAPABILITIES`; Bilder gehen nur an die vision-fähigen Einträge
 - Ist `MODEL_SPECIFICATION` leer oder nicht gesetzt, startet die App **ohne KI**: Sammlung, Suche und Playground funktionieren, KI-Buttons sind ausgeblendet
 
 **Erweiterung (vorgesehen, nicht in 0.3.0):** Rollenspezifische Specs, z. B. `MODEL_SPECIFICATION__VISION` und `MODEL_SPECIFICATION__CHEAP` für Normalisierung. Fehlt eine Rolle, greift die Standard-Spec.
@@ -616,6 +620,8 @@ LOGFIRE_TOKEN=...
 
 ### 5.6 Prozessmodell & Health-Service
 **0.1.0:** zwei Prozesse, `api` und `health`. Der `worker` kommt mit 0.3.0 (asynchrone Importe und KI-Jobs). Die Health-Komponenten `worker`, `llm` und `bring` werden erst mit ihren Releases geprüft. Bis dahin fehlen sie in der Antwort.
+
+**Etappe 2 der KI (ADR-0023):** Der `worker` läuft und prüft sich über einen Heartbeat. Statt einer allgemeinen `JobQueue` ist die Tabelle `import_job` die Warteschlange, ein Job zur Zeit. Die Komponente `llm` fehlt noch.
 
 Zielbild: Die Anwendung läuft als **drei getrennte Prozesse** aus demselben Image und Code. Jeder hat seinen eigenen Einstiegspunkt im Composition Root:
 

@@ -3,7 +3,7 @@
 State lives in the `/data` volume (`stovie-data` in `compose.yaml`):
 
 - `stovie.db` (SQLite, WAL mode, plus `-wal`/`-shm` files while running)
-- `media/` (recipe images)
+- `media/` (recipe images and the kept import sources: photos, PDFs, their rendered pages and pasted texts)
 
 Do not copy `stovie.db` with a plain `cp` while the app runs: you can get a torn copy.
 
