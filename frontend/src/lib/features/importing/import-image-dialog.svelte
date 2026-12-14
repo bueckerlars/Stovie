@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { errorMessage } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
@@ -18,11 +19,18 @@
   let loading = $state(false);
   let error = $state('');
 
-  // A reopened dialog starts empty.
+  // On phones a second button opens the camera directly, one page per shot.
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+  // A reopened dialog starts empty, or with the pasted or dropped files.
   $effect(() => {
     if (imageImportDialog.open) {
       error = '';
       files = [];
+      untrack(() => {
+        add(imageImportDialog.files);
+        imageImportDialog.files = [];
+      });
     }
   });
   // The state is module wide: never carry an open dialog over to the next page.
@@ -67,6 +75,16 @@
         disabled={loading}
         onfiles={add}
       />
+      {#if coarse}
+        <Dropzone
+          label="Seite fotografieren"
+          accept="image/*"
+          capture="environment"
+          compact
+          disabled={loading}
+          onfiles={add}
+        />
+      {/if}
       {#each files as file, i (i)}
         <Stack direction="row" gap={3} justify="between" align="center">
           <Text variant="sm">Seite {i + 1}: {file.name}</Text>

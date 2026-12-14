@@ -41,4 +41,15 @@ describe('ImportImageDialog', () => {
     expect(submit).toHaveBeenCalledWith({ files: [pages[0], pages[2]] });
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/recipes/new?import=j1'));
   });
+
+  it('offers the camera on phones and takes handed-over files', async () => {
+    const shot = new File(['x'], 'image.png', { type: 'image/png' });
+    imageImportDialog.open = false;
+    imageImportDialog.files = [shot];
+    render(ImportImageDialog);
+    imageImportDialog.open = true;
+    expect(await screen.findByText('Seite 1: image.png')).toBeInTheDocument();
+    expect(screen.getByLabelText('Seite fotografieren')).toHaveAttribute('capture', 'environment');
+    expect(imageImportDialog.files).toEqual([]);
+  });
 });

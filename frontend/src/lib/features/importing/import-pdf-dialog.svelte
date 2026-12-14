@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { errorMessage } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
@@ -15,11 +16,14 @@
   let loading = $state(false);
   let error = $state('');
 
-  // A reopened dialog starts empty.
+  // A reopened dialog starts empty, or with the dropped file.
   $effect(() => {
     if (pdfImportDialog.open) {
       error = '';
-      file = null;
+      untrack(() => {
+        file = pdfImportDialog.files[0] ?? null;
+        pdfImportDialog.files = [];
+      });
     }
   });
   // The state is module wide: never carry an open dialog over to the next page.
