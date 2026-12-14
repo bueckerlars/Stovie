@@ -15,6 +15,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 - Photo import on phones: "Seite fotografieren" opens the camera; each shot adds a page until "Laden".
 - On the collection page, paste a screenshot (Ctrl+V) or drop images or a PDF anywhere to import them.
 - "Haushalt & Konto" has a section "Vom Handy und Browser importieren": the bookmarklet "Zu Stovie" (imports the open page after one tap), an import-only token for the iPhone Shortcut, and how to share on Android.
+- iOS: a Shortcut "Zu Stovie" sends links and photos from Safari, Photos and other apps. Build it with [docs/ios-shortcut.md](docs/ios-shortcut.md).
 - Personal API tokens can carry the scope `imports:create`, which lets `POST /api/v1/imports` take `Authorization: Bearer` (for the iOS Shortcut). Tokens work on no other REST route; the admin's limit still covers only `mcp:*` scopes.
 - Photo import is offered only when `MODEL_SPECIFICATION` has a model that reads images (a built-in table, overridable with `MODEL_CAPABILITIES`). Images go to those models only; without one, this is logged at start.
 

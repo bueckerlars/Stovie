@@ -1,6 +1,8 @@
 # Stovie – Projekt-Spec (High-Level)
 
-> Projektname: **Stovie** · Status: Entwurf v0.12 · Stand: 14.12.2026
+> Projektname: **Stovie** · Status: Entwurf v0.13 · Stand: 14.12.2026
+>
+> **Änderung in v0.13:** Etappe 3 der KI (ADR-0024): Teilen vom Handy und aus dem Browser. Android teilt über das Share Target der PWA, das der Service Worker statt des Backends annimmt. iOS bekommt eine Anleitung für den Kurzbefehl statt einer signierten Datei. Das Bookmarklet nutzt die Sitzung statt eines Tokens. Geteilte Importe starten erst nach einem Tipp auf „Importieren“. API-Tokens gelten in der REST-API nur auf Routen mit eigenem Scope, bisher nur `POST /api/v1/imports`.
 >
 > **Änderung in v0.12:** Das Speicherbudget ab 0.3.0 steigt von 300 MB auf rund 450 MB für API, Worker und Health zusammen (8, ADR-0023). Gemessen wurden 345 MB im Leerlauf und 409 MB beim Import eines gescannten PDFs mit 10 Seiten. Spätere Etappen werden an 450 MB gemessen.
 >
@@ -124,6 +126,8 @@ Pro Quellentyp gibt es einen eigenen Extractor-Adapter. Die Pipeline und das Zie
 - Duplikaterkennung über die URL bzw. Titel plus Zutaten-Ähnlichkeit, mit Hinweis „Gibt es schon – als neue Version übernehmen?“
 - Für Bild-Import muss ein **vision-fähiges Modell** konfiguriert sein. Ohne Vision sind diese Wege in der UI deaktiviert
 
+**Stand Etappe 3 (ADR-0024):** Share Target (Android), Kurzbefehl (iOS, als Anleitung in `docs/ios-shortcut.md`), Bookmarklet, Kamera mit mehreren Seiten, Drag & Drop und Strg+V auf der Sammlung. Alle Wege enden in `POST /api/v1/imports`. `/share-target` beantwortet der Service Worker, nicht das Backend. Geteilte und per Bookmarklet geschickte Importe zeigt `/import` und startet sie erst nach „Importieren“.
+
 **Stand Etappe 2 (ADR-0023):** Link, Text, Foto und PDF laufen als `ImportJob` im Worker. Fehlgeschlagene und offene Importe behalten ihre Quelle, bis der Nutzer sie verwirft. Die Markierung `uncertain`, Übersetzung, Einheitenumrechnung und die Duplikaterkennung über Titel und Zutaten fehlen noch. Der MCP-Link-Import bleibt synchron und nur JSON-LD.
 
 ### 3.3 Finden („Was kann ich kochen?“) · 0.3.0
@@ -227,6 +231,7 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 **Persönliche API-Tokens** · 0.2.0 für MCP (3.8), ab 0.3.0 auch für iOS-Kurzbefehl und Bookmarklet
 - Nutzer erzeugen Tokens mit Namen, Scopes (0.2.0: `mcp:*`, 0.3.0 zusätzlich `imports:create`) und Ablaufdatum (30 Tage, 90 Tage als Standard, 1 Jahr oder nie). Das Token wird nur einmal angezeigt und als Hash gespeichert
 - Übergabe per `Authorization: Bearer`. Requests mit Bearer-Token sind von der CSRF-Prüfung ausgenommen, dürfen aber nur ihren Scope nutzen
+- **Stand Etappe 3 (ADR-0024):** In der REST-API nimmt nur eine Route Tokens an, die ihren Scope nennt, bisher nur `POST /api/v1/imports` mit `imports:create`. Jede andere Route beantwortet einen Bearer-Request mit `401`, auch mit gültiger Sitzung. Das Bookmarklet nutzt die Sitzung statt eines Tokens. Die Obergrenze des Admins gilt nur für `mcp:*`
 
 **Schutz vor Missbrauch**
 - Rate-Limits: Login 5 Fehlversuche pro Account/15 min (danach exponentielles Backoff), 20 pro IP/15 min, Registrierung und Setup ebenfalls begrenzt. Speicherung in SQLite, Proxy-IP nur aus `TRUSTED_PROXIES`

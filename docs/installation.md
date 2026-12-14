@@ -56,6 +56,16 @@ Providers: `google`, `openai`, `anthropic`, `deepseek`, `openrouter`, and `ollam
 
 What leaves your server: the pasted text, the uploaded images (re-encoded, without EXIF data), the text or the pages of a PDF, or the visible text of such a page, goes to the configured provider. Imports run in the worker process; the originals are kept with the recipe. This costs money with cloud providers; each user is limited to 20 AI imports per hour.
 
+## Import from phone and browser
+
+Under **Haushalt & Konto → Vom Handy und Browser importieren** each user finds:
+
+- **Android:** install Stovie as an app (Chrome menu → **App installieren**). It then appears in the share menu for links, text, photos and PDFs. This needs HTTPS (or `localhost`): without it the browser offers no install and no service worker.
+- **iPhone and iPad:** a Shortcut "Zu Stovie" that sends links and photos with an import-only token. Build it with [ios-shortcut.md](ios-shortcut.md). The phone must reach `APP_BASE_URL`.
+- **Desktop browsers:** the bookmarklet **Zu Stovie**; on the collection page, paste a screenshot (Ctrl+V) or drop images or a PDF.
+
+Shared and bookmarked imports start only after a tap on **Importieren**. Photos, text and PDFs need the AI configuration above.
+
 ## Reverse proxy
 
 - Proxy to port 8000 and forward `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`.

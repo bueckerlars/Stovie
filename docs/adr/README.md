@@ -28,3 +28,4 @@ New records start at ADR-0014: copy the shape of an existing one (Decision, Cont
 | [0021](0021-ai-release-stages.md) | AI release in stages |
 | [0022](0022-step-ingredients.md) | Hand-picked ingredients per step |
 | [0023](0023-worker-and-import-jobs.md) | Worker and import jobs |
+| [0024](0024-capture-from-phone-and-browser.md) | Capture from phone and browser: share target, Shortcut token, bookmarklet |
