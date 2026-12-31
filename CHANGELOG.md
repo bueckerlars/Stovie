@@ -4,6 +4,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-31
+
+### Fixed
+
+- After an upgrade behind a caching proxy such as Cloudflare, the old app kept starting and the login page reloaded endlessly. The start script now has a content hash in its name, all app files carry `Cache-Control`, and missing ones answer 404 instead of the start page.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added
