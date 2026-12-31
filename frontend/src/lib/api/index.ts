@@ -1,5 +1,6 @@
 import { admin } from './admin';
 import { auth } from './auth';
+import { discovery } from './discovery';
 import { exporting } from './exporting';
 import { importing } from './importing';
 import { ingredients } from './ingredients';
@@ -17,6 +18,7 @@ export const api = {
   admin,
   recipes,
   ingredients,
+  discovery,
   importing,
   exporting,
   shares,
@@ -52,5 +54,6 @@ export type {
   ImportSource,
   ImportStatus
 } from './importing';
+export type { IngredientMapping, PantryHit, PantrySearch, PantrySubstitute } from './discovery';
 export type { ParsedIngredient } from './ingredients';
 export type { Share, ShareInput, ShareKind, SharedRecipe, SharedView } from './shares';

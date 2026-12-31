@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from stovie.modules.ai.api import Answer, DecisionFailed
 from stovie.modules.discovery.adapters.outbound.persistence import SqlDiscoveryUow
 from stovie.modules.discovery.application.ports import MissingItem, Status, Substitute, SubstituteRequest
-from stovie.modules.discovery.application.use_cases import DiscoveryService, Only
+from stovie.modules.discovery.application.use_cases import DiscoveryService
 from stovie.modules.discovery.domain.ranking import Line, rank
 from stovie.modules.identity.api import Actor, Role
 from stovie.modules.ingredients import api as ingredients
@@ -305,9 +305,7 @@ def test_mappings_and_corrections(env):
     ingredients.learn(ME.id, {"Krams": None})
     changed = env.svc.correct(ME, "Krams", "Sellerie")
     assert (changed.food, changed.source) == ("Knollensellerie", "user")
-    assert [m.name for m in env.svc.mappings(ME, only=Only.USER)] == ["Krams"]
-    assert env.svc.mappings(ME, only=Only.UNMAPPED) == [] == env.svc.mappings(ME, only=Only.MODEL)
-    assert [m.name for m in env.svc.mappings(ME, q="sellerie")] == ["Krams"]
+    assert changed in env.svc.mappings(ME)
     assert ("Suppe", ["Möhren", "Milch"]) in env.titles("Knollensellerie")
     assert env.svc.correct(ME, "Möhren", None).food is None
     assert env.titles("Karotten") == []
@@ -365,7 +363,7 @@ def test_http(settings, tmp_path):
         assert a.get(f"/search/substitutes/{uuid4()}").status_code == 404
         fixed = a.req("PUT", "/ingredients/mappings", json={"name": "Lauch", "catalog_name": "Kartoffel"})
         assert fixed.json() == {"name": "Lauch", "count": 1, "catalog_name": "Kartoffel", "source": "user"}
-        assert a.get("/ingredients/mappings?only=user").json()["items"] == [fixed.json()]
+        assert fixed.json() in a.get("/ingredients/mappings").json()["items"]
         assert (
             a.req("PUT", "/ingredients/mappings", json={"name": "Reis", "catalog_name": None}).status_code
             == 404

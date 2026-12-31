@@ -5,11 +5,11 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 
 from stovie.modules.discovery.application.ports import Status
-from stovie.modules.discovery.application.use_cases import MAX_ENTRIES, DiscoveryService, Mapping, Only
+from stovie.modules.discovery.application.use_cases import MAX_ENTRIES, DiscoveryService, Mapping
 from stovie.modules.discovery.domain.ranking import Hit
 from stovie.modules.identity.api import CurrentActor
 from stovie.modules.ingredients.api import Source
@@ -126,10 +126,8 @@ def build_router() -> APIRouter:
         return SubstitutesOut(status=found.status, items=items)
 
     @router.get("/ingredients/mappings")
-    def mappings(
-        actor: CurrentActor, svc: Svc, q: Annotated[str, Query(max_length=100)] = "", only: Only = Only.ALL
-    ) -> MappingsOut:
-        return MappingsOut(items=[MappingOut.of(m) for m in svc.mappings(actor, q, only)])
+    def mappings(actor: CurrentActor, svc: Svc) -> MappingsOut:
+        return MappingsOut(items=[MappingOut.of(m) for m in svc.mappings(actor)])
 
     @router.put("/ingredients/mappings")
     def correct(body: MappingIn, actor: CurrentActor, svc: Svc) -> MappingOut:
