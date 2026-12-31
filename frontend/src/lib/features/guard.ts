@@ -13,10 +13,17 @@ export const isAuthPath = (pathname: string) => AUTH_PATHS.includes(pathname);
 /** Where to send the visitor instead, or null to stay. Pure, so it is easy to test. */
 export function guardRedirect(
   pathname: string,
-  status: Pick<AuthStatus, 'setup_required'> & { user: unknown }
+  status: Pick<AuthStatus, 'setup_required'> & { user: unknown },
+  search = ''
 ): string | null {
   if (status.setup_required) return pathname === '/setup' ? null : '/setup';
   if (pathname === '/setup') return status.user ? '/' : '/login';
-  if (!status.user) return isAuthPath(pathname) || isSharePath(pathname) ? null : '/login';
+  if (!status.user) {
+    if (isAuthPath(pathname) || isSharePath(pathname)) return null;
+    // A share or bookmarklet import survives the login.
+    return pathname === '/import'
+      ? `/login?next=${encodeURIComponent(pathname + search)}`
+      : '/login';
+  }
   return GUEST_ONLY.includes(pathname) ? '/' : null;
 }

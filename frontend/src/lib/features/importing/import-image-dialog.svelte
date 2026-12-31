@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
-  import { api, errorMessage } from '$lib/api';
+  import { untrack } from 'svelte';
+  import { errorMessage } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
   import { Dropzone } from '$lib/components/ui/dropzone';
@@ -11,8 +10,8 @@
   import { Text } from '$lib/components/ui/typography';
   import { ResponsiveDialog } from '$lib/components/patterns';
   import { downscale } from '$lib/utils/image-resize';
-  import { handOverImport } from '../contracts';
   import { imageImportDialog } from './import-state.svelte';
+  import { startImport } from './start-import';
 
   const MAX_FILES = 10;
 
@@ -20,12 +19,24 @@
   let loading = $state(false);
   let error = $state('');
 
+  // On phones a second button opens the camera directly, one page per shot.
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
   // A reopened dialog starts empty.
   $effect(() => {
     if (imageImportDialog.open) {
       error = '';
       files = [];
     }
+  });
+  // Pasted or dropped files open the dialog, or add pages to the open one.
+  $effect(() => {
+    const more = imageImportDialog.files;
+    if (!imageImportDialog.open || !more.length) return;
+    untrack(() => {
+      if (!loading) add(more); // while sending it would be listed, but not imported
+      imageImportDialog.files = [];
+    });
   });
   // The state is module wide: never carry an open dialog over to the next page.
   $effect(() => () => (imageImportDialog.open = false));
@@ -45,8 +56,8 @@
     error = '';
     try {
       const images = await Promise.all(files.map((file) => downscale(file)));
-      handOverImport(await api.importing.fromImages(images));
-      await goto(resolve('/recipes/new'));
+      await startImport({ files: images });
+      imageImportDialog.open = false;
     } catch (e) {
       error = errorMessage(e);
     } finally {
@@ -69,6 +80,16 @@
         disabled={loading}
         onfiles={add}
       />
+      {#if coarse}
+        <Dropzone
+          label="Seite fotografieren"
+          accept="image/*"
+          capture="environment"
+          compact
+          disabled={loading}
+          onfiles={add}
+        />
+      {/if}
       {#each files as file, i (i)}
         <Stack direction="row" gap={3} justify="between" align="center">
           <Text variant="sm">Seite {i + 1}: {file.name}</Text>
@@ -86,7 +107,7 @@
       {#if error}<Alert>{error}</Alert>{/if}
       <Stack direction="row" gap={3} justify="end">
         <Button type="submit" disabled={loading}>
-          <Icon name="image-plus" size="sm" />{loading ? 'Wird gelesen …' : 'Laden'}
+          <Icon name="image-plus" size="sm" />{loading ? 'Wird gesendet …' : 'Laden'}
         </Button>
       </Stack>
     </Stack>

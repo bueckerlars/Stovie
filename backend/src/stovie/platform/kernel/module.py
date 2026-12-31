@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
+from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
 from typing import Any, Protocol
 
@@ -14,6 +15,16 @@ from stovie.platform.kernel.errors import ModuleConfigError
 from stovie.platform.kernel.events import Subscription
 
 
+@dataclass(frozen=True)
+class JobRunner:
+    """A module's background work, run one job at a time by the worker process (SPEC 5.6)."""
+
+    name: str
+    run_next: Callable[[], bool]  # runs one job; False when there was none
+    recover: Callable[[], None] = lambda: None  # at worker start and after an error: jobs left running
+    queued: Callable[[], int] = lambda: 0  # waiting jobs, for the heartbeat
+
+
 class Module(Protocol):
     name: str
     requires: tuple[str, ...]
@@ -22,6 +33,7 @@ class Module(Protocol):
     def routers(self) -> list[APIRouter]: ...  # own paths, mounted under /api/v1
     def event_handlers(self) -> list[Subscription]: ...
     def health_checks(self) -> list[HealthCheck]: ...
+    def jobs(self) -> list[JobRunner]: ...  # run by the worker, not the API
     def capabilities(self, settings: Any) -> dict[str, bool]: ...
 
 

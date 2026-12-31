@@ -49,6 +49,7 @@ const MESSAGES: Record<string, string> = {
   image_type_unsupported: 'Dieses Bildformat wird nicht unterstützt. Nimm JPEG, PNG oder WebP.',
   image_heic_unsupported: 'HEIC-Bilder werden nicht unterstützt. Exportiere das Bild als JPEG.',
   image_invalid: 'Mit diesem Bild stimmt etwas nicht.',
+  file_too_large: 'Die Datei ist größer als 15 MB.',
   servings_unknown: 'Für dieses Rezept sind keine Portionen angegeben.',
   no_recipe_found: 'Auf dieser Seite wurde kein Rezept erkannt. Du kannst es manuell anlegen.',
   fetch_failed: 'Die Seite konnte nicht abgerufen werden.',

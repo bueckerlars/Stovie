@@ -9,9 +9,9 @@ One deployment, split into domain modules. Each module is its own hexagon:
 
 ```
 backend/src/stovie/
-├── platform/    # technical core: kernel, http, persistence, health, storage (jobs from 0.3.0)
-├── modules/     # identity, ingredients, recipes, importing  (0.1.0), mcp_server (0.2.0), ai (0.3.0)
-│                # discovery (later AI stage), playground (0.4.0), shopping (0.5.0)
+├── platform/    # technical core: kernel, http, persistence, health, storage
+├── modules/     # identity, ingredients, recipes, importing  (0.1.0), mcp_server (0.2.0), ai (0.3.0), discovery
+│                # later: playground (0.4.0), shopping (0.5.0)
 └── bootstrap/   # composition root
 ```
 
@@ -35,7 +35,7 @@ Folders for later modules are created with their release.
 - Routes live under `/api/v1/`, resource paths as in the spec sketch (ADR-0014). Only additive changes within v1; the OpenAPI schema is the contract.
 - Errors are RFC 9457 Problem Details. Paging is cursor based.
 - The frontend shows features only when `/api/v1/system/capabilities` reports them.
-- Events are dispatched after commit (an outbox is added in 0.3.0).
+- Events are dispatched after commit. There is no outbox; background work is a worker runner over a table (ADR-0023).
 
 ## Frontend
 
@@ -44,7 +44,7 @@ Features never import each other; they contribute through a `manifest.ts` and na
 
 ## Processes
 
-0.1.0 runs `api` (port 8000) and `health` (port 8081) under one supervisor in one image. `worker` joins in 0.3.0 (spec 5.6).
+`api` (port 8000), `worker` and `health` (port 8081) run under one supervisor in one image (spec 5.6). The worker runs the modules' `JobRunner`s (`Module.jobs()`); only it calls models ([ADR-0023](adr/0023-worker-and-import-jobs.md)).
 
 ## Tests
 

@@ -22,6 +22,12 @@ describe('guardRedirect', () => {
       expect(guardRedirect(path, anon)).toBeNull();
     }
   });
+  it('keeps an import from a share or the bookmarklet across the login', () => {
+    expect(guardRedirect('/import', anon, '?url=https%3A%2F%2Fx.de%2Fr')).toBe(
+      '/login?next=%2Fimport%3Furl%3Dhttps%253A%252F%252Fx.de%252Fr'
+    );
+    expect(guardRedirect('/import', member, '?share=1')).toBeNull();
+  });
   it('lets share links through without a session', () => {
     expect(guardRedirect('/s/abc', anon)).toBeNull();
     expect(guardRedirect('/s/abc', member)).toBeNull();

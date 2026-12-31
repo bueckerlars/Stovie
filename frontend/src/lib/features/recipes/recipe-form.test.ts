@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '$lib/api';
-import { handOverImport } from '../contracts';
+import { carryDraft, takeCarried } from './draft-carry';
+import { emptyValues } from './form-model';
 import RecipeForm from './recipe-form.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -111,8 +112,10 @@ describe('RecipeForm visibility', () => {
 });
 
 describe('RecipeForm link import', () => {
-  it('prefills from the handed-over import and says where it came from', async () => {
-    handOverImport({
+  it('prefills from the import job, saves by confirming it and says where it came from', async () => {
+    const importJob = {
+      id: 'j1',
+      sources: [],
       draft: {
         title: 'Carbonara',
         description: null,
@@ -129,17 +132,116 @@ describe('RecipeForm link import', () => {
       },
       image_url: 'https://example.org/c.jpg',
       duplicate_of: null
-    } as never);
-    render(RecipeForm, { mode: 'create' });
+    } as never;
+    const confirm = vi.spyOn(api.importing, 'confirm').mockResolvedValue({ id: 'r1' });
+    const user = userEvent.setup();
+    render(RecipeForm, { mode: 'create', importJob });
     expect(screen.getByLabelText('Titel')).toHaveValue('Carbonara');
     expect(screen.getByText(/Rezept erkannt auf example\.org/)).toHaveTextContent(
       'Bitte prüfen und speichern.'
     );
+    await user.click(screen.getByRole('button', { name: 'Nicht übernehmen' }));
+    await user.click(save());
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(confirm.mock.calls[0][0]).toBe('j1');
+    expect(confirm.mock.calls[0][1]).toMatchObject({ title: 'Carbonara' });
+    expect(confirm.mock.calls[0][2]).toBe(false);
+  });
+
+  it('says that a generated recipe is invented', () => {
+    const importJob = {
+      id: 'j1',
+      source_type: 'generate',
+      sources: [],
+      draft: { title: 'Curry', ingredients: [], steps: [], tags: [], origin: 'ai_generated' },
+      image_url: null,
+      duplicate_of: null
+    } as never;
+    render(RecipeForm, { mode: 'create', importJob });
+    expect(screen.getByText(/Die KI hat dieses Rezept erfunden/)).toBeInTheDocument();
+    expect(screen.queryByText(/Rezept erkannt/)).toBeNull();
   });
 
   it('starts empty without an import', () => {
     render(RecipeForm, { mode: 'create' });
     expect(screen.getByLabelText('Titel')).toHaveValue('');
     expect(screen.queryByText(/Rezept erkannt/)).toBeNull();
+  });
+});
+
+describe('RecipeForm with an import', () => {
+  const importJob = (id = 'j1', title = 'Curry') =>
+    ({
+      id,
+      source_type: 'generate',
+      sources: [],
+      draft: { title, ingredients: [], steps: [], tags: [], origin: 'ai_generated' },
+      image_url: null,
+      duplicate_of: null
+    }) as never;
+
+  it('continues in the editor when only the visibility failed', async () => {
+    const confirm = vi.spyOn(api.importing, 'confirm').mockResolvedValue({ id: 'r1' });
+    vi.spyOn(api.recipes, 'setVisibility').mockRejectedValue(new Error('offline'));
+    const user = userEvent.setup();
+    vi.spyOn(api.recipes, 'addImage').mockRejectedValue(new Error('offline'));
+    carryDraft({
+      from: 'j0',
+      to: 'j1',
+      refined: true,
+      values: emptyValues(),
+      pending: [{ id: 'new-1', url: 'blob:x', blob: new Blob() }],
+      visibility: 'private'
+    });
+    const { unmount } = render(RecipeForm, { mode: 'create', importJob: importJob() });
+    await user.click(screen.getByRole('radio', { name: /Öffentlich/ }));
+    await user.click(save());
+    await vi.waitFor(() =>
+      expect(goto).toHaveBeenCalledWith(expect.stringMatching(/recipes\/.*\/edit/))
+    );
+    expect(confirm).toHaveBeenCalledTimes(1);
+    unmount();
+    vi.spyOn(api.recipes, 'get').mockResolvedValue({
+      title: 'Curry',
+      is_owner: true,
+      visibility: 'private',
+      ingredients: [],
+      steps: [],
+      tags: [],
+      images: []
+    } as never);
+    render(RecipeForm, { mode: 'edit', id: 'r1' });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/noch privat.*Nicht alle Bilder/);
+  });
+
+  it('shows the form again when saving finds a problem', async () => {
+    const user = userEvent.setup();
+    render(RecipeForm, { mode: 'create', importJob: importJob() });
+    await user.clear(screen.getByLabelText('Titel'));
+    await user.click(screen.getByRole('radio', { name: 'Vorgaben' }));
+    await user.click(save());
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Rezept' })).toBeChecked());
+  });
+
+  it('gets the edited draft back when the model failed, and only the photos when it did not', () => {
+    const draft = (refined: boolean) => ({
+      from: 'j1',
+      to: 'j2',
+      refined,
+      values: { ...emptyValues(), title: 'Mein Curry' },
+      pending: [{ id: 'new-1', url: 'blob:x', blob: new Blob() }],
+      visibility: 'public' as const
+    });
+    carryDraft(draft(true));
+    expect(takeCarried('j9')).toBeNull(); // another import opened meanwhile
+    const old = render(RecipeForm, { mode: 'create', importJob: importJob() });
+    expect(screen.getByLabelText('Titel')).toHaveValue('Mein Curry');
+    old.unmount();
+    carryDraft(draft(true));
+    render(RecipeForm, { mode: 'create', importJob: importJob('j2', 'Scharfes Curry') });
+    expect(screen.getByLabelText('Titel')).toHaveValue('Scharfes Curry');
+    expect(document.querySelector('img[src="blob:x"]')).not.toBeNull();
+    expect(screen.getByRole('radio', { name: /Öffentlich/ })).toBeChecked();
+    expect(takeCarried('j2')).toBeNull();
   });
 });

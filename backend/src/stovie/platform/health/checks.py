@@ -1,4 +1,4 @@
-"""The 0.1.0 checks: api, database, storage. Light functions, no framework."""
+"""The checks: api, database, storage and (from 0.3.0) worker. Light functions, no framework."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -68,3 +69,27 @@ def storage_check(data_dir: Path, min_free_bytes: int = 1024**3) -> HealthCheck:
         return {"free_gb": round(free / 1024**3, 1)}
 
     return HealthCheck("storage", fn)
+
+
+def worker_check(db_path: Path, max_age_s: float = 60) -> HealthCheck:
+    """Not critical: a stopped worker delays imports but the app still serves (`degraded`)."""
+
+    def fn() -> dict[str, Any]:
+        try:
+            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=1.0)
+        except sqlite3.Error as exc:
+            raise CheckFailed("unreachable") from exc
+        try:
+            row = conn.execute("SELECT beat_at, queued FROM worker_heartbeat WHERE id = 1").fetchone()
+        except sqlite3.Error:  # no table yet: not migrated
+            row = None
+        finally:
+            conn.close()
+        if row is None:
+            raise CheckFailed("no_heartbeat")
+        age = (datetime.now(UTC) - datetime.fromisoformat(row[0]).replace(tzinfo=UTC)).total_seconds()
+        if age > max_age_s:
+            raise CheckFailed("stale_heartbeat")
+        return {"heartbeat_age_s": round(age), "queued_jobs": row[1]}
+
+    return HealthCheck("worker", fn, critical=False)

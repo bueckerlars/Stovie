@@ -1,6 +1,14 @@
 # Stovie – Projekt-Spec (High-Level)
 
-> Projektname: **Stovie** · Status: Entwurf v0.10 · Stand: 04.12.2026
+> Projektname: **Stovie** · Status: Entwurf v0.14 · Stand: 31.12.2026
+>
+> **Änderung in v0.14:** Etappen 4 bis 6 der KI, damit ist die Reihe aus ADR-0021 gebaut: Zutatenkatalog als Datei im Repo mit privaten Zuordnungen je Nutzer (ADR-0025), „Was kann ich kochen?“ mit Ersatzvorschlägen (ADR-0026) und erfundene Rezepte als Job wie ein Import (ADR-0027). Für Zuordnung und Ersatz gibt es eine zweite Modell-Spezifikation, `DECISION_MODEL_SPECIFICATION`.
+>
+> **Änderung in v0.13:** Etappe 3 der KI (ADR-0024): Teilen vom Handy und aus dem Browser. Android teilt über das Share Target der PWA, das der Service Worker statt des Backends annimmt. iOS bekommt eine Anleitung für den Kurzbefehl statt einer signierten Datei. Das Bookmarklet nutzt die Sitzung statt eines Tokens. Geteilte Importe starten erst nach einem Tipp auf „Importieren“. API-Tokens gelten in der REST-API nur auf Routen mit eigenem Scope, bisher nur `POST /api/v1/imports`.
+>
+> **Änderung in v0.12:** Das Speicherbudget ab 0.3.0 steigt von 300 MB auf rund 450 MB für API, Worker und Health zusammen (8, ADR-0023). Gemessen wurden 345 MB im Leerlauf und 409 MB beim Import eines gescannten PDFs mit 10 Seiten. Spätere Etappen werden an 450 MB gemessen.
+>
+> **Änderung in v0.11:** Etappe 2 der KI (ADR-0021, ADR-0023): Worker-Prozess und `ImportJob` als Warteschlange, die Quellen bleiben als `SourceAsset` erhalten, PDF-Import, Review neben dem Original und eine Fähigkeitstabelle der Modelle (nur `vision`). Noch ohne `uncertain`-Markierungen und `AIRun`.
 >
 > **Änderung in v0.10:** Das KI-Release wird in Etappen geliefert (ADR-0021). **0.3.0 ist Etappe 1:** ModelRegistry, Text-Import, Foto-/Screenshot-Import und KI-Fallback beim Link-Import, noch synchron ohne Worker und `ImportJob`, ohne Aufbewahrung des Originaltexts und ohne `AIRun`. Alles Weitere, das unten mit „0.3.0“ markiert ist, folgt in späteren Etappen; deren Versionsnummern sind offen. PWA-Offline-Lesen gehört nicht mehr zu dieser Reihe.
 >
@@ -88,6 +96,8 @@ Ziel: Jede Rezeptzeile wird zu `(Menge, Einheit, Zutat aus dem Katalog, Notiz)`.
 4. **Lernen:** Ein neues Mapping wird als Alias gespeichert. Dieselbe Zeile braucht beim nächsten Mal kein LLM mehr
 5. Startkatalog: kuratierte Seed-Liste mit ca. 500 gängigen Zutaten inklusive Basiszutaten-Flag, im Repo versioniert
 
+**Stand Etappe 4 (ADR-0025):** 630 Zutaten im Repo. Beim Speichern zählt nur ein genauer Treffer nach der Normalisierung, der Fuzzy-Match liefert nur Vorschläge beim Tippen. Statt des LLMs wählt ein Entscheidungsmodell unter den vorhandenen Einträgen und legt keine neuen an. Gelernte Zuordnungen sind privat je Nutzer.
+
 ### 3.2 Import · Link per JSON-LD **0.1.0**, alles andere 0.3.0
 
 **In 0.1.0:** nur **Link-Import ohne KI**. Die URL wird abgerufen (SSRF-Schutz, 8.1), das schema.org/Recipe-JSON-LD bzw. Microdata über `recipe-scrapers` ausgelesen und als vorausgefülltes Formular angezeigt. Der Nutzer prüft und speichert. Das Rezeptbild wird übernommen. Findet sich kein strukturiertes Rezept, gibt es eine klare Meldung („Auf dieser Seite wurde kein Rezept erkannt. Du kannst es manuell anlegen.“). Ist die URL schon in der Sammlung, gibt es einen Hinweis mit Link zum bestehenden Rezept. Der Abruf läuft synchron mit 10 s Timeout, ein Worker ist dafür noch nicht nötig.
@@ -120,17 +130,25 @@ Pro Quellentyp gibt es einen eigenen Extractor-Adapter. Die Pipeline und das Zie
 - Duplikaterkennung über die URL bzw. Titel plus Zutaten-Ähnlichkeit, mit Hinweis „Gibt es schon – als neue Version übernehmen?“
 - Für Bild-Import muss ein **vision-fähiges Modell** konfiguriert sein. Ohne Vision sind diese Wege in der UI deaktiviert
 
+**Stand Etappe 3 (ADR-0024):** Share Target (Android), Kurzbefehl (iOS, als Anleitung in `docs/ios-shortcut.md`), Bookmarklet, Kamera mit mehreren Seiten, Drag & Drop und Strg+V auf der Sammlung. Alle Wege enden in `POST /api/v1/imports`. `/share-target` beantwortet der Service Worker, nicht das Backend. Geteilte und per Bookmarklet geschickte Importe zeigt `/import` und startet sie erst nach „Importieren“.
+
+**Stand Etappe 2 (ADR-0023):** Link, Text, Foto und PDF laufen als `ImportJob` im Worker. Fehlgeschlagene und offene Importe behalten ihre Quelle, bis der Nutzer sie verwirft. Die Markierung `uncertain`, Übersetzung, Einheitenumrechnung und die Duplikaterkennung über Titel und Zutaten fehlen noch. Der MCP-Link-Import bleibt synchron und nur JSON-LD.
+
 ### 3.3 Finden („Was kann ich kochen?“) · 0.3.0
 - Eingabe: Liste vorhandener Zutaten (Freitext oder Chips), optional Filter (Zeit, Tags, vegetarisch …)
 - **Stufe 1 (ohne KI):** Matching gegen die eigene Sammlung → Ranking nach Abdeckung („8/10 Zutaten vorhanden, fehlt: Sahne, Thymian“). Basiszutaten (Salz, Pfeffer, Öl, Wasser) werden ignoriert
 - **Stufe 2 (KI):** LLM bewertet die Top-Treffer, schlägt Ersatzzutaten für Fehlendes vor
 - Semantische Suche (Embeddings) ist ein Kandidat für später
 
+**Stand Etappe 5 (ADR-0026):** Die Suche umfasst eigene und öffentliche Rezepte, umschaltbar auf „Meine“. Ersatz kommt nur aus den eingegebenen Zutaten, vom Entscheidungsmodell und nach den Treffern. Eine Bewertung der Treffer gibt es nicht. Die Zuordnung der Zutaten lässt sich unter „Haushalt & Konto“ ansehen und korrigieren.
+
 ### 3.4 Erstellen (KI-assistiert) · 0.3.0
 - Eingabe: vorhandene Zutaten + Vorgaben (Küche, Zeitbudget, Portionen, Ernährungsform, „nur das Vorhandene“ vs. „max. 2 Zukäufe“)
 - Ausgabe: 1–3 Rezeptvorschläge als strukturierte Entwürfe
 - Entwurf kann verfeinert („schärfer“, „ohne Ofen“) und dann als Rezept (Version 1) übernommen werden
 - KI-generierte Rezepte werden als solche markiert (`origin: ai_generated`)
+
+**Stand Etappe 6 (ADR-0027):** Ein Entwurf je Anfrage. „Anderer Vorschlag“ fragt erneut und nennt die schon gesehenen Titel. „Verfeinern“ ersetzt den Entwurf durch einen neuen. Ob das Modell „nur das Vorhandene“ und die Ernährungsform einhält, wird nicht geprüft.
 
 ### 3.5 Rezept-Playground (Kern-Differenzierung) · 0.4.0
 Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commits und Notizen.
@@ -221,6 +239,7 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 **Persönliche API-Tokens** · 0.2.0 für MCP (3.8), ab 0.3.0 auch für iOS-Kurzbefehl und Bookmarklet
 - Nutzer erzeugen Tokens mit Namen, Scopes (0.2.0: `mcp:*`, 0.3.0 zusätzlich `imports:create`) und Ablaufdatum (30 Tage, 90 Tage als Standard, 1 Jahr oder nie). Das Token wird nur einmal angezeigt und als Hash gespeichert
 - Übergabe per `Authorization: Bearer`. Requests mit Bearer-Token sind von der CSRF-Prüfung ausgenommen, dürfen aber nur ihren Scope nutzen
+- **Stand Etappe 3 (ADR-0024):** In der REST-API nimmt nur eine Route Tokens an, die ihren Scope nennt, bisher nur `POST /api/v1/imports` mit `imports:create`. Jede andere Route beantwortet einen Bearer-Request mit `401`, auch mit gültiger Sitzung. Das Bookmarklet nutzt die Sitzung statt eines Tokens. Die Obergrenze des Admins gilt nur für `mcp:*`
 
 **Schutz vor Missbrauch**
 - Rate-Limits: Login 5 Fehlversuche pro Account/15 min (danach exponentielles Backoff), 20 pro IP/15 min, Registrierung und Setup ebenfalls begrenzt. Speicherung in SQLite, Proxy-IP nur aus `TRUSTED_PROXIES`
@@ -594,7 +613,7 @@ LOGFIRE_TOKEN=...
 
 **Auflösung eines Spec-Eintrags**
 1. Format `provider/model` (auch `provider:model` im Pydantic-AI-Stil) → Provider explizit
-2. Nur Modellname → Provider per Präfix-Regel: `gemini-*` → google, `gpt-*`/`o*` → openai, `claude-*` → anthropic, `mistral-*` → mistral … Ist der Name nicht eindeutig, gibt es einen Startfehler mit dem Hinweis auf `provider/model`
+2. Nur Modellname → Provider per Präfix-Regel: `gemini-*` → google, `gpt-*`/`o*` → openai, `claude-*` → anthropic, `deepseek-*` → deepseek. Ist der Name nicht eindeutig, gibt es einen Startfehler mit dem Hinweis auf `provider/model`
 3. Provider → Pydantic-AI-Model- und Provider-Klasse, Key aus `PROVIDER_API_KEY__<PROVIDER>`, optional Base-URL
 4. Mehrere Einträge → Pydantic AI `FallbackModel` in der angegebenen Reihenfolge
 
@@ -603,10 +622,12 @@ LOGFIRE_TOKEN=...
 - Für jeden benötigten Provider ist ein Key gesetzt (Ausnahme: Provider ohne Key wie Ollama, dann ist eine Base-URL Pflicht)
 - Die Fehlermeldung nennt Eintrag, erkannten Provider und die fehlende Variable, z. B. `MODEL_SPECIFICATION[1] "openai/gpt-5.6": PROVIDER_API_KEY__OPENAI fehlt`
 - Optional `MODEL_VALIDATE_ONLINE=true`: ein günstiger Ping je Modell beim Start
-- **Capabilities:** Die Registry kennt pro Modell `vision`, `structured_output` und `pdf`, aus einer gepflegten Tabelle mit der Möglichkeit, Werte zu überschreiben. Ist kein vision-fähiges Modell in der Spec, sind Bild- und PDF-Scan-Import deaktiviert. Das wird beim Start geloggt und in der UI angezeigt
+- **Capabilities:** Die Registry kennt pro Modell `vision`, `structured_output` und `pdf`, aus einer gepflegten Tabelle mit der Möglichkeit, Werte zu überschreiben. Ist kein vision-fähiges Modell in der Spec, sind Bild- und PDF-Scan-Import deaktiviert. Das wird beim Start geloggt und in der UI angezeigt. **Etappe 2:** Die Tabelle kennt nur `vision`, Override per `MODEL_CAPABILITIES`; Bilder gehen nur an die vision-fähigen Einträge
 - Ist `MODEL_SPECIFICATION` leer oder nicht gesetzt, startet die App **ohne KI**: Sammlung, Suche und Playground funktionieren, KI-Buttons sind ausgeblendet
 
 **Erweiterung (vorgesehen, nicht in 0.3.0):** Rollenspezifische Specs, z. B. `MODEL_SPECIFICATION__VISION` und `MODEL_SPECIFICATION__CHEAP` für Normalisierung. Fehlt eine Rolle, greift die Standard-Spec.
+
+**Etappe 4 (ADR-0025):** `DECISION_MODEL_SPECIFICATION` folgt denselben Regeln mit denselben Keys, für Entscheidungsmodelle von `google`, `openai` und `typesafe`.
 
 **Kostentracking mit Logfire**
 - `logfire.instrument_pydantic_ai()` (+ HTTPX/FastAPI) im Composition Root. Jeder Agent-Run erzeugt Spans mit Modell, Tokens und Kosten
@@ -616,6 +637,8 @@ LOGFIRE_TOKEN=...
 
 ### 5.6 Prozessmodell & Health-Service
 **0.1.0:** zwei Prozesse, `api` und `health`. Der `worker` kommt mit 0.3.0 (asynchrone Importe und KI-Jobs). Die Health-Komponenten `worker`, `llm` und `bring` werden erst mit ihren Releases geprüft. Bis dahin fehlen sie in der Antwort.
+
+**Etappe 2 der KI (ADR-0023):** Der `worker` läuft und prüft sich über einen Heartbeat. Statt einer allgemeinen `JobQueue` ist die Tabelle `import_job` die Warteschlange, ein Job zur Zeit. Die Komponente `llm` fehlt noch.
 
 Zielbild: Die Anwendung läuft als **drei getrennte Prozesse** aus demselben Image und Code. Jeder hat seinen eigenen Einstiegspunkt im Composition Root:
 
@@ -685,7 +708,7 @@ McpLimit(user_id, scopes[])                                             # 0.2.0 
 AppSetting(key, value)                                                  # u. a. registration_mode
 AuditEvent(id, user_id?, type, ip, user_agent, details_json, created_at)
 LoginAttempt(id, key[account|ip], value_hash, attempted_at)             # Rate-Limiting
-Ingredient(id, canonical_name, en_key, aliases[], is_staple)  # 0.3.0 · Zutatenkatalog; en_key = englischer Schlüssel für externe Modelle/Daten
+Ingredient(id, canonical_name, en_key, aliases[], is_staple)  # Datei im Repo statt Tabelle (ADR-0025), id = uuid5(en_key); Tabelle nur: ingredient_alias(user_id, name, ingredient_id, source)
 Recipe(id, title, tags[], source_url, source_text, origin, current_version_id, created_by (Besitzer), visibility[private|public], created_at, deleted_at)
 RecipeUserState(recipe_id, user_id, is_favorite, last_viewed_at)         # pro Nutzer: Favorit, zuletzt angesehen (ADR-0017)
 RecipeVersion(id, recipe_id, version_no, parent_version_id,
@@ -769,9 +792,12 @@ POST            /api/imports                      # multipart: url | text | file
 GET             /api/imports/{id}                 # Status + Draft + Unsicherheiten
 POST            /api/imports/{id}/confirm         # Review abschließen → Rezept v1
 POST            /share-target                     # PWA Web Share Target (Android)
-POST            /api/search/by-ingredients
-POST            /api/ai/generate          # neue Rezepte aus Zutaten
-POST            /api/ai/refine            # Entwurf verfeinern
+GET             /api/ingredients/suggest          # Namen aus dem Katalog beim Tippen
+GET/PUT         /api/ingredients/mappings         # eigene Zuordnungen ansehen / korrigieren
+POST            /api/search/by-ingredients        # Treffer nach Abdeckung, ggf. substitutes_id
+GET             /api/search/substitutes/{id}      # Ersatz, sobald der Worker fertig ist
+POST            /api/ai/generate                  # neues Rezept aus Zutaten → ImportJob
+POST            /api/ai/refine                    # Entwurf verfeinern → neuer ImportJob
 
 # ── 0.4.0 ───────────────────────────────────────────────
 GET             /api/recipes/{id}/versions/{a}/diff/{b}
@@ -789,7 +815,7 @@ PUT/DELETE      /api/integrations/bring           # Zugangsdaten + Zielliste spe
 ```
 
 ## 8. Nicht-funktionale Anforderungen
-- Läuft auf schwacher Hardware: 0.1.0 < 200 MB RAM für API + Health zusammen (ab 0.3.0 < 300 MB inkl. Worker), Health-Prozess < 40 MB
+- Läuft auf schwacher Hardware: 0.1.0 < 200 MB RAM für API + Health zusammen (ab 0.3.0 < 450 MB inkl. Worker, ADR-0023), Health-Prozess < 40 MB
 - Seiten laden flüssig: Sammlung mit 500 Rezepten und Suche antworten in < 200 ms (p95) auf einem Homelab-Server
 - Health: `/health/*` antwortet in < 50 ms (p99), auch wenn die API unter Last steht oder hängt. Wird mit einem Lasttest geprüft (API künstlich blockiert → Health antwortet weiter und meldet `api: down`)
 - (0.3.0) Alle KI-Ausgaben werden gegen Pydantic-Schemas validiert (Retry bei ungültigem Output)

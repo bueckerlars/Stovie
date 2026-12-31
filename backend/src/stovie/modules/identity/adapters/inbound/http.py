@@ -196,7 +196,28 @@ Services = Annotated[IdentityServices, Depends(_services)]
 Cfg = Annotated[WebConfig, Depends(_web)]
 
 
+TOKEN_SCOPE = "x-token-scope"  # noqa: S105  not a secret
+"""`openapi_extra` key of a route that accepts an API token with that scope (ADR-0024)."""
+
+
+def _bearer(request: Request) -> str | None:
+    kind, _, raw = request.headers.get("authorization", "").partition(" ")
+    return raw.strip() if kind.lower() == "bearer" else None
+
+
+def _token_scope(request: Request) -> str | None:
+    extra = getattr(request.scope.get("route"), "openapi_extra", None) or {}
+    scope: str | None = extra.get(TOKEN_SCOPE)
+    return scope
+
+
 def csrf_dependency(request: Request, cfg: Cfg) -> None:
+    """Runs on every /api/v1 route. A bearer request is refused unless the route names a token scope;
+    there it skips CSRF (spec 8.1: it carries no cookie to ride on), and only the token counts."""
+    if _bearer(request) is not None:
+        if _token_scope(request) is None:
+            raise UnauthenticatedError()
+        return
     web.check_csrf(request, cfg)
 
 
@@ -208,7 +229,12 @@ Client = Annotated[ClientInfo, Depends(_client)]
 
 
 def auth_context(request: Request, services: Services, cfg: Cfg) -> AuthContext:
-    ctx = services.authenticate.execute(request.cookies.get(cfg.session_cookie))
+    """The cookie session. Never for a bearer request, even if it also sends cookies."""
+    ctx = (
+        None
+        if _bearer(request) is not None
+        else services.authenticate.execute(request.cookies.get(cfg.session_cookie))
+    )
     if ctx is None:
         raise UnauthenticatedError()
     return ctx
@@ -217,9 +243,17 @@ def auth_context(request: Request, services: Services, cfg: Cfg) -> AuthContext:
 Ctx = Annotated[AuthContext, Depends(auth_context)]
 
 
-def actor_dependency(ctx: Ctx) -> Actor:
-    """Replaces `platform.http.auth.require_actor`."""
-    return ctx.actor
+def actor_dependency(request: Request, services: Services, cfg: Cfg) -> Actor:
+    """Replaces `platform.http.auth.require_actor`. A bearer token counts only on a route that names a
+    scope the token holds; cookies are then ignored."""
+    raw = _bearer(request)
+    if raw is None:
+        return auth_context(request, services, cfg).actor
+    scope = _token_scope(request)
+    auth = services.api_tokens.authenticate(raw) if raw and scope else None
+    if auth is None or scope not in auth.scopes:
+        raise UnauthenticatedError()
+    return auth.actor
 
 
 def _after(params: PageParams) -> UUID | None:

@@ -14,24 +14,29 @@ from stovie.modules.recipes.application.dto import (
     IngredientInput,
     ListItem,
     RecipeDraft,
+    RecipeLines,
     RecipeQuery,
     Scope,
 )
 from stovie.modules.recipes.application.shares import ShareInfo, ShareService
 from stovie.modules.recipes.application.use_cases import RecipeService
 from stovie.modules.recipes.domain.model import (
+    IngredientLine,
     RecipeView,
     ShareKind,
     StepIngredients,
     Visibility,
     clean_tags,
 )
+from stovie.platform.kernel.errors import NotFoundError
 
 # The services are for the mcp module (`container.get(...)`): each use case authorizes its actor itself.
 __all__ = [
     "IngredientInput",
+    "IngredientLine",
     "ListItem",
     "RecipeDraft",
+    "RecipeLines",
     "RecipeQuery",
     "RecipeService",
     "RecipeView",
@@ -42,11 +47,17 @@ __all__ = [
     "StepIngredients",
     "Visibility",
     "add_image_from_bytes",
+    "can_read",
     "canonical_tags",
     "create_recipe",
     "find_by_source_url",
+    "ingredient_index",
+    "ingredient_names",
+    "link_unlinked",
     "process_image",
+    "relink_name",
     "tag_names",
+    "unlinked_names",
 ]
 
 # The module's service, set by RecipesModule.register (one app per process; the last registration wins).
@@ -74,6 +85,15 @@ def find_by_source_url(url: str, actor: Actor) -> UUID | None:
     return _svc().find_by_source_url(url, actor)
 
 
+def can_read(recipe_id: UUID, actor: Actor) -> bool:
+    """Whether the recipe exists (not deleted) and the actor may read it."""
+    try:
+        _svc().get(recipe_id, actor)
+    except NotFoundError:
+        return False
+    return True
+
+
 def process_image(data: bytes) -> bytes:
     """Validates and re-encodes to WebP like an upload, without storing. Raises ValidationFailed."""
     return _svc().process_image(data)
@@ -87,3 +107,28 @@ def tag_names(actor: Actor) -> list[str]:
 def canonical_tags(tags: list[str], actor: Actor) -> list[str]:
     """The spelling these tags get when saved."""
     return clean_tags(tags, tag_names(actor))
+
+
+def ingredient_index(query: RecipeQuery, actor: Actor) -> list[RecipeLines]:
+    """The recipes the collection shows for `query`, each with its current ingredient lines."""
+    return _svc().ingredient_index(query, actor)
+
+
+def ingredient_names(actor: Actor) -> dict[str, int]:
+    """The ingredient names in the actor's own recipes, with their number of lines."""
+    return _svc().ingredient_names(actor)
+
+
+def unlinked_names() -> dict[UUID, list[str]]:
+    """Per user: names in their recipes without a catalogue food. Not authorized: for the worker only."""
+    return _svc().unlinked_names()
+
+
+def link_unlinked(owner_id: UUID) -> int:
+    """Links the owner's lines whose name matches the catalogue or an alias by now. For the worker only."""
+    return _svc().link_unlinked(owner_id)
+
+
+def relink_name(name: str, actor: Actor) -> int:
+    """Applies a changed mapping to all of the actor's lines with this name."""
+    return _svc().relink_name(name, actor)

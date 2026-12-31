@@ -1,19 +1,14 @@
-import type { ImportResult } from '$lib/api';
+/** What one feature hands to another without importing it. */
 
-/**
- * Hand-over from a feature that produced a recipe draft (link import) to the new-recipe form.
- * Features never import each other, so this shared contract is the only coupling.
- * Module wide on purpose: a reload of /recipes/new starts with an empty form.
- */
-let pending: ImportResult | null = null;
+let pantry: string[] | null = null;
 
-export function handOverImport(result: ImportResult) {
-  pending = result;
-}
+/** Ingredients for the "Mit KI erfinden" dialog, which takes them when the collection page opens. */
+export const handOverPantry = (names: string[]) => {
+  pantry = names;
+};
 
-/** Returns the handed-over import once, then forgets it. */
-export function takeImport(): ImportResult | null {
-  const result = pending;
-  pending = null;
-  return result;
+export function takePantry(): string[] | null {
+  const names = pantry;
+  pantry = null;
+  return names;
 }

@@ -52,6 +52,7 @@ Environment variables, usually in `.env` (template: [.env.example](../.env.examp
 | `STOVIE_MODULES__DISABLED` | empty | Comma-separated module names to switch off. |
 | `STOVIE_IMPORTING__ALLOWED_INTERNAL_HOSTS` | empty | Hosts the link import may fetch although they resolve to private addresses. Everything else private stays blocked. |
 | `MODEL_SPECIFICATION` | empty | JSON list of `provider/model` entries, first is primary, the rest are fallbacks. Empty: no AI. A bad entry stops the start with a message. See [installation.md](installation.md#ai-optional). |
+| `DECISION_MODEL_SPECIFICATION` | empty | Same format, providers `google`, `openai` and `typesafe`. Maps unknown ingredient names and finds substitutes. Empty: catalogue only. |
 | `PROVIDER_API_KEY__<PROVIDER>` | empty | API key per provider named in the list. |
 | `PROVIDER_BASE_URL__<PROVIDER>` | empty | Other endpoint (proxy); required for `ollama`. |
 | `LOGFIRE_TOKEN` | empty | Sends model call traces (tokens, cost, user id, no prompts or answers) to Pydantic Logfire. |
@@ -132,11 +133,22 @@ Point uptime monitors at `http://127.0.0.1:8081/health` on the host. `docker com
 
 ## Logging
 
-Both processes log to stdout/stderr, captured by Docker (`docker compose logs -f stovie`): the API in structured JSON (`APP_ENV=prod`) with sensitive values masked, supervisord and the health process as plain lines. Configure log rotation in the Docker daemon (`log-driver` options `max-size`, `max-file`) on small disks.
+All processes log to stdout/stderr, captured by Docker (`docker compose logs -f stovie`): API and worker in structured JSON (`APP_ENV=prod`) with sensitive values masked, supervisord and the health process as plain lines. Configure log rotation in the Docker daemon (`log-driver` options `max-size`, `max-file`) on small disks.
 
 ## Resources
 
-A Raspberry Pi 4 (2 GB or more) is sufficient for a household. Memory use is that of one Python process plus the health process; the database and images are the only real disk consumers, so plan for the number of photos.
+A Raspberry Pi 4 (2 GB or more) is sufficient for a household. Three processes run: API, worker (imports, one at a time) and health. The database, images and kept import sources (photos, PDFs and their pages) are the only real disk consumers, so plan for the number of photos.
+
+Measured on 2026-12-14 (image `stovie:dev`, arm64, RSS per process) during the import of a 10-page scanned PDF with a Gemini model:
+
+| Process | Idle | Peak during the import |
+| --- | --- | --- |
+| api | 145 MB | 145 MB |
+| worker | 136 MB | 200 MB (loads the model SDK and PDFium on its first job) |
+| health | 64 MB | 64 MB |
+| **total** | **345 MB** | **409 MB** |
+
+This is within the budget of about 450 MB for the three processes together (spec 8, raised from 300 MB, [ADR-0023](adr/0023-worker-and-import-jobs.md)). Rendering the pages at 1200 instead of 1600 px would save only about 13 MB; the idle size of the three processes is what counts.
 
 ## First start
 
@@ -144,7 +156,8 @@ Open the public URL: **Admin-Konto anlegen** creates the first (admin) account. 
 
 ## Known limits
 
-- **One instance only.** SQLite with local files; do not run several API containers on one volume or scale horizontally. API and health may run as separate services from the same image on the same host ([installation.md](installation.md#single-process-mode)).
+- **One instance only.** SQLite with local files; do not run several API containers on one volume or scale horizontally. API, worker and health may run as separate services from the same image on the same host ([installation.md](installation.md#single-process-mode)).
+- **One worker.** Imports run one at a time; a queued import waits for the one before it. Unfinished and failed imports keep their source until the user discards them under "Offene Importe"; nothing deletes them automatically.
 - The guest rate limit of public share links (120 requests per 15 minutes and address) is in memory and resets on restart.
 - Link import needs outbound internet access from the container and refuses private, loopback and link-local addresses (SSRF protection); fetches time out after 10 s and are limited to 5 MB of HTML. Use `STOVIE_IMPORTING__ALLOWED_INTERNAL_HOSTS` for a deliberate exception.
 - No built-in TLS, HSTS, backups or email: password resets and invites are links the admin hands over.

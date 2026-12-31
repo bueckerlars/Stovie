@@ -26,4 +26,18 @@ describe('IngredientEditor quick add', () => {
     await user.type(input, 'Salz');
     expect(input).toHaveValue('Salz');
   });
+
+  it('suggests catalogue names for a line', async () => {
+    const suggest = vi.spyOn(api.ingredients, 'suggest').mockResolvedValue(['Zucchini']);
+    vi.spyOn(api.ingredients, 'parse').mockResolvedValue({ items: [{ name: 'x' }] } as never);
+    render(IngredientEditor, { rows: [] });
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Zutat eingeben'), 'x{Enter}');
+    const name = await screen.findByLabelText('Zutat, Zeile 1');
+    await user.clear(name);
+    await user.type(name, 'zuchini');
+    await user.click(await screen.findByText('Zucchini', { selector: '[role=option]' }));
+    expect(name).toHaveValue('Zucchini');
+    expect(suggest).toHaveBeenCalledWith('zuchini');
+  });
 });

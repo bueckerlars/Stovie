@@ -1,0 +1,631 @@
+key	name	plural	aliases	staple
+water	Wasser		kaltes Wasser|warmes Wasser|heißes Wasser|lauwarmes Wasser|kochendes Wasser|Leitungswasser	1
+sparkling_water	Mineralwasser		Sprudel|Sprudelwasser|Selters	
+salt	Salz		Speisesalz|Kochsalz|Meersalz|Jodsalz|Steinsalz|feines Salz|grobes Salz|Fleur de Sel|sea salt|kosher salt	1
+pepper	Pfeffer		schwarzer Pfeffer|weißer Pfeffer|Pfeffer aus der Mühle|schwarzer Pfeffer aus der Mühle|Pfefferkörner|schwarze Pfefferkörner|black pepper	1
+salt_and_pepper	Salz und Pfeffer		Salz & Pfeffer|Pfeffer und Salz	1
+sugar	Zucker		weißer Zucker|Kristallzucker|Haushaltszucker|feiner Zucker|granulated sugar|white sugar	1
+oil	Öl	Öle	Speiseöl|Pflanzenöl|neutrales Öl|Bratöl|Öl zum Braten|Öl zum Frittieren|vegetable oil	1
+rapeseed_oil	Rapsöl		canola oil	1
+sunflower_oil	Sonnenblumenöl			1
+olive_oil	Olivenöl		natives Olivenöl|natives Olivenöl extra|extra virgin olive oil	1
+sesame_oil	Sesamöl		geröstetes Sesamöl|toasted sesame oil	
+coconut_oil	Kokosöl		Kokosfett	
+walnut_oil	Walnussöl			
+peanut_oil	Erdnussöl			
+linseed_oil	Leinöl		flaxseed oil	
+pumpkin_seed_oil	Kürbiskernöl			
+truffle_oil	Trüffelöl			
+chili_oil	Chiliöl			
+brown_sugar	Brauner Zucker		Braunzucker|Rohrzucker|Rohrohrzucker|Vollrohrzucker|cane sugar	
+powdered_sugar	Puderzucker		Staubzucker|icing sugar|confectioners sugar	
+vanilla_sugar	Vanillezucker		Vanillinzucker|Bourbon-Vanillezucker|Bourbonvanillezucker|Päckchen Vanillezucker	
+gelling_sugar	Gelierzucker			
+pearl_sugar	Hagelzucker			
+honey	Honig		flüssiger Honig	
+maple_syrup	Ahornsirup			
+agave_syrup	Agavendicksaft		Agavensirup	
+sugar_beet_syrup	Zuckerrübensirup		Rübensirup|Rübenkraut	
+glucose_syrup	Glukosesirup		corn syrup	
+molasses	Melasse			
+sweetener	Süßstoff			
+erythritol	Erythrit			
+wheat_flour	Mehl		Weizenmehl|Weizenmehl Type 405|Weizenmehl Type 550|Mehl Type 405|Mehl Type 550|Mehl (Type 405)|flour|all-purpose flour|plain flour	
+spelt_flour	Dinkelmehl		Dinkelmehl Type 630	
+whole_wheat_flour	Vollkornmehl		Weizenvollkornmehl|wholemeal flour	
+wholegrain_spelt_flour	Dinkelvollkornmehl			
+rye_flour	Roggenmehl		Roggenvollkornmehl	
+pizza_flour	Pizzamehl		Mehl Tipo 00|Tipo 00|00 flour	
+buckwheat_flour	Buchweizenmehl			
+rice_flour	Reismehl			
+corn_flour	Maismehl		Masa Harina	
+chickpea_flour	Kichererbsenmehl		gram flour	
+almond_flour	Mandelmehl			
+coconut_flour	Kokosmehl			
+cornstarch	Speisestärke		Stärke|Maisstärke|Mondamin|corn starch	
+potato_starch	Kartoffelstärke		Kartoffelmehl	
+tapioca_starch	Tapiokastärke		Tapiokamehl	
+semolina	Grieß		Weichweizengrieß|Hartweizengrieß|Weizengrieß	
+polenta	Polenta		Maisgrieß|cornmeal	
+baking_powder	Backpulver		Weinsteinbackpulver|Päckchen Backpulver	
+baking_soda	Natron		Speisenatron|Kaisernatron	
+yeast	Hefe		Frischhefe|frische Hefe|Trockenhefe|Würfel Hefe|dry yeast|fresh yeast	
+sourdough_starter	Sauerteig		Sauerteigansatz|Anstellgut	
+gelatin	Gelatine		Blatt Gelatine|Blattgelatine|gemahlene Gelatine|Gelatineblätter|gelatine	
+agar	Agar-Agar		Agaragar|agar agar	
+cream_stabiliser	Sahnesteif			
+custard_powder	Vanillepuddingpulver		Puddingpulver|Puddingpulver Vanille|Vanillepudding	
+chocolate_pudding_powder	Schokoladenpuddingpulver		Schokopuddingpulver	
+cocoa_powder	Kakao		Kakaopulver|Backkakao|cocoa	
+breadcrumbs	Semmelbrösel		Paniermehl|Brösel	
+panko	Panko		Pankomehl|panko breadcrumbs	
+rolled_oats	Haferflocken		zarte Haferflocken|kernige Haferflocken|oats	
+muesli	Müsli			
+granola	Granola		Knuspermüsli	
+cornflakes	Cornflakes			
+wheat_bran	Weizenkleie			
+psyllium	Flohsamenschalen		psyllium husk	
+egg	Ei	Eier	Hühnerei|Hühnereier|Ei (Größe M)|Eier (Größe M)|Eier Größe M|eggs	
+egg_yolk	Eigelb	Eigelbe	Eidotter|egg yolks	
+egg_white	Eiweiß	Eiweiße	Eiklar|egg whites	
+quail_egg	Wachtelei	Wachteleier		
+milk	Milch		Vollmilch|lauwarme Milch|warme Milch|kalte Milch|fettarme Milch|H-Milch|whole milk	
+lactose_free_milk	Laktosefreie Milch			
+buttermilk	Buttermilch			
+condensed_milk	Kondensmilch		evaporated milk	
+sweetened_condensed_milk	Gezuckerte Kondensmilch		Milchmädchen	
+milk_powder	Milchpulver			
+kefir	Kefir			
+butter	Butter		weiche Butter|kalte Butter|flüssige Butter|zerlassene Butter|geschmolzene Butter|unsalted butter	
+clarified_butter	Butterschmalz		Ghee	
+herb_butter	Kräuterbutter			
+margarine	Margarine			
+lard	Schmalz		Schweineschmalz|Griebenschmalz	
+goose_fat	Gänseschmalz			
+cream	Sahne		Schlagsahne|Süße Sahne|Schlagobers|Rahm|Schlagrahm|heavy cream|whipping cream|double cream	
+cooking_cream	Kochsahne		Rama Cremefine|Cremefine|Cuisine	
+sour_cream	Saure Sahne		Sauerrahm	
+schmand	Schmand		Schmant	
+creme_fraiche	Crème fraîche			
+creme_double	Crème double			
+clotted_cream	Clotted Cream			
+yogurt	Joghurt	Joghurts	Naturjoghurt|Jogurt|yoghurt|plain yogurt	
+greek_yogurt	Griechischer Joghurt		griechischer Jogurt|Joghurt griechischer Art|greek yoghurt	
+skyr	Skyr			
+quark	Quark		Magerquark|Speisequark|Sahnequark|Topfen	
+cream_cheese	Frischkäse		Doppelrahmfrischkäse|Philadelphia	
+cottage_cheese	Hüttenkäse		körniger Frischkäse	
+ricotta	Ricotta			
+mascarpone	Mascarpone			
+cheese	Käse		geriebener Käse|Reibekäse|Streukäse|Gratinkäse|Käse, gerieben|Pizzakäse	
+parmesan	Parmesan		Parmigiano Reggiano|Parmigiano|geriebener Parmesan|Parmesankäse	
+pecorino	Pecorino		Pecorino Romano	
+grana_padano	Grana Padano			
+mozzarella	Mozzarella		geriebener Mozzarella|Mozzarellakugel|Mini-Mozzarella	
+buffalo_mozzarella	Büffelmozzarella			
+burrata	Burrata			
+feta	Feta		Fetakäse|Schafskäse|Hirtenkäse|feta cheese	
+halloumi	Halloumi		Grillkäse	
+gouda	Gouda		junger Gouda|alter Gouda|mittelalter Gouda	
+emmental	Emmentaler		Emmental	
+gruyere	Gruyère		Greyerzer	
+mountain_cheese	Bergkäse			
+cheddar	Cheddar		cheddar cheese	
+edam	Edamer			
+raclette_cheese	Raclettekäse		Raclette	
+camembert	Camembert			
+brie	Brie			
+gorgonzola	Gorgonzola			
+blue_cheese	Blauschimmelkäse		Roquefort	
+goat_cheese	Ziegenkäse		Ziegenfrischkäse|Ziegenkäserolle|goats cheese	
+processed_cheese	Schmelzkäse			
+harz_cheese	Harzer Käse		Harzer	
+paneer	Paneer			
+oat_milk	Hafermilch		Haferdrink	
+soy_milk	Sojamilch		Sojadrink	
+almond_milk	Mandelmilch		Mandeldrink	
+rice_milk	Reismilch		Reisdrink	
+plant_milk	Pflanzenmilch		Pflanzendrink	
+coconut_milk	Kokosmilch		Dose Kokosmilch	
+coconut_cream	Kokoscreme		Kokossahne	
+coconut_water	Kokoswasser			
+oat_cream	Hafersahne		Hafercuisine|Hafer Cuisine	
+soy_cream	Sojasahne		Sojacuisine|Soja Cuisine	
+soy_yogurt	Sojajoghurt			
+vegan_butter	Vegane Butter			
+vegan_cheese	Veganer Käse			
+tofu	Tofu		Naturtofu|fester Tofu	
+smoked_tofu	Räuchertofu			
+silken_tofu	Seidentofu			
+tempeh	Tempeh			
+seitan	Seitan			
+soy_mince	Sojagranulat		Sojaschnetzel|Sojahack	
+nutritional_yeast	Hefeflocken			
+onion	Zwiebel	Zwiebeln	Gemüsezwiebel|Gemüsezwiebeln|gelbe Zwiebel|weiße Zwiebel|weiße Zwiebeln|Küchenzwiebel|Speisezwiebel|onions|yellow onion	
+red_onion	Rote Zwiebel	Rote Zwiebeln	red onions	
+shallot	Schalotte	Schalotten	shallots	
+spring_onion	Frühlingszwiebel	Frühlingszwiebeln	Lauchzwiebel|Lauchzwiebeln|Bund Frühlingszwiebeln|scallion|scallions|spring onions|green onions	
+pearl_onion	Perlzwiebel	Perlzwiebeln	Silberzwiebel|Silberzwiebeln	
+fried_onions	Röstzwiebeln			
+garlic	Knoblauch		Knoblauchzehe|Knoblauchzehen|Zehe Knoblauch|Zehen Knoblauch|Zehe Knobi|Knobi|garlic clove|garlic cloves|clove garlic	
+wild_garlic	Bärlauch			
+leek	Lauch		Porree|Stange Lauch|Stange Porree|Lauchstange|leeks	
+carrot	Möhre	Möhren	Karotte|Karotten|Mohrrübe|Mohrrüben|gelbe Rübe|gelbe Rüben|Rüebli|carrots	
+potato	Kartoffel	Kartoffeln	festkochende Kartoffeln|mehligkochende Kartoffeln|vorwiegend festkochende Kartoffeln|Erdäpfel|Pellkartoffeln|kleine Kartoffeln|große Kartoffeln|Speisekartoffeln|Drillinge|potatoes	
+sweet_potato	Süßkartoffel	Süßkartoffeln	Batate|sweet potatoes	
+tomato	Tomate	Tomaten	Strauchtomaten|Rispentomaten|Fleischtomate|Fleischtomaten|Roma-Tomaten|Romatomaten|tomatoes	
+cherry_tomato	Kirschtomate	Kirschtomaten	Cocktailtomate|Cocktailtomaten|Cherrytomate|Cherrytomaten|Datteltomaten|cherry tomatoes	
+canned_tomatoes	Dosentomaten		Gehackte Tomaten|stückige Tomaten|geschälte Tomaten|Tomaten aus der Dose|Dose Tomaten|Tomatenstücke|Pizzatomaten|chopped tomatoes	
+sun_dried_tomatoes	Getrocknete Tomaten		getrocknete Tomaten in Öl	
+tomato_passata	Passierte Tomaten		Passata|Tomatenpassata	
+tomato_paste	Tomatenmark		tomato puree	
+tomato_juice	Tomatensaft			
+tomato_sauce	Tomatensauce	Tomatensaucen	Tomatensoße|Pastasauce|marinara sauce	
+bell_pepper	Paprika	Paprikas	Paprikaschote|Paprikaschoten|bunte Paprika|bell peppers|Rote Paprika|Rote Paprikas|red bell pepper|rote Paprikaschote|rote Paprikaschoten|red pepper|Gelbe Paprika|Gelbe Paprikas|yellow bell pepper|gelbe Paprikaschote|gelbe Paprikaschoten|Grüne Paprika|Grüne Paprikas|green bell pepper|grüne Paprikaschote|grüne Paprikaschoten	
+pointed_pepper	Spitzpaprika		rote Spitzpaprika	
+roasted_peppers	Geröstete Paprika		eingelegte Paprika	
+chili	Chilischote	Chilischoten	Chili|Chilis|rote Chili|rote Chilischote|grüne Chili|grüne Chilischote|Peperoni|Peperonischote|Pfefferoni|chilli|chili pepper	
+jalapeno	Jalapeño	Jalapeños		
+cucumber	Gurke	Gurken	Salatgurke|Salatgurken|Schlangengurke|Minigurken|Landgurke	
+gherkin	Gewürzgurke	Gewürzgurken	Essiggurke|Essiggurken|Cornichon|Cornichons|saure Gurke|saure Gurken|pickles	
+zucchini	Zucchini	Zucchinis	Zucchino|courgette|courgettes	
+eggplant	Aubergine	Auberginen	Melanzani|aubergines	
+pumpkin	Kürbis	Kürbisse		
+hokkaido_squash	Hokkaidokürbis		Hokkaido|Hokkaido-Kürbis	
+butternut_squash	Butternutkürbis		Butternut|Butternuss-Kürbis|Butternut-Kürbis	
+broccoli	Brokkoli		Broccoli|Brokkoliröschen	
+cauliflower	Blumenkohl		Karfiol|Blumenkohlröschen	
+romanesco	Romanesco			
+white_cabbage	Weißkohl		Weißkraut|cabbage	
+red_cabbage	Rotkohl		Rotkraut|Blaukraut	
+pointed_cabbage	Spitzkohl			
+savoy_cabbage	Wirsing		Wirsingkohl	
+chinese_cabbage	Chinakohl		napa cabbage	
+kale	Grünkohl			
+kohlrabi	Kohlrabi	Kohlrabis		
+brussels_sprouts	Rosenkohl		Kohlsprossen	
+sauerkraut	Sauerkraut			
+kimchi	Kimchi			
+pak_choi	Pak Choi		Pak Choy|bok choy	
+celeriac	Knollensellerie		Sellerieknolle|Sellerie	
+celery	Staudensellerie		Stangensellerie|Bleichsellerie|Selleriestange|Selleriestangen|Stange Sellerie	
+parsnip	Pastinake	Pastinaken		
+parsley_root	Petersilienwurzel	Petersilienwurzeln		
+beetroot	Rote Bete		Rote Beete|Rote Rübe|Randen|beet|beets	
+radish	Radieschen		radishes	
+daikon	Rettich	Rettiche		
+turnip	Steckrübe	Steckrüben	Kohlrübe|rutabaga	
+black_salsify	Schwarzwurzel	Schwarzwurzeln		
+jerusalem_artichoke	Topinambur			
+horseradish	Meerrettich		Kren|Sahnemeerrettich	
+soup_vegetables	Suppengrün		Suppengemüse|Bund Suppengrün	
+mixed_vegetables	Gemüse		TK-Gemüse|gemischtes Gemüse|Gemüsemischung|Buttergemüse	
+wok_vegetables	Wokgemüse		Asiagemüse	
+fennel	Fenchel		Fenchelknolle|Fenchelknollen	
+asparagus	Spargel		weißer Spargel|Stangenspargel	
+green_asparagus	Grüner Spargel			
+artichoke	Artischocke	Artischocken	Artischockenherzen|artichoke hearts	
+spinach	Spinat		Blattspinat|Babyspinat|Rahmspinat|TK-Spinat|baby spinach	
+chard	Mangold		swiss chard	
+lettuce	Kopfsalat		Blattsalat|Salat|grüner Salat|Salatblätter|Lollo Rosso|Eichblattsalat	
+iceberg_lettuce	Eisbergsalat			
+romaine_lettuce	Romanasalat		Römersalat|Salatherzen|Romanasalatherzen	
+lambs_lettuce	Feldsalat		Rapunzel|Vogerlsalat|Nüsslisalat	
+arugula	Rucola		Rauke|rocket	
+endive	Endiviensalat		Endivie	
+chicory	Chicorée			
+radicchio	Radicchio			
+watercress	Kresse		Gartenkresse|Brunnenkresse	
+mushroom	Champignon	Champignons	braune Champignons|weiße Champignons|Pilze|Pilz|frische Pilze|mushrooms|button mushrooms	
+porcini	Steinpilz	Steinpilze	getrocknete Steinpilze	
+chanterelle	Pfifferling	Pfifferlinge	Eierschwammerl	
+oyster_mushroom	Austernpilz	Austernpilze	Austernseitling	
+king_oyster_mushroom	Kräuterseitling	Kräuterseitlinge		
+shiitake	Shiitake		Shiitakepilze|Shiitake-Pilze|shiitake mushrooms	
+mu_err	Mu-Err-Pilze		Mu Err	
+truffle	Trüffel			
+corn	Mais		Dose Mais|Maiskörner|Gemüsemais|Zuckermais|sweetcorn	
+corn_on_the_cob	Maiskolben			
+baby_corn	Babymais			
+pea	Erbse	Erbsen	TK-Erbsen|grüne Erbsen|junge Erbsen|peas	
+snow_pea	Zuckerschote	Zuckerschoten	Kaiserschoten|snow peas|sugar snaps	
+green_bean	Grüne Bohne	Grüne Bohnen	Brechbohnen|Buschbohnen|Prinzessbohnen|Stangenbohnen|Fisolen|Keniabohnen|green beans	
+broad_bean	Dicke Bohne	Dicke Bohnen	Ackerbohnen|Saubohnen|fava beans	
+kidney_bean	Kidneybohne	Kidneybohnen	Kidney-Bohnen|rote Bohnen|Dose Kidneybohnen|kidney beans	
+white_bean	Weiße Bohne	Weiße Bohnen	Cannellini-Bohnen|Cannellinibohnen|white beans|cannellini beans	
+black_bean	Schwarze Bohne	Schwarze Bohnen	black beans	
+baked_beans	Baked Beans			
+butter_bean	Riesenbohne	Riesenbohnen	Limabohnen|butter beans	
+chickpea	Kichererbse	Kichererbsen	Dose Kichererbsen|chickpeas	
+lentil	Linse	Linsen	Tellerlinsen|braune Linsen|grüne Linsen|lentils	
+red_lentil	Rote Linse	Rote Linsen	gelbe Linsen|red lentils	
+beluga_lentil	Belugalinse	Belugalinsen	Beluga-Linsen|schwarze Linsen	
+soybean	Sojabohne	Sojabohnen	Edamame	
+split_pea	Schälerbse	Schälerbsen	gelbe Erbsen	
+bean_sprouts	Sojasprossen		Mungbohnensprossen|Mungobohnenkeimlinge|Sprossen	
+avocado	Avocado	Avocados		
+olive	Olive	Oliven	grüne Oliven|olives	
+black_olive	Schwarze Olive	Schwarze Oliven	Kalamata-Oliven|Kalamata|black olives	
+capers	Kapern		Kaper	
+okra	Okra		Okraschoten	
+seaweed	Nori		Noriblätter|Algen|Wakame	
+ginger	Ingwer		Ingwerknolle|frischer Ingwer|Stück Ingwer|fresh ginger	
+galangal	Galgant			
+lemongrass	Zitronengras			
+apple	Apfel	Äpfel	säuerlicher Apfel|säuerliche Äpfel|Boskop|apples	
+pear	Birne	Birnen	pears	
+quince	Quitte	Quitten		
+banana	Banane	Bananen	reife Banane|reife Bananen|bananas	
+orange	Orange	Orangen	Bio-Orange|Apfelsine|Apfelsinen|oranges	
+orange_zest	Orangenschale		Orangenabrieb	
+orange_juice	Orangensaft			
+blood_orange	Blutorange	Blutorangen		
+mandarin	Mandarine	Mandarinen	Clementine|Clementinen	
+grapefruit	Grapefruit	Grapefruits		
+lemon	Zitrone	Zitronen	Bio-Zitrone|Bio-Zitronen|unbehandelte Zitrone|lemons	
+lemon_juice	Zitronensaft		Saft einer Zitrone|Saft von 1 Zitrone|Spritzer Zitronensaft|Zitronensaft, frisch gepresst	
+lemon_zest	Zitronenschale		Zitronenabrieb|abgeriebene Zitronenschale	
+lime	Limette	Limetten	Bio-Limette|Limone|limes	
+lime_juice	Limettensaft			
+kaffir_lime_leaves	Kaffirlimettenblätter		Limettenblätter|Kaffir-Limettenblätter	
+strawberry	Erdbeere	Erdbeeren	strawberries	
+raspberry	Himbeere	Himbeeren	TK-Himbeeren|raspberries	
+blueberry	Heidelbeere	Heidelbeeren	Blaubeere|Blaubeeren|blueberries	
+blackberry	Brombeere	Brombeeren	blackberries	
+redcurrant	Rote Johannisbeere	Rote Johannisbeeren	Johannisbeere|Johannisbeeren|Ribisel	
+blackcurrant	Schwarze Johannisbeere	Schwarze Johannisbeeren		
+gooseberry	Stachelbeere	Stachelbeeren		
+cranberry	Cranberry	Cranberrys	Cranberries|getrocknete Cranberries	
+lingonberry	Preiselbeere	Preiselbeeren	Preiselbeeren aus dem Glas	
+mixed_berries	Beeren		Beerenmischung|gemischte Beeren|TK-Beeren|berries	
+cherry	Kirsche	Kirschen	Süßkirschen|cherries	
+sour_cherry	Sauerkirsche	Sauerkirschen	Schattenmorellen|Glas Sauerkirschen	
+plum	Pflaume	Pflaumen	Zwetschge|Zwetschgen|Zwetschke|Zwetschken|plums	
+prune	Trockenpflaume	Trockenpflaumen	Backpflaume|Backpflaumen|getrocknete Pflaumen|prunes	
+apricot	Aprikose	Aprikosen	Marille|Marillen|apricots	
+dried_apricot	Getrocknete Aprikose	Getrocknete Aprikosen	Softaprikosen	
+peach	Pfirsich	Pfirsiche	peaches	
+nectarine	Nektarine	Nektarinen		
+grape	Weintraube	Weintrauben	Trauben|Traube|grapes	
+mango	Mango	Mangos		
+pineapple	Ananas		Dose Ananas|Ananasstücke	
+papaya	Papaya	Papayas		
+kiwi	Kiwi	Kiwis		
+passion_fruit	Passionsfrucht	Passionsfrüchte	Maracuja|Maracujas	
+pomegranate	Granatapfel	Granatäpfel	Granatapfelkerne	
+fig	Feige	Feigen	getrocknete Feigen|figs	
+date	Dattel	Datteln	getrocknete Datteln|Medjool-Datteln|dates	
+melon	Melone	Melonen	Honigmelone|Galiamelone|Cantaloupe	
+watermelon	Wassermelone	Wassermelonen		
+rhubarb	Rhabarber			
+lychee	Litschi	Litschis		
+raisin	Rosine	Rosinen	Sultaninen|Korinthen|raisins	
+dried_fruit	Trockenfrüchte		Trockenobst	
+applesauce	Apfelmus		Apfelmark	
+apple_juice	Apfelsaft			
+almond	Mandel	Mandeln	gemahlene Mandeln|gehackte Mandeln|blanchierte Mandeln|Mandelblättchen|Mandelstifte|gehobelte Mandeln|almonds|ground almonds	
+hazelnut	Haselnuss	Haselnüsse	gemahlene Haselnüsse|gehackte Haselnüsse|Haselnusskerne|hazelnuts	
+walnut	Walnuss	Walnüsse	Walnusskerne|gehackte Walnüsse|gemahlene Walnüsse|walnuts	
+peanut	Erdnuss	Erdnüsse	geröstete Erdnüsse|gesalzene Erdnüsse|peanuts	
+cashew	Cashewkern	Cashewkerne	Cashewnüsse|Cashews	
+pistachio	Pistazie	Pistazien	Pistazienkerne|pistachios	
+pecan	Pekannuss	Pekannüsse	pecans	
+macadamia	Macadamianuss	Macadamianüsse		
+brazil_nut	Paranuss	Paranüsse		
+chestnut	Marone	Maronen	Esskastanien|Maroni	
+mixed_nuts	Nüsse		gemischte Nüsse|Nussmischung|gemahlene Nüsse|gehackte Nüsse|nuts	
+pine_nut	Pinienkern	Pinienkerne	pine nuts	
+sunflower_seeds	Sonnenblumenkerne			
+pumpkin_seeds	Kürbiskerne			
+sesame	Sesam		Sesamsamen|Sesamkörner|weißer Sesam|heller Sesam|schwarzer Sesam|gerösteter Sesam|sesame seeds	
+linseed	Leinsamen		Leinsaat|geschrotete Leinsamen|flaxseed	
+chia_seeds	Chiasamen		Chia-Samen|Chia	
+poppy_seeds	Mohn		Blaumohn|gemahlener Mohn	
+hemp_seeds	Hanfsamen			
+coconut_flakes	Kokosraspel		Kokosraspeln|Kokosflocken|Kokoschips|desiccated coconut	
+coconut	Kokosnuss	Kokosnüsse		
+peanut_butter	Erdnussbutter		Erdnussmus	
+almond_butter	Mandelmus			
+cashew_butter	Cashewmus			
+hazelnut_spread	Nuss-Nougat-Creme		Nutella|Nussnougatcreme	
+tahini	Tahin		Tahini|Sesampaste|Sesammus	
+nougat	Nougat		Nussnougat	
+marzipan	Marzipan		Marzipanrohmasse|Marzipan-Rohmasse	
+chocolate	Schokolade			
+dark_chocolate	Zartbitterschokolade		Bitterschokolade|dunkle Schokolade|Zartbitter-Schokolade|Edelbitterschokolade	
+milk_chocolate	Vollmilchschokolade			
+white_chocolate	Weiße Schokolade			
+couverture	Kuvertüre		Zartbitterkuvertüre|dunkle Kuvertüre|Vollmilchkuvertüre|weiße Kuvertüre	
+chocolate_chips	Schokotropfen		Schokoladentröpfchen|Schokostückchen|Schokodrops	
+chocolate_sprinkles	Schokostreusel		Schokoladenstreusel|Schokoraspel|Schokoladenraspel	
+sugar_sprinkles	Zuckerstreusel		bunte Streusel	
+cookies	Kekse		Butterkekse|Keks	
+ladyfingers	Löffelbiskuits		Löffelbiskuit|Biskuits	
+speculoos	Spekulatius			
+amarettini	Amarettini			
+jam	Marmelade	Marmeladen	Konfitüre|Erdbeermarmelade|Himbeermarmelade	
+apricot_jam	Aprikosenmarmelade		Aprikosenkonfitüre	
+plum_butter	Pflaumenmus		Powidl	
+vanilla	Vanille		Vanilleschote|Vanilleschoten|Vanillemark|Mark einer Vanilleschote|gemahlene Vanille|vanilla bean	
+vanilla_extract	Vanilleextrakt		Vanillearoma|Vanillepaste|Fläschchen Vanillearoma	
+almond_extract	Bittermandelaroma		Bittermandel	
+rum_flavour	Rumaroma		Rum-Aroma	
+citric_acid	Zitronensäure			
+food_colouring	Lebensmittelfarbe			
+fondant	Fondant			
+cake_glaze	Kuchenglasur		Schokoglasur|Tortenguss	
+rice	Reis		Basmatireis|Basmati|Langkornreis|Jasminreis|Duftreis|weißer Reis|Parboiled-Reis|basmati rice	
+risotto_rice	Risottoreis		Arborio|Arborioreis|arborio rice	
+brown_rice	Naturreis		Vollkornreis	
+sushi_rice	Sushireis		Sushi-Reis	
+rice_pudding_rice	Milchreis		Rundkornreis	
+wild_rice	Wildreis			
+couscous	Couscous			
+bulgur	Bulgur			
+quinoa	Quinoa			
+millet	Hirse			
+buckwheat	Buchweizen			
+barley	Graupen		Perlgraupen|Gerste|pearl barley	
+spelt	Dinkel		Grünkern|Dinkelkörner	
+amaranth	Amaranth			
+pasta	Nudeln		Nudel|Pasta|kurze Nudeln|Vollkornnudeln|noodles	
+spaghetti	Spaghetti		Vollkornspaghetti|Spagetti|Spaghettini	
+penne	Penne		Penne Rigate	
+fusilli	Fusilli		Spirelli|Spiralnudeln	
+rigatoni	Rigatoni			
+farfalle	Farfalle			
+macaroni	Makkaroni		Maccheroni	
+tagliatelle	Tagliatelle		Fettuccine|Pappardelle|Bandnudeln	
+orzo	Kritharaki		Orzo|Reisnudeln (Kritharaki)|Risoni	
+lasagna_sheets	Lasagneplatten		Lasagneblätter|lasagne sheets	
+soup_noodles	Suppennudeln		Fadennudeln	
+ravioli	Ravioli			
+gnocchi	Gnocchi			
+spaetzle	Spätzle		Eierspätzle	
+schupfnudeln	Schupfnudeln			
+dumplings	Klöße		Knödel|Kloßteig|Semmelknödel|Kartoffelklöße	
+egg_noodles	Mie-Nudeln		Mienudeln|asiatische Eiernudeln|Eiernudeln	
+rice_noodles	Reisnudeln		Reisbandnudeln	
+glass_noodles	Glasnudeln			
+udon	Udon-Nudeln		Udon	
+ramen_noodles	Ramen-Nudeln		Ramennudeln|Ramen|Instantnudeln	
+soba	Soba-Nudeln		Soba	
+rice_paper	Reispapier			
+bread	Brot	Brote	Scheibe Brot|Scheiben Brot|Bauernbrot|Graubrot|Mischbrot|Schwarzbrot|Vollkornbrot	
+white_bread	Weißbrot		altbackenes Weißbrot	
+toast_bread	Toastbrot		Toast|Toastscheiben|Sandwichtoast	
+baguette	Baguette	Baguettes		
+ciabatta	Ciabatta			
+bread_roll	Brötchen		Semmel|Semmeln|altbackene Brötchen|altbackenes Brötchen|Brötchen vom Vortag	
+burger_bun	Burgerbrötchen		Burger Buns|Hamburgerbrötchen|burger buns	
+flatbread	Fladenbrot	Fladenbrote	Naan|Naanbrot	
+pita	Pitabrot	Pitabrote	Pita-Brot|Pitas	
+tortilla	Tortilla	Tortillas	Wraps|Wrap|Weizentortillas|Weizentortilla|Tortillafladen|Maistortillas|Tortilla-Wraps	
+tortilla_chips	Tortillachips		Nachos|Tortilla-Chips	
+taco_shells	Tacoschalen		Taco Shells	
+croutons	Croûtons		Brotwürfel	
+crispbread	Knäckebrot			
+pretzels	Salzstangen		Salzbrezeln	
+puff_pastry	Blätterteig		Rolle Blätterteig|Blätterteigrolle	
+filo_pastry	Filoteig		Yufkateig|Yufka|Strudelteig	
+pizza_dough	Pizzateig			
+shortcrust_pastry	Mürbeteig			
+tarte_flambee_dough	Flammkuchenteig			
+beef	Rindfleisch		Rindergulasch|Rinderbraten|Rind|Suppenfleisch|Rouladen|Rinderrouladen	
+beef_steak	Rindersteak	Rindersteaks	Rumpsteak|Entrecôte|Steak|Hüftsteak	
+beef_fillet	Rinderfilet			
+ground_beef	Rinderhackfleisch		Rinderhack|minced beef	
+ground_meat	Hackfleisch		gemischtes Hackfleisch|Hack|gemischtes Hack|Faschiertes|Gehacktes|minced meat	
+ground_pork	Schweinehackfleisch		Mett|Schweinehack	
+pork	Schweinefleisch		Schweinebraten|Schweinenacken|Schweineschulter|Schweinegulasch	
+pork_schnitzel	Schweineschnitzel		Schnitzel	
+pork_fillet	Schweinefilet		Schweinelende	
+pork_chop	Kotelett	Koteletts	Schweinekotelett|Schweinekoteletts	
+pork_belly	Schweinebauch			
+kassler	Kassler		Kasseler	
+veal	Kalbfleisch		Kalbsschnitzel	
+lamb	Lammfleisch		Lamm|Lammkeule|Lammhack|Lammfilet	
+chicken	Hähnchen		Huhn|Suppenhuhn|Hähnchenfleisch|Hühnerfleisch|Poulet|ganzes Hähnchen	
+chicken_breast	Hähnchenbrust		Hähnchenbrustfilet|Hähnchenbrustfilets|Hühnerbrust|Hähnchenfilet|Hühnerbrustfilet|chicken breasts	
+chicken_thigh	Hähnchenschenkel		Hähnchenkeule|Hähnchenkeulen|Hähnchenoberkeule|chicken thighs	
+chicken_wings	Hähnchenflügel		Chicken Wings	
+turkey	Pute		Putenfleisch|Truthahn|Putengulasch	
+turkey_breast	Putenbrust		Putenbrustfilet|Putenschnitzel|Putenfilet	
+duck	Ente		Entenbrust|Entenkeule	
+goose	Gans		Gänsebrust|Gänsekeule	
+rabbit	Kaninchen			
+venison	Wild		Wildfleisch|Hirschfleisch|Rehfleisch	
+liver	Leber		Kalbsleber|Rinderleber|Hähnchenleber	
+bacon	Speck		Bacon|Frühstücksspeck|Speckwürfel|Bauchspeck|durchwachsener Speck|geräucherter Speck	
+pancetta	Pancetta			
+ham	Schinken		Kochschinken|gekochter Schinken|Schinkenwürfel|cooked ham	
+raw_ham	Roher Schinken		Rohschinken|Serrano-Schinken|Schwarzwälder Schinken|Katenschinken	
+prosciutto	Parmaschinken		Prosciutto	
+salami	Salami			
+chorizo	Chorizo			
+sausage	Bratwurst	Bratwürste	Wurst|Würstchen|sausages	
+wiener	Wiener Würstchen		Wiener|Bockwurst|Frankfurter	
+mettwurst	Mettwurst		Mettwürstchen|Mettenden|Mettende	
+black_pudding	Blutwurst			
+cabanossi	Cabanossi		Kabanossi	
+merguez	Merguez			
+gyros	Gyrosfleisch		Gyros	
+meatballs	Frikadellen		Köttbullar	
+salmon	Lachs		Lachsfilet|Lachsfilets	
+smoked_salmon	Räucherlachs			
+tuna	Thunfisch		Dose Thunfisch|Thunfisch in Öl|Thunfisch im eigenen Saft	
+cod	Kabeljau		Kabeljaufilet|Dorsch	
+pollock	Seelachs		Seelachsfilet	
+zander	Zander		Zanderfilet	
+trout	Forelle	Forellen	Räucherforelle|Forellenfilet	
+herring	Hering	Heringe	Matjes|Matjesfilet	
+mackerel	Makrele	Makrelen		
+sardine	Sardine	Sardinen		
+anchovy	Sardelle	Sardellen	Sardellenfilet|Sardellenfilets|Anchovis|anchovies	
+fish_fillet	Fischfilet	Fischfilets	Fisch|weißes Fischfilet|white fish	
+fish_fingers	Fischstäbchen			
+shrimp	Garnele	Garnelen	Shrimps|Krabben|Scampi|Gambas|prawns|prawn	
+mussels	Muscheln		Miesmuscheln	
+scallops	Jakobsmuscheln			
+squid	Tintenfisch		Calamari|Kalmar	
+seafood	Meeresfrüchte			
+surimi	Surimi			
+caviar	Kaviar			
+parsley	Petersilie		glatte Petersilie|krause Petersilie|Bund Petersilie|gehackte Petersilie|flat-leaf parsley	
+chives	Schnittlauch		Bund Schnittlauch|Schnittlauchröllchen	
+basil	Basilikum		Basilikumblätter|Bund Basilikum|Topf Basilikum|basil leaves	
+thai_basil	Thai-Basilikum		Thaibasilikum	
+dill	Dill		Bund Dill	
+cilantro	Koriandergrün		Koriander|frischer Koriander|Bund Koriander|fresh coriander	
+coriander_seed	Koriandersamen		gemahlener Koriander|Korianderpulver|Koriander, gemahlen|ground coriander	
+mint	Minze		Pfefferminze|Minzblätter|Minzeblätter	
+oregano	Oregano			
+thyme	Thymian		Thymianzweig|Thymianzweige|Zweig Thymian|Zweige Thymian	
+rosemary	Rosmarin		Rosmarinzweig|Zweig Rosmarin|Zweige Rosmarin	
+sage	Salbei		Salbeiblätter	
+marjoram	Majoran			
+tarragon	Estragon			
+chervil	Kerbel			
+savory	Bohnenkraut			
+lovage	Liebstöckel			
+lemon_balm	Zitronenmelisse		Melisse	
+bay_leaf	Lorbeerblatt	Lorbeerblätter	Lorbeer|bay leaves	
+mixed_herbs	Kräuter		gemischte Kräuter|TK-Kräuter|frische Kräuter|8-Kräuter|herbs	
+herbs_de_provence	Kräuter der Provence			
+italian_herbs	Italienische Kräuter		italian seasoning	
+sorrel	Sauerampfer			
+paprika_powder	Paprikapulver		Paprikapulver edelsüß|Paprikapulver, edelsüß|edelsüßes Paprikapulver|Paprika edelsüß|Paprika, edelsüß|rosenscharfes Paprikapulver|Paprikapulver rosenscharf|Paprika rosenscharf|paprika powder sweet	
+smoked_paprika	Geräuchertes Paprikapulver		Räucherpaprika|Paprikapulver geräuchert|Pimentón de la Vera	
+cayenne_pepper	Cayennepfeffer		cayenne	
+chili_powder	Chilipulver		gemahlene Chili|Chili, gemahlen	
+chili_flakes	Chiliflocken		Pul Biber|red pepper flakes	
+curry_powder	Currypulver		Curry|Madras-Curry	
+garam_masala	Garam Masala			
+turmeric	Kurkuma		Gelbwurz|Kurkumapulver	
+cumin	Kreuzkümmel		Kreuzkümmelsamen|Cumin|Kreuzkümmelpulver|ground cumin	
+caraway	Kümmel		Kümmelsamen|gemahlener Kümmel	
+cinnamon	Zimt		Zimtpulver|Zimtstange|Zimtstangen|Ceylon-Zimt|cinnamon stick	
+nutmeg	Muskatnuss		Muskat|geriebene Muskatnuss|frisch geriebene Muskatnuss	
+cloves	Nelken		Gewürznelken|Nelke|Gewürznelke	
+cardamom	Kardamom		Kardamomkapseln	
+allspice	Piment		Pimentkörner	
+star_anise	Sternanis			
+anise	Anis			
+fennel_seed	Fenchelsamen		Fenchelsaat	
+fenugreek	Bockshornklee		Bockshornkleesamen	
+mustard_seed	Senfkörner		Senfsaat|Senfsamen	
+juniper	Wacholderbeeren		Wacholderbeere	
+saffron	Safran		Safranfäden	
+sumac	Sumach		Sumak	
+zaatar	Zatar		Za'atar	
+ras_el_hanout	Ras el-Hanout			
+sichuan_pepper	Szechuanpfeffer		Szechuan-Pfeffer|Sichuanpfeffer	
+pink_pepper	Rosa Pfeffer		rosa Beeren	
+green_pepper	Grüner Pfeffer		eingelegter grüner Pfeffer|green peppercorns	
+onion_powder	Zwiebelpulver		Zwiebelgranulat	
+garlic_powder	Knoblauchpulver		Knoblauchgranulat	
+ginger_powder	Ingwerpulver		gemahlener Ingwer|Ingwer, gemahlen	
+gingerbread_spice	Lebkuchengewürz		Spekulatiusgewürz	
+taco_seasoning	Tacogewürz		Chili-con-Carne-Gewürz	
+chicken_seasoning	Hähnchengewürz		Brathähnchengewürz	
+gyros_seasoning	Gyrosgewürz			
+bbq_rub	Grillgewürz		BBQ-Rub	
+msg	Glutamat			
+five_spice	Fünf-Gewürze-Pulver		5-Gewürze-Pulver	
+vegetable_broth	Gemüsebrühe		Gemüsefond|Gemüsebouillon|Gemüsebrühpulver|gekörnte Brühe|Brühe|Brühwürfel|Bouillon|Instant-Gemüsebrühe|vegetable stock|broth	
+chicken_broth	Hühnerbrühe		Geflügelbrühe|Hühnerfond|Geflügelfond|Hühnerbouillon|chicken stock	
+beef_broth	Rinderbrühe		Fleischbrühe|Rinderfond|Bratenfond|Kalbsfond|beef stock	
+fish_stock	Fischfond			
+dashi	Dashi			
+gravy	Bratensoße		Bratensauce|Soßenbinder|Saucenbinder	
+vinegar	Essig		Branntweinessig|Tafelessig|Kräuteressig	
+white_wine_vinegar	Weißweinessig			
+red_wine_vinegar	Rotweinessig			
+balsamic_vinegar	Balsamico		Balsamicoessig|Aceto Balsamico|Balsamessig|dunkler Balsamico|Balsamico-Essig	
+white_balsamic	Weißer Balsamico		heller Balsamico|Balsamico bianco	
+apple_cider_vinegar	Apfelessig			
+rice_vinegar	Reisessig			
+vinegar_essence	Essigessenz			
+balsamic_glaze	Balsamicocreme		Crema di Balsamico	
+mustard	Senf		mittelscharfer Senf|scharfer Senf	
+dijon_mustard	Dijonsenf		Dijon-Senf	
+sweet_mustard	Süßer Senf			
+wholegrain_mustard	Körniger Senf		grober Senf	
+mayonnaise	Mayonnaise		Mayo|Majonäse|Salatmayonnaise	
+remoulade	Remoulade			
+aioli	Aioli			
+ketchup	Ketchup		Tomatenketchup	
+bbq_sauce	BBQ-Sauce		Barbecuesauce|BBQ-Soße|Grillsauce	
+soy_sauce	Sojasauce		Sojasoße|helle Sojasauce|dunkle Sojasauce|Tamari|Shoyu|soya sauce	
+fish_sauce	Fischsauce		Fischsoße	
+oyster_sauce	Austernsauce		Austernsoße	
+hoisin_sauce	Hoisinsauce		Hoisin-Sauce|Hoisin	
+teriyaki_sauce	Teriyakisauce		Teriyaki-Sauce	
+worcestershire_sauce	Worcestersauce		Worcestershiresauce|Worcestersoße|Worcester-Sauce	
+tabasco	Tabasco			
+sriracha	Sriracha		Sriracha-Sauce	
+sambal_oelek	Sambal Oelek		Sambal Olek	
+sweet_chili_sauce	Süß-scharfe Chilisauce		Chilisauce|Sweet-Chili-Sauce|süße Chilisauce	
+gochujang	Gochujang		koreanische Chilipaste	
+harissa	Harissa		Harissapaste	
+curry_paste	Currypaste		rote Currypaste|grüne Currypaste|gelbe Currypaste|red curry paste	
+miso	Misopaste		Miso|helle Misopaste	
+wasabi	Wasabi		Wasabipaste	
+tamarind_paste	Tamarindenpaste		Tamarinde	
+pesto	Pesto		grünes Pesto|Basilikumpesto|rotes Pesto|Pesto Genovese	
+ajvar	Ajvar			
+hummus	Hummus			
+tzatziki	Zaziki		Tsatsiki|Tzatziki	
+salsa	Salsa		Salsasauce	
+guacamole	Guacamole			
+hollandaise	Sauce Hollandaise		Hollandaise	
+white_wine	Weißwein		trockener Weißwein|dry white wine	
+red_wine	Rotwein		trockener Rotwein	
+port_wine	Portwein			
+sherry	Sherry			
+mirin	Mirin			
+sake	Sake			
+sparkling_wine	Sekt		Prosecco|Champagner	
+beer	Bier		helles Bier|dunkles Bier|Pils	
+rum	Rum		brauner Rum|weißer Rum	
+cognac	Cognac		Weinbrand|brandy	
+vodka	Wodka			
+gin	Gin			
+whisky	Whisky		Whiskey|bourbon	
+orange_liqueur	Orangenlikör		Cointreau|Grand Marnier	
+amaretto	Amaretto			
+kirsch	Kirschwasser			
+egg_liqueur	Eierlikör			
+coffee	Kaffee		Espresso|Instantkaffee|Espressopulver|Kaffeepulver	
+tea	Tee		Schwarztee|schwarzer Tee	
+matcha	Matcha		Matchapulver	
+cola	Cola			
+lemonade	Limonade		Zitronenlimonade	
+cherry_juice	Kirschsaft		Sauerkirschsaft	
+grape_juice	Traubensaft			
+elderflower_syrup	Holunderblütensirup		Holundersirup	
+grenadine	Grenadine		Granatapfelsirup	
+protein_powder	Proteinpulver		Eiweißpulver|Whey	
+ice_cream	Eis		Vanilleeis	
+ice_cubes	Eiswürfel		Crushed Ice	
+french_fries	Pommes frites		Pommes	
+potato_chips	Kartoffelchips		Chips	
+rosti	Rösti		Reibekuchen|Kartoffelpuffer	
+dal	Dal		Urad Dal|Chana Dal|Mungbohnen	
+jackfruit	Jackfruit		Jackfrucht	
+bamboo_shoots	Bambussprossen		Bambussprosse|Bambus	
+water_chestnut	Wasserkastanie	Wasserkastanien		
+quorn	Veganes Hack		veganes Hackfleisch|vegetarisches Hack	
+xylitol	Birkenzucker		Xylit	
+oat_bran	Haferkleie			
+morel	Morchel	Morcheln		
+candied_orange_peel	Orangeat			
+candied_lemon_peel	Zitronat			
+linguine	Linguine			
+guanciale	Guanciale			
+marsala	Marsala			
+rusk	Zwieback			
+rice_wine	Reiswein		Shaoxing-Wein|Shaoxing	
+green_tea	Grüner Tee		Grüntee	
+tortellini	Tortellini			
+sticky_rice	Klebreis		glutinous rice	

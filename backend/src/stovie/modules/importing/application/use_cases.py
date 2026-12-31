@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from stovie.modules.importing.application.ports import (
     MAX_TEXT_CHARS,
     Extracted,
     FetchedPage,
+    GenerateRequest,
     ImportFailed,
     ModelExtractor,
     NoRecipeFound,
@@ -28,6 +30,7 @@ from stovie.platform.kernel.errors import NotFoundError, ValidationFailed
 
 log = structlog.get_logger()
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
+_ORIGINS = ("import_text", "import_image", "import_pdf", "ai_generated")
 
 
 @dataclass(frozen=True)
@@ -35,6 +38,16 @@ class ImportPreview:
     draft: RecipeDraft
     image_url: str | None
     duplicate_of: UUID | None
+    used_ai: bool = False
+
+
+def prepare_images(files: list[bytes]) -> list[bytes]:
+    """Validated, rotated, shrunk and stripped of EXIF before anything is kept or sent. WebP pages."""
+    if not 1 <= len(files) <= MAX_IMPORT_IMAGES:
+        raise ValidationFailed(f"Bitte 1 bis {MAX_IMPORT_IMAGES} Bilder auswählen.")
+    if any(len(f) > MAX_IMAGE_BYTES for f in files):
+        raise ValidationFailed("Ein Bild ist größer als 15 MB.", code="image_too_large")
+    return [recipes.process_image(f) for f in files]
 
 
 @dataclass(frozen=True)
@@ -49,38 +62,48 @@ class ImportService:
         self._extractor = extractor
         self.model_extractor: ModelExtractor | None = None  # set by the module that provides one
 
-    def preview(self, url: str, actor: Actor, *, ai_fallback: bool = False) -> ImportPreview:
-        """`ai_fallback` lets a configured model read pages without structured data (not for MCP)."""
+    def preview(
+        self, url: str, actor: Actor, *, before_ai: Callable[[], None] | None = None
+    ) -> ImportPreview:
+        """With `before_ai`, a configured model reads pages without structured data (not for MCP). It is
+        called right before the model and may raise."""
         page = self._fetcher.fetch_html(url)
+        used_ai = False
         try:
             found: Extracted = self._extractor.extract(page)
         except NoRecipeFound:
-            if not (ai_fallback and self.model_extractor):
+            if not (before_ai and self.model_extractor):
                 raise
-            found = Extracted(self._read_with_ai(page, actor), None)
+            before_ai()
+            found, used_ai = Extracted(self._read_with_ai(page, actor), None), True
         source = normalise_url(url)
         draft = replace(self._parsed(found.draft, actor), source_url=source, origin="import_url")
-        return ImportPreview(draft, found.image_url, recipes.find_by_source_url(source, actor))
+        return ImportPreview(draft, found.image_url, recipes.find_by_source_url(source, actor), used_ai)
 
     def preview_text(self, text: str, actor: Actor) -> ImportPreview:
         if not self.model_extractor:
             raise NotFoundError()
         draft = self._parsed(self.model_extractor.extract(text, actor.id, recipes.tag_names(actor)), actor)
-        return ImportPreview(replace(draft, origin="import_text"), None, None)
+        return ImportPreview(replace(draft, origin="import_text"), None, None, used_ai=True)
 
-    def preview_images(self, files: list[bytes], actor: Actor) -> ImportPreview:
+    def preview_images(self, images: list[bytes], actor: Actor) -> ImportPreview:
+        """`images` come from `prepare_images`."""
         if not self.model_extractor:
             raise NotFoundError()
-        if not 1 <= len(files) <= MAX_IMPORT_IMAGES:
-            raise ValidationFailed(f"Bitte 1 bis {MAX_IMPORT_IMAGES} Bilder auswählen.")
-        if any(len(f) > MAX_IMAGE_BYTES for f in files):
-            raise ValidationFailed("Ein Bild ist größer als 15 MB.", code="image_too_large")
-        # Validated, rotated, shrunk and stripped of EXIF before anything leaves the server.
-        images = [recipes.process_image(f) for f in files]
         draft = self._parsed(
             self.model_extractor.extract_images(images, actor.id, recipes.tag_names(actor)), actor
         )
-        return ImportPreview(replace(draft, origin="import_image"), None, None)
+        return ImportPreview(replace(draft, origin="import_image"), None, None, used_ai=True)
+
+    def preview_generated(self, request: GenerateRequest, actor: Actor) -> ImportPreview:
+        if not self.model_extractor:
+            raise NotFoundError()
+        draft = self._parsed(
+            self.model_extractor.generate(request, actor.id, recipes.tag_names(actor)), actor
+        )
+        if old := request.refine:  # the model never sees these; the user wrote them
+            draft = replace(draft, note=old.note, source_url=old.source_url, source_text=old.source_text)
+        return ImportPreview(replace(draft, origin="ai_generated"), None, None, used_ai=True)
 
     def _read_with_ai(self, page: FetchedPage, actor: Actor) -> RecipeDraft:
         assert self.model_extractor  # noqa: S101 - checked by the caller
@@ -107,7 +130,7 @@ class ImportService:
         return replace(draft, ingredients=lines[:200], tags=recipes.canonical_tags(list(draft.tags), actor))
 
     def save(self, draft: RecipeDraft, image_url: str | None, actor: Actor) -> SaveResult:
-        origin = draft.origin if draft.origin in ("import_text", "import_image") else "import_url"
+        origin = draft.origin if draft.origin in _ORIGINS else "import_url"
         recipe_id = recipes.create_recipe(replace(draft, origin=origin), actor)
         if not image_url:
             return SaveResult(recipe_id)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Collection
 from dataclasses import asdict
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -36,7 +37,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Mapped, Session, mapped_column, sessionmaker
 
 from stovie.modules.recipes.adapters.outbound.search import fts, match_expression
-from stovie.modules.recipes.application.dto import ListItem, RecipeQuery, Scope, Sort
+from stovie.modules.recipes.application.dto import ListItem, RecipeLines, RecipeQuery, Scope, Sort
 from stovie.modules.recipes.domain.model import (
     Content,
     IngredientLine,
@@ -148,7 +149,9 @@ class RecipeIngredientRow(Base):
     note: Mapped[str | None] = mapped_column(String(300), nullable=True)
     group: Mapped[str | None] = mapped_column("group", String(100), nullable=True)
     position: Mapped[int] = mapped_column(Integer)
-    ingredient_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)  # filled from 0.3.0
+    ingredient_id: Mapped[UUID | None] = mapped_column(
+        Uuid, nullable=True
+    )  # a food of the ingredients module
 
 
 class RecipeImageRow(Base):
@@ -186,11 +189,14 @@ def _image(r: RecipeImageRow) -> RecipeImage:
     return RecipeImage(r.id, r.recipe_id, r.blob_path, r.mime, r.width, r.height, r.position, r.is_step)
 
 
-def _version(r: RecipeVersionRow, lines: list[RecipeIngredientRow]) -> RecipeVersion:
-    ingredients = tuple(
-        IngredientLine(i.raw_text, i.name, i.quantity, i.quantity_max, i.unit, i.note, i.group)
-        for i in sorted(lines, key=lambda x: x.position)
+def _line(i: RecipeIngredientRow) -> IngredientLine:
+    return IngredientLine(
+        i.raw_text, i.name, i.quantity, i.quantity_max, i.unit, i.note, i.group, i.ingredient_id
     )
+
+
+def _version(r: RecipeVersionRow, lines: list[RecipeIngredientRow]) -> RecipeVersion:
+    ingredients = tuple(_line(i) for i in sorted(lines, key=lambda x: x.position))
     content = Content(
         r.title or "", tuple(r.tags or ()), r.source_url, r.source_text, r.description, r.servings,
         r.prep_min, r.cook_min, ingredients, tuple(r.steps),
@@ -324,6 +330,7 @@ class SqlRecipeRepository:
             RecipeIngredientRow(
                 id=uuid7(), version_id=v.id, raw_text=i.raw_text, quantity=i.quantity,
                 quantity_max=i.quantity_max, unit=i.unit, name=i.name, note=i.note, group=i.group, position=n,
+                ingredient_id=i.ingredient_id,
             )
             for n, i in enumerate(c.ingredients)
         )  # fmt: skip
@@ -466,6 +473,54 @@ class SqlRecipeRepository:
                 .order_by(RecipeRow.id)
             )
         )
+
+    def lines_for(self, query: RecipeQuery, viewer: UUID) -> list[RecipeLines]:
+        items = {i.id: i for i in self.search(query, viewer, -1, None)}  # SQLite: LIMIT -1 is no limit
+        found: dict[UUID, RecipeLines] = {}
+        rows = self.s.execute(
+            select(RecipeRow.id, RecipeRow.current_version_id, RecipeIngredientRow)
+            .join(RecipeIngredientRow, RecipeIngredientRow.version_id == RecipeRow.current_version_id)
+            .where(RecipeRow.deleted_at.is_(None), _readable(viewer))
+            .order_by(RecipeIngredientRow.position)
+        )
+        for recipe_id, version_id, row in rows:
+            if recipe_id in items:
+                entry = found.setdefault(recipe_id, RecipeLines(items[recipe_id], version_id, []))
+                entry.lines.append(_line(row))
+        return [found[i] for i in items if i in found]
+
+    def ingredient_names(self, owner: UUID | None, *, unlinked: bool = False) -> dict[UUID, dict[str, int]]:
+        stmt = (
+            select(RecipeRow.created_by, RecipeIngredientRow.name, func.count())
+            .join(RecipeIngredientRow, RecipeIngredientRow.version_id == RecipeRow.current_version_id)
+            .where(RecipeRow.deleted_at.is_(None))
+            .group_by(RecipeRow.created_by, RecipeIngredientRow.name)
+        )
+        if owner is not None:
+            stmt = stmt.where(RecipeRow.created_by == owner)
+        if unlinked:
+            stmt = stmt.where(RecipeIngredientRow.ingredient_id.is_(None))
+        names: dict[UUID, dict[str, int]] = {}
+        for user, name, count in self.s.execute(stmt):
+            names.setdefault(user, {})[name] = count
+        return names
+
+    def link_ingredients(
+        self, owner: UUID, names: Collection[str], ingredient_id: UUID | None, *, unlinked: bool = False
+    ) -> int:
+        current = select(RecipeRow.current_version_id).where(
+            RecipeRow.created_by == owner, RecipeRow.deleted_at.is_(None)
+        )
+        changed = 0
+        for name in names:  # one by one: SQLite limits the number of bound values
+            stmt = update(RecipeIngredientRow).where(
+                RecipeIngredientRow.name == name, RecipeIngredientRow.version_id.in_(current)
+            )
+            if unlinked:
+                stmt = stmt.where(RecipeIngredientRow.ingredient_id.is_(None))
+            rows = self.s.execute(stmt.values(ingredient_id=ingredient_id).returning(RecipeIngredientRow.id))
+            changed += len(rows.all())
+        return changed
 
 
 def _share(r: RecipeShareRow) -> RecipeShare:

@@ -11,6 +11,8 @@
     class?: string;
     /** Icon-only square; the label stays as the accessible name. */
     compact?: boolean;
+    /** Opens the camera on phones (`environment`: the back camera). */
+    capture?: 'user' | 'environment';
   };
 
   let {
@@ -20,7 +22,8 @@
     disabled,
     onfiles,
     class: className,
-    compact = false
+    compact = false,
+    capture
   }: Props = $props();
 
   let over = $state(false);
@@ -61,6 +64,7 @@
     {accept}
     {multiple}
     {disabled}
+    {capture}
     onchange={() => {
       take(input?.files ?? null);
       if (input) input.value = '';

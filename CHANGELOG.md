@@ -4,6 +4,30 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- Imports run in the background: the dialog closes at once and the new recipe form shows the progress, then the draft beside its original (page images, text or link; on phones under "Original"). "Offene Importe" in the "Neues Rezept" menu lists unfinished and failed imports to open, retry or discard.
+- A recipe's page shows the original it was imported from.
+- Import a recipe from a PDF (up to 10 pages, 15 MB). Its text goes to the model; a scanned PDF goes as page images and needs a model that reads images. The PDF and its pages are kept with the recipe.
+- Import jobs: `POST /api/v1/imports` (link, text or images) answers at once with a job to poll; open, retry, discard and confirm it under `/api/v1/imports`. Failed and unfinished imports keep their source until you discard them. A saved recipe keeps its sources (`GET /api/v1/imports/sources?recipe_id=`).
+- A third process, the worker, runs imports one at a time (`stovie-worker`, started by the container's supervisor). Its heartbeat shows in `/health` as `worker`; without it the status is `degraded`.
+- Share links, text, photos and PDFs from other Android apps to the installed Stovie app ("Teilen" → Stovie). The new page `/import` shows what arrived and starts the import with "Importieren".
+- Photo import on phones: "Seite fotografieren" opens the camera; each shot adds a page until "Laden".
+- On the collection page, paste a screenshot (Ctrl+V) or drop images or a PDF anywhere to import them.
+- "Haushalt & Konto" has a section "Vom Handy und Browser importieren": the bookmarklet "Zu Stovie" (imports the open page after one tap), an import-only token for the iPhone Shortcut, and how to share on Android.
+- iOS: a Shortcut "Zu Stovie" sends links and photos from Safari, Photos and other apps. Build it with [docs/ios-shortcut.md](docs/ios-shortcut.md).
+- Personal API tokens can carry the scope `imports:create`, which lets `POST /api/v1/imports` take `Authorization: Bearer` (for the iOS Shortcut). Tokens work on no other REST route; the admin's limit still covers only `mcp:*` scopes.
+- Photo import is offered only when `MODEL_SPECIFICATION` has a model that reads images (a built-in table, overridable with `MODEL_CAPABILITIES`). Images go to those models only; without one, this is logged at start.
+- "Kochen?" in the navigation: enter what you have and see which recipes fit best and what is missing. Works without AI.
+- Ingredient names are suggested while you type, from a catalogue of 630 foods. Recipes link to it when saved; existing recipes are linked in the background after the upgrade.
+- "Haushalt & Konto" → "Zutaten-Zuordnung" shows which food each name in your recipes stands for and lets you correct it.
+- Optional decision model (`DECISION_MODEL_SPECIFICATION`): maps names the catalogue does not know and suggests substitutes for missing ingredients.
+- "Mit KI erfinden" in the "Neues Rezept" menu: a new recipe from your ingredients, with cuisine, time, servings, diet and up to two purchases. Refine the draft with a wish or ask for another one before saving. Saved recipes are marked "KI-generiert". Uses `MODEL_SPECIFICATION`.
+
+### Deprecated
+
+- `POST /api/v1/import/text` and `/import/images`: they now wait for an import job (up to 120 s). Use `POST /api/v1/imports`.
+
 ## [0.3.0] - 2026-12-05
 
 ### Added

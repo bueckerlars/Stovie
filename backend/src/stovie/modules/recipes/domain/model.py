@@ -21,6 +21,8 @@ class Origin(StrEnum):
     IMPORT_URL = "import_url"
     IMPORT_TEXT = "import_text"
     IMPORT_IMAGE = "import_image"
+    IMPORT_PDF = "import_pdf"
+    AI_GENERATED = "ai_generated"
 
 
 class Visibility(StrEnum):
@@ -37,6 +39,7 @@ class IngredientLine:
     unit: str | None = None
     note: str | None = None
     group: str | None = None  # "Für den Teig"; order in the tuple is the position
+    ingredient_id: UUID | None = None  # the catalogue food (ingredients module), set on every save
 
 
 @dataclass(frozen=True, slots=True)

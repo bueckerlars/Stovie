@@ -10,6 +10,7 @@ export const MCP_SCOPES: { value: McpScope; label: string; help: string }[] = [
 ];
 
 export const scopeLabels = (scopes: McpScope[]) =>
-  MCP_SCOPES.filter((s) => scopes.includes(s.value))
+  [...MCP_SCOPES, { value: 'imports:create', label: 'Import vom Handy' }]
+    .filter((s) => scopes.includes(s.value as McpScope))
     .map((s) => s.label)
     .join(', ');

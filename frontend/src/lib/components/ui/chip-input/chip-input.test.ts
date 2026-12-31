@@ -33,4 +33,23 @@ describe('ChipInput', () => {
     await user.keyboard('{Enter}');
     expect(screen.getByRole('button', { name: 'Tag br entfernen' })).toBeInTheDocument();
   });
+
+  it('splits a pasted list at commas and line breaks', async () => {
+    const user = userEvent.setup();
+    render(ChipInput, { value: [], id: 'pantry', itemLabel: 'Zutat' });
+    await user.click(screen.getByRole('combobox'));
+    await user.paste('Möhren, Lauch\nReis\r\nmöhren\n');
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Zutat Möhren entfernen',
+      'Zutat Lauch entfernen',
+      'Zutat Reis entfernen'
+    ]);
+  });
+
+  it('shows what the server suggests as it is, typos included', async () => {
+    const user = userEvent.setup();
+    render(ChipInput, { value: [], id: 'pantry', suggest: async () => ['Zucchini'] });
+    await user.type(screen.getByRole('combobox'), 'zuchini');
+    await waitFor(() => expect(options()).toEqual(['Zucchini']));
+  });
 });

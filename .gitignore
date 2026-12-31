@@ -22,7 +22,8 @@ dist/
 storybook-static/
 
 # Local data
-data/
+/data/
+/backend/data/
 *.db
 *.db-wal
 *.db-shm

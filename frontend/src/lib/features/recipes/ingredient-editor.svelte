@@ -85,6 +85,7 @@
               bind:value={item.name}
               aria-label={`Zutat, Zeile ${index + 1}`}
               placeholder="Zutat"
+              suggest={api.ingredients.suggest}
               class="col-span-2 sm:col-span-1"
             />
             <Input

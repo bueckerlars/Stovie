@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import Depends
 
-from stovie.modules.identity.adapters.inbound.http import client_ip_dependency
+from stovie.modules.identity.adapters.inbound.http import TOKEN_SCOPE, client_ip_dependency
 from stovie.modules.identity.application.dto import ClientInfo
 from stovie.modules.identity.domain.model import Actor, ApiScope, McpAuth, Role
 from stovie.platform.http.auth import optional_actor, require_actor
@@ -21,6 +21,12 @@ OptionalActor = Annotated[Actor | None, Depends(optional_actor)]
 
 ClientIp = Annotated[str, Depends(client_ip_dependency)]
 """The client address, honouring trusted proxies (for rate limits on public routes)."""
+
+
+def accepts_token(scope: ApiScope) -> dict[str, str]:
+    """`openapi_extra` of a route that also takes a personal API token holding `scope` (ADR-0024).
+    Every other route answers a bearer request with 401."""
+    return {TOKEN_SCOPE: scope.value}
 
 
 class UserDirectory(Protocol):
@@ -47,4 +53,5 @@ __all__ = [
     "OptionalActor",
     "Role",
     "UserDirectory",
+    "accepts_token",
 ]

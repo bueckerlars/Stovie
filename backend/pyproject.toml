@@ -17,8 +17,9 @@ dependencies = [
   "httpx",
   "python-multipart",
   "mcp>=1.20,<2",
-  "pydantic-ai-slim[anthropic,google,openai]>=2.78.0",
+  "pydantic-ai-slim[anthropic,google,openai,typesafe]>=2.78.0",
   "logfire>=6.1.0",
+  "pypdfium2>=5.15.2",
 ]
 
 [dependency-groups]
@@ -27,6 +28,7 @@ dev = ["pytest", "pytest-asyncio", "ruff", "mypy", "import-linter"]
 [project.scripts]
 stovie-api = "stovie.bootstrap.api_main:main"
 stovie-health = "stovie.bootstrap.health_main:main"
+stovie-worker = "stovie.bootstrap.worker_main:main"
 stovie-migrate = "stovie.bootstrap.migrate:main"
 
 [build-system]

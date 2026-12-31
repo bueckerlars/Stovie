@@ -38,6 +38,7 @@ class ApiScope(StrEnum):
     MCP_DELETE = "mcp:delete"
     MCP_SHARE = "mcp:share"
     MCP_IMPORT = "mcp:import"
+    IMPORTS_CREATE = "imports:create"  # REST: POST /api/v1/imports (ADR-0024)
 
 
 MCP_SCOPES = frozenset(s for s in ApiScope if s.value.startswith("mcp:"))
@@ -134,7 +135,7 @@ class ApiToken:
 
 @dataclass(frozen=True)
 class McpAuth:
-    """A caller authenticated by token. `scopes` is already cut down to the admin's ceiling."""
+    """A caller authenticated by token. Its `mcp:*` scopes are already cut down to the admin's ceiling."""
 
     actor: Actor
     token_id: UUID

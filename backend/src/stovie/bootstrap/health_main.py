@@ -11,7 +11,7 @@ from pathlib import Path
 
 from stovie import __version__
 from stovie.bootstrap import defaults
-from stovie.platform.health.checks import api_check, database_check, storage_check
+from stovie.platform.health.checks import api_check, database_check, storage_check, worker_check
 from stovie.platform.health.monitor import HealthMonitor
 from stovie.platform.health.server import make_server
 from stovie.platform.persistence.alembic_setup import head_revision
@@ -25,6 +25,7 @@ def main() -> None:
         api_check(f"http://127.0.0.1:{api_port}/internal/ping"),
         database_check(data_dir / defaults.DB_FILENAME, head_revision),
         storage_check(data_dir),
+        worker_check(data_dir / defaults.DB_FILENAME),
     ]
     monitor = HealthMonitor(checks, version=__version__)
     monitor.start()

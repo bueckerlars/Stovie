@@ -52,7 +52,7 @@ class McpEndpoint:
         auth = None
         if kind.lower() == "bearer" and raw:
             auth = await anyio.to_thread.run_sync(tokens.authenticate, raw.strip())
-        if auth is None:
+        if auth is None or not any(s.startswith("mcp:") for s in auth.scopes):
             await Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})(scope, receive, send)
             return
         if request.method != "POST":  # stateless: no server-initiated stream, no session to delete

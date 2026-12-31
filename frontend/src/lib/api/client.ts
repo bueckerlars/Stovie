@@ -60,7 +60,8 @@ export function createClient(fetchImpl: Fetch = (...args) => fetch(...args)) {
     return refreshing;
   }
 
-  async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  /** The successful response; renews an expired session first. */
+  async function fetchOk(path: string, options: RequestOptions = {}): Promise<Response> {
     let response = await send(path, options);
     // Never refresh for the auth endpoints themselves (avoids loops on bad credentials).
     if (response.status === 401 && !path.startsWith('/auth/')) {
@@ -68,11 +69,16 @@ export function createClient(fetchImpl: Fetch = (...args) => fetch(...args)) {
       if (response.status === 401) onUnauthorized?.();
     }
     if (!response.ok) throw await toApiError(response);
+    return response;
+  }
+
+  async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    const response = await fetchOk(path, options);
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
   }
 
-  return { request };
+  return { request, fetchOk };
 }
 
 export const client = createClient();
