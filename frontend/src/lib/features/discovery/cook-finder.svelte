@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { api, errorMessage, type PantryHit, type PantrySearch } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
+  import { Button } from '$lib/components/ui/button';
   import { Card } from '$lib/components/ui/card';
   import { ChipInput } from '$lib/components/ui/chip-input';
   import { Container } from '$lib/components/ui/container';
+  import { Icon } from '$lib/components/ui/icon';
   import { Image } from '$lib/components/ui/image';
   import { Link } from '$lib/components/ui/link';
   import { SegmentedControl } from '$lib/components/ui/segmented-control';
@@ -13,6 +16,8 @@
   import { Text } from '$lib/components/ui/typography';
   import { EmptyState, FormField, PageHeader } from '$lib/components/patterns';
   import { formatMinutes, totalMinutes } from '$lib/utils/display';
+  import { capabilities } from '../capabilities.svelte';
+  import { handOverPantry } from '../contracts';
   import { session } from '../session.svelte';
   import { loadPantry, savePantry } from './pantry';
 
@@ -95,6 +100,12 @@
         return;
       }
     }
+  }
+
+  /** The collection page opens the dialog with the ingredients. */
+  function invent() {
+    handOverPantry([...pantry]);
+    void goto(resolve('/'));
   }
 
   const missingText = (hit: PantryHit) =>
@@ -225,6 +236,12 @@
         title="Was ist im Kühlschrank?"
         description="Schon mit zwei oder drei Zutaten siehst du, welche deiner Rezepte passen."
       />
+    {/if}
+
+    {#if pantry.length > 0 && capabilities.current['ai.generate']}
+      <Button variant="secondary" class="self-center" onclick={invent}>
+        <Icon name="chef-hat" size="sm" />Mit KI etwas Neues kochen
+      </Button>
     {/if}
   </Stack>
 </Container>

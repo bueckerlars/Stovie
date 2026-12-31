@@ -126,6 +126,11 @@ describe('recipe detail actions', () => {
     ]);
   });
 
+  it('marks a generated recipe', async () => {
+    await open(recipe({ origin: 'ai_generated' }));
+    expect(screen.getByText(/KI-generiert am/)).toBeInTheDocument();
+  });
+
   it('non-owner: only exports and duplicate', async () => {
     const user = await open(recipe({ is_owner: false }));
     expect(await itemsOf(user, 'Teilen')).toEqual([

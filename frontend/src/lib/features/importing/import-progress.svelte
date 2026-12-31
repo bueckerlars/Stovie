@@ -10,7 +10,7 @@
   import { Stack } from '$lib/components/ui/stack';
   import { Text } from '$lib/components/ui/typography';
   import { ErrorState, PageHeader } from '$lib/components/patterns';
-  import { STATUS } from './labels';
+  import { statusLabel } from './labels';
   import SourcePanel from './source-panel.svelte';
 
   const POLL_MS = 1500;
@@ -82,7 +82,8 @@
           <Button variant="ghost" onclick={discard} disabled={busy}>Verwerfen</Button>
         </Stack>
         <Text variant="sm" tone="muted">
-          Das Original bleibt erhalten, bis du den Import verwirfst.
+          {job.source_type === 'generate' ? 'Deine Vorgaben bleiben' : 'Das Original bleibt'} erhalten,
+          bis du den Import verwirfst.
         </Text>
         <SourcePanel {job} />
       {:else if job?.status === 'done' && job.recipe_id}
@@ -91,9 +92,9 @@
           <Link href={resolve('/recipes/[id]', { id: job.recipe_id })}>Zum Rezept</Link>
         </Text>
       {:else}
-        <Text role="status" tone="muted">{job ? STATUS[job.status] : 'Import wird geladen …'}</Text>
+        <Text role="status" tone="muted">{job ? statusLabel(job) : 'Import wird geladen …'}</Text>
         <Text variant="sm" tone="muted">
-          Du kannst die Seite verlassen; der Import läuft weiter und wartet unter „Offene Importe“.
+          Du kannst die Seite verlassen; das Rezept wartet dann unter „Offene Importe“.
         </Text>
       {/if}
     </Stack>

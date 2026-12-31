@@ -3,8 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '../../../test-utils/a11y';
 import { api, type PantryHit } from '$lib/api';
+import { capabilities } from '../capabilities.svelte';
+import { takePantry } from '../contracts';
 import CookFinder from './cook-finder.svelte';
 import { savePantry } from './pantry';
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+
+import { goto } from '$app/navigation';
 
 const hit = (title: string, have: number, missing: string[]): PantryHit => ({
   recipe: {
@@ -80,5 +86,19 @@ describe('CookFinder', () => {
     search.mockRejectedValue(new Error('offline'));
     render(CookFinder);
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('hands the ingredients over to the model, if there is one', async () => {
+    savePantry(undefined, ['Lauch']);
+    vi.spyOn(api.discovery, 'search').mockResolvedValue({ items: [], substitutes_id: null });
+    const { unmount } = render(CookFinder);
+    expect(screen.queryByRole('button', { name: /Mit KI/ })).toBeNull();
+    unmount();
+    capabilities.current = { 'ai.generate': true };
+    render(CookFinder);
+    await userEvent.setup().click(screen.getByRole('button', { name: /Mit KI/ }));
+    expect(goto).toHaveBeenCalledWith('/');
+    expect(takePantry()).toEqual(['Lauch']);
+    capabilities.current = {};
   });
 });

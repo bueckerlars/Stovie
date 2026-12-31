@@ -1,8 +1,14 @@
 import { render, screen } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '../../../test-utils/a11y';
-import { api, type ImportJobDetail, type ImportSource } from '$lib/api';
+import { api, type ImportJobDetail, type ImportSource, type RecipeInput } from '$lib/api';
 import SourcePanel from './source-panel.svelte';
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
+
+import { goto } from '$app/navigation';
 
 const source = (s: Partial<ImportSource>) =>
   ({ id: s.kind, mime: null, page_no: null, url: '', ...s }) as ImportSource;
@@ -39,5 +45,46 @@ describe('SourcePanel', () => {
   it('renders nothing without a job', () => {
     render(SourcePanel, {});
     expect(screen.queryByRole('heading')).toBeNull();
+  });
+
+  it('shows what a generated recipe was asked for and asks again', async () => {
+    const request = {
+      ingredients: ['Möhren', 'Reis'],
+      cuisine: 'indisch',
+      max_minutes: 30,
+      servings: 2,
+      diet: 'vegan' as const,
+      extra_items: 0,
+      avoid_titles: ['a', 'b', 'c', 'd', 'e']
+    };
+    const job = { id: 'j1', status: 'review', title: 'Curry', sources: [], request };
+    const edited = { title: 'Mein Curry' } as RecipeInput;
+    const refine = vi
+      .spyOn(api.importing, 'refine')
+      .mockResolvedValue({ id: 'j2' } as ImportJobDetail);
+    const generate = vi
+      .spyOn(api.importing, 'generate')
+      .mockResolvedValue({ id: 'j3' } as ImportJobDetail);
+    const user = userEvent.setup();
+    render(SourcePanel, { job: job as unknown as ImportJobDetail, draft: () => edited });
+    expect(screen.getByText('Möhren, Reis')).toBeInTheDocument();
+    expect(screen.getByText(/Küche: indisch · vegan · .* · nur Vorhandenes/)).toBeInTheDocument();
+    await expectNoA11yViolations(document.body);
+
+    await user.click(screen.getByRole('button', { name: 'Verfeinern' }));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(refine).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText('Was soll anders sein?'), 'schärfer{Enter}');
+    expect(refine).toHaveBeenCalledWith('j1', edited, 'schärfer');
+    await vi.waitFor(() =>
+      expect(goto).toHaveBeenCalledWith('/recipes/new?import=j2', { replaceState: true })
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Anderer Vorschlag' }));
+    expect(generate).toHaveBeenCalledWith({
+      ...request,
+      avoid_titles: ['b', 'c', 'd', 'e', 'Curry'],
+      replaces: 'j1'
+    });
   });
 });

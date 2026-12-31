@@ -7,7 +7,7 @@
   import { ResponsiveDialog } from '$lib/components/patterns';
   import { relativeTime } from '$lib/utils/time';
   import { openImportsDialog } from './import-state.svelte';
-  import { STATUS, jobLabel, newRecipeHref } from './labels';
+  import { jobLabel, newRecipeHref, statusLabel } from './labels';
 
   let jobs = $state<ImportJob[] | null>(null);
   let error = $state('');
@@ -57,7 +57,7 @@
           <Stack gap={0}>
             <Text class="font-semibold">{jobLabel(job)}</Text>
             <Text variant="sm" tone="muted">
-              {STATUS[job.status]} · {relativeTime(job.created_at)}
+              {statusLabel(job)} · {relativeTime(job.created_at)}
             </Text>
           </Stack>
           <Stack direction="row" gap={2}>

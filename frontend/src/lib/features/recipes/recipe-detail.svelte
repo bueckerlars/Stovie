@@ -439,7 +439,7 @@
 
       <Slot id="recipe.detail.tabs" props={{ recipe }} />
 
-      {#if recipe.note || recipe.source_url || recipe.source_text}
+      {#if recipe.note || recipe.source_url || recipe.source_text || recipe.origin === 'ai_generated'}
         <Card tone={recipe.note ? 'butter' : 'default'}>
           <CardSection>
             <Stack gap={3}>
@@ -461,6 +461,11 @@
                 <Text variant="sm">Quelle: {recipe.source_url}</Text>
               {/if}
               {#if recipe.source_text}<Text variant="sm">Quelle: {recipe.source_text}</Text>{/if}
+              {#if recipe.origin === 'ai_generated'}
+                <Text variant="sm" tone="muted">
+                  KI-generiert am {formatDateTime(recipe.created_at)}
+                </Text>
+              {/if}
             </Stack>
           </CardSection>
         </Card>

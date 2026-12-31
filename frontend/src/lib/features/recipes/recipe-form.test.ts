@@ -146,6 +146,20 @@ describe('RecipeForm link import', () => {
     expect(confirm.mock.calls[0][2]).toBe(false);
   });
 
+  it('says that a generated recipe is invented', () => {
+    const importJob = {
+      id: 'j1',
+      source_type: 'generate',
+      sources: [],
+      draft: { title: 'Curry', ingredients: [], steps: [], tags: [], origin: 'ai_generated' },
+      image_url: null,
+      duplicate_of: null
+    } as never;
+    render(RecipeForm, { mode: 'create', importJob });
+    expect(screen.getByText(/Die KI hat dieses Rezept erfunden/)).toBeInTheDocument();
+    expect(screen.queryByText(/Rezept erkannt/)).toBeNull();
+  });
+
   it('starts empty without an import', () => {
     render(RecipeForm, { mode: 'create' });
     expect(screen.getByLabelText('Titel')).toHaveValue('');

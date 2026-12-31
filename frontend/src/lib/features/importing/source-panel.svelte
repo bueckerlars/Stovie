@@ -1,17 +1,24 @@
 <script lang="ts">
-  import type { ImportJobDetail } from '$lib/api';
+  import type { ImportJobDetail, RecipeInput } from '$lib/api';
   import { Card, CardSection } from '$lib/components/ui/card';
   import { Stack } from '$lib/components/ui/stack';
   import { Heading } from '$lib/components/ui/typography';
+  import RequestPanel from './request-panel.svelte';
   import SourceList from './source-list.svelte';
 
-  /** Slot `recipe.form.aside`: the original beside the imported draft. */
-  type Props = { job?: ImportJobDetail | null };
+  /** Slot `recipe.form.aside`: the original beside the imported draft, or what was asked for. */
+  type Props = { job?: ImportJobDetail | null; draft?: () => RecipeInput };
 
-  let { job }: Props = $props();
+  let { job, draft }: Props = $props();
 </script>
 
-{#if job?.sources.length}
+{#if job?.request}
+  <Card>
+    <CardSection>
+      <Stack gap={3}><RequestPanel {job} request={job.request} {draft} /></Stack>
+    </CardSection>
+  </Card>
+{:else if job?.sources.length}
   <Card>
     <CardSection>
       <Stack gap={3}>

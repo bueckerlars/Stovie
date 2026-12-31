@@ -3,7 +3,19 @@ import { toApiError } from './errors';
 import type { RecipeInput } from './recipes';
 
 export type ImportStatus = 'queued' | 'extracting' | 'review' | 'done' | 'failed';
-export type ImportSourceType = 'url' | 'text' | 'image' | 'pdf';
+export type ImportSourceType = 'url' | 'text' | 'image' | 'pdf' | 'generate';
+
+export type GenerateRequest = {
+  ingredients: string[];
+  cuisine: string;
+  max_minutes: number | null;
+  servings: number | null;
+  diet: '' | 'vegetarisch' | 'vegan';
+  /** How many ingredients may be bought in addition. */
+  extra_items: number;
+  /** Proposals already seen, at most 5. */
+  avoid_titles: string[];
+};
 
 export type ImportJob = {
   id: string;
@@ -29,6 +41,8 @@ export type ImportSource = {
 
 export type ImportJobDetail = ImportJob & {
   sources: ImportSource[];
+  /** What a generated recipe was asked for. */
+  request: GenerateRequest | null;
   draft: RecipeInput | null;
   image_url: string | null;
   /** Id of the recipe that already has this source URL. */
@@ -46,6 +60,15 @@ export const importing = {
     else input.files.forEach((file, i) => form.append('files', file, `datei-${i + 1}`));
     return client.request<ImportJobDetail>('/imports', { method: 'POST', body: form });
   },
+  /** Queues a recipe for the model to invent; a job like an import. `replaces`: a draft it discards. */
+  generate: (body: GenerateRequest & { replaces?: string }) =>
+    client.request<ImportJobDetail>('/ai/generate', { method: 'POST', body }),
+  /** Changes a generated draft in a new job, which takes the place of `id`. */
+  refine: (id: string, draft: RecipeInput, wish: string) =>
+    client.request<ImportJobDetail>('/ai/refine', {
+      method: 'POST',
+      body: { import_job_id: id, draft, wish }
+    }),
   job: (id: string) => client.request<ImportJobDetail>(`/imports/${id}`),
   /** Own imports not saved yet, newest first. */
   openJobs: () => client.request<ImportJob[]>('/imports'),

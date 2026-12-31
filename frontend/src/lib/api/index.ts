@@ -48,6 +48,7 @@ export type {
   StepIngredients
 } from './recipes';
 export type {
+  GenerateRequest,
   ImportInput,
   ImportJob,
   ImportJobDetail,

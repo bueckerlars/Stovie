@@ -91,6 +91,7 @@
   // svelte-ignore state_referenced_locally
   const handedOver = mode === 'create' && importJob?.draft ? importJob : null;
   if (handedOver?.draft) values = valuesFromRecipe(handedOver.draft);
+  const generated = handedOver?.source_type === 'generate';
   const importHost = (() => {
     try {
       return new URL(handedOver?.draft?.source_url ?? '').host;
@@ -311,12 +312,17 @@
 
         {#if handedOver?.draft}
           <Alert tone="herb">
-            Rezept erkannt{importHost ? ` auf ${importHost}` : ''}. Titel, {handedOver.draft
-              .ingredients.length} Zutaten, {handedOver.draft.steps.length} Schritte{handedOver.image_url
-              ? ' und das Bild'
-              : ''} wurden übernommen. Bitte prüfen und speichern.
-            {#if ['import_text', 'import_image', 'import_pdf'].includes(handedOver.draft.origin ?? '')}Die
-              KI kann sich dabei irren; fehlende Portionen und Zeiten hat sie geschätzt.{/if}
+            {#if generated}
+              Die KI hat dieses Rezept erfunden, niemand hat es bisher gekocht. Bitte prüfe Mengen,
+              Zeiten und Garpunkte, bevor du es speicherst.
+            {:else}
+              Rezept erkannt{importHost ? ` auf ${importHost}` : ''}. Titel, {handedOver.draft
+                .ingredients.length} Zutaten, {handedOver.draft.steps.length} Schritte{handedOver.image_url
+                ? ' und das Bild'
+                : ''} wurden übernommen. Bitte prüfen und speichern.
+              {#if ['import_text', 'import_image', 'import_pdf'].includes(handedOver.draft.origin ?? '')}Die
+                KI kann sich dabei irren; fehlende Portionen und Zeiten hat sie geschätzt.{/if}
+            {/if}
           </Alert>
           {#if handedOver.duplicate_of}
             <Alert tone="butter">
@@ -344,7 +350,7 @@
             class="self-start lg:hidden"
             options={[
               { value: 'form', label: 'Rezept' },
-              { value: 'original', label: 'Original' }
+              { value: 'original', label: generated ? 'Vorgaben' : 'Original' }
             ]}
           />
         {/if}
@@ -355,7 +361,10 @@
         >
           {#if handedOver}
             <div class={`lg:sticky lg:top-4 ${view === 'original' ? '' : 'max-lg:hidden'}`}>
-              <Slot id="recipe.form.aside" props={{ job: handedOver }} />
+              <Slot
+                id="recipe.form.aside"
+                props={{ job: handedOver, draft: () => toInput(values) }}
+              />
             </div>
           {/if}
           <div class={`flex flex-col gap-6 ${view === 'form' ? '' : 'max-lg:hidden'}`}>

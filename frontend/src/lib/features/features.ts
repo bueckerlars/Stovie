@@ -4,6 +4,7 @@ import auth from './auth/manifest';
 import discovery from './discovery/manifest';
 import importing from './importing/manifest';
 import aiImporting from './importing/ai-manifest';
+import generating from './importing/generate-manifest';
 import imageImporting from './importing/image-manifest';
 import pdfImporting from './importing/pdf-manifest';
 import recipes from './recipes/manifest';
@@ -17,6 +18,7 @@ export const features: Feature[] = [
   auth,
   importing,
   aiImporting,
+  generating,
   imageImporting,
   pdfImporting,
   sharing
