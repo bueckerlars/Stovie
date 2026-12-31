@@ -141,6 +141,7 @@ class FakeTextExtractor:
         self.seen: list[str] = []
         self.found = True
         self.extra: list[IngredientInput] = []
+        self.requests = []
 
     def extract(self, text, user_id, known_tags):
         self.known_tags = known_tags
@@ -152,6 +153,10 @@ class FakeTextExtractor:
             tags=["süß", "frühstück"],
             ingredients=[IngredientInput(raw_text="200 g Mehl", group="Teig"), *self.extra],
         )
+
+    def generate(self, request, user_id, known_tags):
+        self.requests.append(request)
+        return self.extract("", user_id, known_tags)
 
     def extract_images(self, images, user_id, known_tags):
         self.images = images
@@ -387,3 +392,33 @@ def test_old_endpoints_are_deprecated_but_not_removed(env):
     assert paths["/api/v1/import/text"]["post"]["deprecated"] is True
     assert paths["/api/v1/import/images"]["post"]["deprecated"] is True
     assert "deprecated" not in paths["/api/v1/import/url"]["post"]
+
+
+def test_generate_and_refine(env, bob):
+    a, _ = env
+    spec = {"ingredients": ["Mehl", "Milch"], "diet": "vegan", "max_minutes": 20}
+    assert a.post("/ai/generate", spec).status_code == 404  # no model
+    fake = ai(env)
+    r = a.post("/ai/generate", spec)
+    assert r.status_code == 202, r.text
+    job = r.json()
+    assert job["source_type"] == "generate" and job["sources"] == []
+    j = until(a, job["id"], "review")
+    assert j["request"] == {
+        "ingredients": ["Mehl", "Milch"], "cuisine": "", "max_minutes": 20, "servings": None,
+        "diet": "vegan", "extra_items": 0, "avoid_titles": [],
+    }  # fmt: skip
+    wish = {"import_job_id": job["id"], "draft": j["draft"] | {"title": "Crêpes"}, "wish": "dünner"}
+    assert bob.post("/ai/refine", wish).status_code == 404
+    refined = a.post("/ai/refine", wish)
+    assert refined.status_code == 202, refined.text
+    j = until(a, refined.json()["id"], "review")
+    assert (fake.requests[-1].refine.title, fake.requests[-1].wish) == ("Crêpes", "dünner")
+    assert a.get(f"/imports/{job['id']}").status_code == 404
+    other = a.post("/ai/generate", spec | {"avoid_titles": ["Crêpes"], "replaces": j["id"]})
+    j = until(a, other.json()["id"], "review")
+    assert [x["id"] for x in a.get("/imports").json()] == [j["id"]]
+    rid = a.post(f"/imports/{j['id']}/confirm", {"draft": j["draft"]}).json()["id"]
+    assert a.get(f"/recipes/{rid}").json()["origin"] == "ai_generated"
+    for bad in ({"ingredients": []}, spec | {"diet": "keto"}, spec | {"extra_items": 3}, spec | {"x": 1}):
+        assert a.post("/ai/generate", bad).status_code == 422

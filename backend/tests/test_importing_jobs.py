@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
@@ -15,6 +16,7 @@ from stovie.modules.importing.application.jobs import AI_JOBS_PER_HOUR, ImportJo
 from stovie.modules.importing.application.ports import (
     ExtractionFailed,
     FetchedPage,
+    GenerateRequest,
     NoRecipeFound,
     NoVisionModel,
 )
@@ -28,7 +30,7 @@ from stovie.modules.importing.domain.job import (
     SourceType,
 )
 from stovie.modules.recipes import api as recipes_api
-from stovie.modules.recipes.api import IngredientInput, RecipeDraft
+from stovie.modules.recipes.api import IngredientInput, RecipeDraft, StepIngredients
 from stovie.platform.kernel.errors import ConflictError, NotFoundError, RateLimitedError, ValidationFailed
 from stovie.platform.kernel.events import EventBus
 from stovie.platform.kernel.ids import Uuid7Generator, uuid7
@@ -183,12 +185,17 @@ class Model:
         self.vision = True
         self.images: list[bytes] = []
         self.texts: list[str] = []
+        self.requests: list[GenerateRequest] = []
 
     def extract(self, text, user_id, known_tags):
         self.texts.append(text)
         if self.fail:
             raise self.fail
         return RecipeDraft(title="Suppe", ingredients=[IngredientInput(raw_text="1 l Wasser")])
+
+    def generate(self, request, user_id, known_tags):
+        self.requests.append(request)
+        return self.extract("", user_id, known_tags)
 
     def extract_images(self, images, user_id, known_tags):
         if not self.vision:
@@ -408,3 +415,82 @@ def test_a_job_is_confirmed_once(world, monkeypatch):
     assert len(saved) == 1 and repo.get(j.id).recipe_id == result.id
     with pytest.raises(ConflictError):
         jobs.confirm(j.id, draft, me)
+
+
+# Generated recipes (ADR-0027)
+
+REQUEST = GenerateRequest(["Möhren", "Reis"], cuisine="indisch", max_minutes=30, extra_items=2)
+
+
+def test_generated_recipe_from_request_to_saved(world):
+    jobs, repo, _, model, _, me = world
+    j = jobs.submit(Source(request=REQUEST), me)
+    assert j.source_type is SourceType.GENERATE and j.used_ai
+    assert jobs.run_next() and model.requests == [REQUEST]
+    view = jobs.get(j.id, me)
+    assert view.request == REQUEST and view.assets == [] and view.preview.draft.origin == "ai_generated"
+    result = jobs.confirm(j.id, view.preview.draft, me)
+    assert w_origin(result.id, me) == "ai_generated"
+    # The request is no original: it never shows up with the recipe.
+    (asset,) = repo.recipe_assets(result.id)
+    assert jobs.recipe_sources(result.id, me) == []
+    with pytest.raises(NotFoundError):
+        jobs.source(asset.id, me)
+
+
+def test_refine_takes_the_place_of_the_draft_and_survives_a_failure(world):
+    jobs, repo, _, model, _, me = world
+    old = jobs.submit(Source(request=REQUEST), me)
+    refined = RecipeDraft(
+        title="Curry",
+        ingredients=[IngredientInput("1,5 kg Möhren", Decimal("1.5"), None, "kg", "Möhren")],
+        steps=["Kochen."],
+        tags=["Reis"],
+        step_ingredients=[StepIngredients((0,), ()), None],
+    )
+
+    def change(r):
+        return replace(r, refine=refined, wish="schärfer")
+
+    with pytest.raises(ConflictError):  # not ready yet
+        jobs.replace(old.id, change, me)
+    jobs.run_next()
+    with pytest.raises(NotFoundError):
+        jobs.replace(old.id, change, Actor(uuid4(), Role.ADMIN))
+    model.fail = ExtractionFailed()
+    new = jobs.replace(old.id, change, me)
+    assert old.id not in repo.jobs and jobs.run_next()
+    assert jobs.get(new.id, me).job.status is JobStatus.FAILED
+    model.fail = None
+    jobs.retry(new.id, me)
+    jobs.run_next()
+    assert model.requests[-1] == replace(REQUEST, refine=refined, wish="schärfer")
+
+
+def test_only_generated_drafts_can_be_replaced(world):
+    jobs, _, _, _, _, me = world
+    j = jobs.submit(Source(text="Suppe"), me)
+    jobs.run_next()
+    with pytest.raises(NotFoundError):
+        jobs.replace(j.id, lambda r: r, me)
+
+
+def test_generations_share_the_limit_with_imports(world):
+    jobs, _, blobs, _, _, me = world
+    for _ in range(AI_JOBS_PER_HOUR - 1):
+        jobs.submit(Source(text="Suppe"), me)
+    jobs.submit(Source(request=REQUEST), me)
+    kept = len(blobs.data)
+    with pytest.raises(RateLimitedError):
+        jobs.submit(Source(request=REQUEST), me)
+    assert len(blobs.data) == kept
+
+
+def test_generation_limits(world):
+    jobs, _, _, _, _, me = world
+    long = RecipeDraft(title="x", steps=["x" * 5000] * 20)
+    with pytest.raises(ValidationFailed):
+        jobs.submit(Source(request=replace(REQUEST, refine=long)), me)
+    jobs._imports.model_extractor = None
+    with pytest.raises(NotFoundError):
+        jobs.submit(Source(request=REQUEST), me)

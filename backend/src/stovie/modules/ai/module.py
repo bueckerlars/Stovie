@@ -16,7 +16,7 @@ from stovie.modules.ai.adapters.outbound.capabilities import vision_entries
 from stovie.modules.ai.adapters.outbound.registry import check_specification
 from stovie.modules.ai.application.decisions import DecisionModel
 from stovie.modules.ai.application.ingredient_mapping import MapIngredients
-from stovie.modules.importing.api import ImportService, ModelExtractor
+from stovie.modules.importing.api import GenerateRequest, ImportService, ModelExtractor
 from stovie.modules.recipes.api import RecipeDraft
 from stovie.platform.health.model import HealthCheck
 from stovie.platform.kernel.container import Container
@@ -45,6 +45,9 @@ class LazyExtractor:
 
     def extract_images(self, images: list[bytes], user_id: UUID, known_tags: list[str]) -> RecipeDraft:
         return self.get().extract_images(images, user_id, known_tags)
+
+    def generate(self, request: GenerateRequest, user_id: UUID, known_tags: list[str]) -> RecipeDraft:
+        return self.get().generate(request, user_id, known_tags)
 
 
 class AiModule:
@@ -110,5 +113,6 @@ class AiModule:
         return {
             "ai.import_text": bool(spec),
             "ai.import_image": bool(vision_entries(spec, settings.ai.model_capabilities)),
+            "ai.generate": bool(spec),
             "ai.import_pdf": bool(spec),  # a text layer needs no vision; scans fail without it
         }

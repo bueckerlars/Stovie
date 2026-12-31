@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from types import TracebackType
 from typing import Protocol, Self
@@ -98,14 +98,32 @@ class RecipeExtractor(Protocol):
         """Raises NoRecipeFound."""
 
 
+@dataclass(frozen=True)
+class GenerateRequest:
+    """What the model should cook up. Everything in it is typed by the user."""
+
+    ingredients: list[str]
+    cuisine: str = ""
+    max_minutes: int | None = None
+    servings: int | None = None
+    diet: str = ""  # "", "vegetarisch" or "vegan"
+    extra_items: int = 0  # how many ingredients may be bought in addition
+    avoid_titles: list[str] = field(default_factory=list)  # proposals the user has already seen
+    refine: RecipeDraft | None = None  # change this recipe ...
+    wish: str = ""  # ... like this
+
+
 class ModelExtractor(Protocol):
-    """Extension point (ADR-0021): free text or images to draft, provided by the `ai` module."""
+    """Extension point (ADR-0021): text, images or a request to draft, provided by the `ai` module."""
 
     def extract(self, text: str, user_id: UUID, known_tags: list[str]) -> RecipeDraft:
         """`known_tags` are reused where they fit. Raises NoRecipeFound or ImportFailed."""
 
     def extract_images(self, images: list[bytes], user_id: UUID, known_tags: list[str]) -> RecipeDraft:
         """WebP pages of one recipe, in order. Raises like `extract`, or NoVisionModel."""
+
+    def generate(self, request: GenerateRequest, user_id: UUID, known_tags: list[str]) -> RecipeDraft:
+        """A new recipe, or `request.refine` changed. Raises like `extract`."""
 
 
 class PdfReader(Protocol):

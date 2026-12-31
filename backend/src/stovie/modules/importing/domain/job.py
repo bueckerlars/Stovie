@@ -39,6 +39,7 @@ class SourceType(StrEnum):
     TEXT = "text"
     IMAGE = "image"
     PDF = "pdf"
+    GENERATE = "generate"  # not an import: a recipe the model invents (ADR-0027)
 
 
 class AssetKind(StrEnum):
@@ -47,6 +48,7 @@ class AssetKind(StrEnum):
     IMAGE = "image"
     PDF = "pdf"
     PAGE = "page"  # a rendered PDF page
+    REQUEST = "request"  # what a generated recipe was asked for, as JSON; not an original to show
 
 
 @dataclass(frozen=True)

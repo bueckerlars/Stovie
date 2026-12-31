@@ -13,6 +13,7 @@ from stovie.modules.importing.application.ports import (
     MAX_TEXT_CHARS,
     Extracted,
     FetchedPage,
+    GenerateRequest,
     ImportFailed,
     ModelExtractor,
     NoRecipeFound,
@@ -28,6 +29,7 @@ from stovie.platform.kernel.errors import NotFoundError, ValidationFailed
 
 log = structlog.get_logger()
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
+_ORIGINS = ("import_text", "import_image", "import_pdf", "ai_generated")
 
 
 @dataclass(frozen=True)
@@ -88,6 +90,14 @@ class ImportService:
         )
         return ImportPreview(replace(draft, origin="import_image"), None, None, used_ai=True)
 
+    def preview_generated(self, request: GenerateRequest, actor: Actor) -> ImportPreview:
+        if not self.model_extractor:
+            raise NotFoundError()
+        draft = self._parsed(
+            self.model_extractor.generate(request, actor.id, recipes.tag_names(actor)), actor
+        )
+        return ImportPreview(replace(draft, origin="ai_generated"), None, None, used_ai=True)
+
     def _read_with_ai(self, page: FetchedPage, actor: Actor) -> RecipeDraft:
         assert self.model_extractor  # noqa: S101 - checked by the caller
         try:
@@ -113,9 +123,7 @@ class ImportService:
         return replace(draft, ingredients=lines[:200], tags=recipes.canonical_tags(list(draft.tags), actor))
 
     def save(self, draft: RecipeDraft, image_url: str | None, actor: Actor) -> SaveResult:
-        origin = (
-            draft.origin if draft.origin in ("import_text", "import_image", "import_pdf") else "import_url"
-        )
+        origin = draft.origin if draft.origin in _ORIGINS else "import_url"
         recipe_id = recipes.create_recipe(replace(draft, origin=origin), actor)
         if not image_url:
             return SaveResult(recipe_id)

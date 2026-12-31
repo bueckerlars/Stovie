@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter
 from sqlalchemy.orm import Session, sessionmaker
 
-from stovie.modules.importing.adapters.inbound.http import build_jobs_router, build_router
+from stovie.modules.importing.adapters.inbound.http import build_ai_router, build_jobs_router, build_router
 from stovie.modules.importing.adapters.outbound.extractor import SchemaOrgExtractor
 from stovie.modules.importing.adapters.outbound.fetcher import HttpxFetcher
 from stovie.modules.importing.adapters.outbound.pdf import PdfiumReader
@@ -45,7 +45,7 @@ class ImportingModule:
         self._jobs = jobs
 
     def routers(self) -> list[APIRouter]:
-        return [build_router(), build_jobs_router()]
+        return [build_router(), build_jobs_router(), build_ai_router()]
 
     def event_handlers(self) -> list[Subscription]:
         return []

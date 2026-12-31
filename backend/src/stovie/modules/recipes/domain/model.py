@@ -22,6 +22,7 @@ class Origin(StrEnum):
     IMPORT_TEXT = "import_text"
     IMPORT_IMAGE = "import_image"
     IMPORT_PDF = "import_pdf"
+    AI_GENERATED = "ai_generated"
 
 
 class Visibility(StrEnum):

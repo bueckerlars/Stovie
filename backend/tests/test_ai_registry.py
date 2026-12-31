@@ -113,6 +113,7 @@ def test_capabilities_follow_configuration(settings, spec):
     settings.ai = ai_settings(spec)
     build(settings)  # also proves the wiring accepts the module
     assert AiModule().capabilities(settings) == {
+        "ai.generate": bool(spec),
         "ai.import_text": bool(spec),
         "ai.import_image": "gpt-4o" in spec,
         "ai.import_pdf": bool(spec),

@@ -1,11 +1,13 @@
-"""HTTP adapter: import jobs under /imports; /import/url and /import/save; deprecated /import/text and
-/import/images, which wait for their job like the synchronous import of stage 1 did."""
+"""HTTP adapter: import jobs under /imports; /ai/generate and /ai/refine, which submit such a job;
+/import/url and /import/save; deprecated /import/text and /import/images, which wait for their job like
+the synchronous import of stage 1 did."""
 
 from __future__ import annotations
 
+from dataclasses import asdict, replace
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, Security, UploadFile
@@ -17,6 +19,7 @@ from stovie.modules.importing.application.jobs import ImportJobs, JobView, Sourc
 from stovie.modules.importing.application.ports import (
     MAX_IMPORT_IMAGES,
     MAX_TEXT_CHARS,
+    GenerateRequest,
     ImportFailed,
     NoRecipeFound,
 )
@@ -176,7 +179,7 @@ class SourceOut(BaseModel):
 
 class ImportJobOut(BaseModel):
     id: UUID
-    source_type: str  # url | text | image
+    source_type: str  # url | text | image | pdf | generate
     status: str  # queued | extracting | review | done | failed
     error: ErrorOut | None
     title: str | None  # of the draft, once in review
@@ -185,8 +188,29 @@ class ImportJobOut(BaseModel):
     updated_at: datetime
 
 
+class GenerateSpec(Req):
+    ingredients: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(min_length=1, max_length=40)
+    cuisine: str = Field("", max_length=40)
+    max_minutes: int | None = Field(None, ge=5, le=600)
+    servings: int | None = Field(None, ge=1, le=24)
+    diet: Literal["", "vegetarisch", "vegan"] = ""
+    extra_items: int = Field(0, ge=0, le=2)  # ingredients to buy in addition
+    avoid_titles: list[Annotated[str, Field(max_length=200)]] = Field(default_factory=list, max_length=5)
+
+
+class GenerateIn(GenerateSpec):
+    replaces: UUID | None = None  # a generated draft in review, discarded for the new one
+
+
+class RefineIn(Req):
+    import_job_id: UUID  # the generated draft in review, discarded for the new one
+    draft: DraftDto  # as edited in the form
+    wish: str = Field(min_length=1, max_length=200)
+
+
 class ImportJobDetailOut(ImportJobOut):
     sources: list[SourceOut]
+    request: GenerateSpec | None  # what a generated recipe was asked for
     draft: DraftDto | None  # in review
     image_url: str | None
     duplicate_of: UUID | None
@@ -217,6 +241,11 @@ def _detail(v: JobView) -> ImportJobDetailOut:
     return ImportJobDetailOut(
         **_job(v.job).model_dump(),
         sources=[_source(a) for a in v.assets],
+        request=GenerateSpec.model_validate(
+            {k: x for k, x in asdict(v.request).items() if k in GenerateSpec.model_fields}
+        )
+        if v.request
+        else None,
         draft=DraftDto.of(p.draft) if p else None,
         image_url=p.image_url if p else None,
         duplicate_of=p.duplicate_of if p else None,
@@ -340,5 +369,29 @@ def build_jobs_router() -> APIRouter:
     def discard(job_id: UUID, actor: CurrentActor, jobs: Jobs) -> Response:
         jobs.discard(job_id, actor)
         return Response(status_code=204)
+
+    return router
+
+
+def build_ai_router() -> APIRouter:
+    router = APIRouter(prefix="/ai", tags=["ai"])
+
+    @router.post("/generate", status_code=202)
+    def generate(body: GenerateIn, actor: CurrentActor, jobs: Jobs) -> ImportJobDetailOut:
+        """A new recipe from ingredients and constraints. Answers with a job: poll GET /imports/{id}, save
+        with its confirm. 404 without a model."""
+        request = GenerateRequest(**body.model_dump(exclude={"replaces"}))
+        if body.replaces:
+            job = jobs.replace(body.replaces, lambda _: request, actor)
+        else:
+            job = jobs.submit(Source(request=request), actor)
+        return _detail(jobs.get(job.id, actor))
+
+    @router.post("/refine", status_code=202)
+    def refine(body: RefineIn, actor: CurrentActor, jobs: Jobs) -> ImportJobDetailOut:
+        """Changes a generated draft as wished, in a new job."""
+        draft = body.draft.to_draft()
+        job = jobs.replace(body.import_job_id, lambda r: replace(r, refine=draft, wish=body.wish), actor)
+        return _detail(jobs.get(job.id, actor))
 
     return router

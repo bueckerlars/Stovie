@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import asdict, dataclass, replace
 from datetime import timedelta
 from decimal import Decimal
@@ -17,6 +18,7 @@ from stovie.modules.identity.api import Actor, Role
 from stovie.modules.importing.application.ports import (
     MAX_TEXT_CHARS,
     MIN_PDF_TEXT,
+    GenerateRequest,
     ImportFailed,
     ImportingUow,
     NoVisionModel,
@@ -57,9 +59,11 @@ _ORIGIN = {
     SourceType.TEXT: "import_text",
     SourceType.IMAGE: "import_image",
     SourceType.PDF: "import_pdf",
+    SourceType.GENERATE: "ai_generated",
 }
 _UNEXPECTED = JobError("import_failed", "Der Import ist fehlgeschlagen. Bitte versuche es erneut.")
 _CRASHED = JobError("import_crashed", "Der Import wurde zweimal abgebrochen. Bitte prüfe die Datei.")
+MAX_REQUEST_BYTES = 60_000  # bounds what a recipe to refine can cost
 MAX_ATTEMPTS = 2  # a source that crashes the worker must not loop
 
 
@@ -70,6 +74,7 @@ class Source:
     url: str | None = None
     text: str | None = None
     files: Sequence[bytes] = ()
+    request: GenerateRequest | None = None
 
 
 @dataclass(frozen=True)
@@ -77,15 +82,21 @@ class JobView:
     job: ImportJob
     assets: list[SourceAsset]
     preview: ImportPreview | None  # in review
+    request: GenerateRequest | None = None  # of a generated recipe
+
+
+def _json(value: RecipeDraft | GenerateRequest) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(json.dumps(asdict(value), default=str))  # Decimal as text
+    return data
 
 
 def _encode(p: ImportPreview) -> dict[str, Any]:
-    draft: dict[str, Any] = json.loads(json.dumps(asdict(p.draft), default=str))  # Decimal as text
+    draft = _json(p.draft)
     return {"draft": draft, "image_url": p.image_url, "duplicate_of": p.duplicate_of and str(p.duplicate_of)}
 
 
-def _decode(data: dict[str, Any]) -> ImportPreview:
-    d = dict(data["draft"])
+def _draft(data: dict[str, Any]) -> RecipeDraft:
+    d = dict(data)
 
     def dec(x: str | None) -> Decimal | None:
         return None if x is None else Decimal(x)
@@ -98,8 +109,12 @@ def _decode(data: dict[str, Any]) -> ImportPreview:
         None if s is None else StepIngredients(tuple(s["lines"]), tuple(s["groups"]))
         for s in d["step_ingredients"]
     ]
+    return RecipeDraft(**d)
+
+
+def _decode(data: dict[str, Any]) -> ImportPreview:
     duplicate = data["duplicate_of"]
-    return ImportPreview(RecipeDraft(**d), data["image_url"], UUID(duplicate) if duplicate else None)
+    return ImportPreview(_draft(data["draft"]), data["image_url"], UUID(duplicate) if duplicate else None)
 
 
 class ImportJobs:
@@ -130,6 +145,12 @@ class ImportJobs:
             if not text or len(text) > MAX_TEXT_CHARS:
                 raise ValidationFailed(f"Bitte 1 bis {MAX_TEXT_CHARS} Zeichen Text einfügen.")
             assets.append(self._file(job_id, AssetKind.TEXT, text.encode(), "text/plain"))
+        elif source.request is not None:
+            kind = SourceType.GENERATE
+            data = json.dumps(_json(source.request), ensure_ascii=False).encode()
+            if len(data) > MAX_REQUEST_BYTES:
+                raise ValidationFailed("Das Rezept ist zu lang für die KI.")
+            assets.append(self._file(job_id, AssetKind.REQUEST, data, "application/json"))
         elif source.files and source.files[0].startswith(b"%PDF-"):
             kind = SourceType.PDF
             if len(source.files) != 1:
@@ -169,7 +190,7 @@ class ImportJobs:
     def _check_rate(self, uow: ImportingUow, actor: Actor) -> None:
         since = self._clock.now() - timedelta(hours=1)
         if uow.jobs.count_ai_since(actor.id, since) >= AI_JOBS_PER_HOUR:
-            raise RateLimitedError("Zu viele KI-Importe. Bitte versuche es später erneut.")
+            raise RateLimitedError("Zu viele KI-Anfragen. Bitte versuche es später erneut.")
 
     def _delete_blobs(self, assets: Sequence[SourceAsset]) -> None:
         for a in assets:
@@ -224,10 +245,36 @@ class ImportJobs:
             return self._imports.preview(url, actor, ai_fallback=True)
         if job.source_type is SourceType.PDF:
             return self._read_pdf(job, assets, actor)
+        if job.source_type is SourceType.GENERATE:
+            request = self._request(assets)
+            if request is None:
+                raise ImportFailed("Die Vorgaben zu diesem Rezept fehlen.")
+            return self._imports.preview_generated(request, actor)
         files = [self._blobs.get(a.blob_path) for a in assets if a.blob_path]
         if job.source_type is SourceType.TEXT:
             return self._imports.preview_text(files[0].decode(), actor)
         return self._imports.preview_images(files, actor)
+
+    def _request(self, assets: Sequence[SourceAsset]) -> GenerateRequest | None:
+        blob = next((a.blob_path for a in assets if a.kind is AssetKind.REQUEST), None)
+        if blob is None:
+            return None
+        data = json.loads(self._blobs.get(blob))
+        return GenerateRequest(**data | {"refine": _draft(data["refine"]) if data["refine"] else None})
+
+    def replace(
+        self, old_id: UUID, change: Callable[[GenerateRequest], GenerateRequest], actor: Actor
+    ) -> ImportJob:
+        """Asks again with a changed request; the new job takes the place of the generated draft."""
+        old = self.get(old_id, actor)
+        if old.request is None:
+            raise NotFoundError()
+        if old.job.status is not JobStatus.REVIEW:
+            raise ConflictError("Dieser Vorschlag wartet nicht auf die Prüfung.")
+        job = self.submit(Source(request=change(old.request)), actor)
+        with suppress(ConflictError, NotFoundError):  # saved or discarded meanwhile: it stays so
+            self.discard(old_id, actor)
+        return job
 
     def _read_pdf(self, job: ImportJob, assets: list[SourceAsset], actor: Actor) -> ImportPreview:
         """Text layer to the text model; a scan (too little text) goes as page images to a vision model."""
@@ -263,7 +310,8 @@ class ImportJobs:
             job = self._own(uow, job_id, actor)
             assets = uow.jobs.assets(job_id)
         preview = _decode(job.draft_json) if job.draft_json and job.status is JobStatus.REVIEW else None
-        return JobView(job, assets, preview)
+        shown = [a for a in assets if a.kind is not AssetKind.REQUEST]
+        return JobView(job, shown, preview, self._request(assets))
 
     def list_open(self, actor: Actor) -> list[ImportJob]:
         with self._uow() as uow:
@@ -329,7 +377,9 @@ class ImportJobs:
         with self._uow() as uow:
             asset = uow.jobs.get_asset(asset_id)
             job = uow.jobs.get(asset.import_job_id) if asset else None
-        if asset is None or job is None or not asset.blob_path or not self._may_see(job, asset, actor):
+        if asset is None or asset.kind is AssetKind.REQUEST:
+            raise NotFoundError()
+        if job is None or not asset.blob_path or not self._may_see(job, asset, actor):
             raise NotFoundError()
         try:
             return asset, self._blobs.get(asset.blob_path)
@@ -345,7 +395,8 @@ class ImportJobs:
         if not recipes.can_read(recipe_id, actor):
             raise NotFoundError()
         with self._uow() as uow:
-            return uow.jobs.recipe_assets(recipe_id)
+            found = uow.jobs.recipe_assets(recipe_id)
+        return [a for a in found if a.kind is not AssetKind.REQUEST]
 
     def discard(self, job_id: UUID, actor: Actor) -> None:
         """Deletes the job and its sources. Not while it runs, and not once saved as a recipe."""
