@@ -199,11 +199,11 @@ class GenerateSpec(Req):
 
 
 class GenerateIn(GenerateSpec):
-    replaces: UUID | None = None  # a generated draft in review, discarded once the new one is ready
+    replaces: UUID | None = None  # a generated draft in review, hidden once the new one is ready
 
 
 class RefineIn(Req):
-    import_job_id: UUID  # the generated draft in review, discarded once the new one is ready
+    import_job_id: UUID  # the generated draft in review, hidden once the new one is ready
     draft: DraftDto  # as edited in the form
     wish: str = Field(min_length=1, max_length=200)
 
@@ -211,7 +211,7 @@ class RefineIn(Req):
 class ImportJobDetailOut(ImportJobOut):
     sources: list[SourceOut]
     request: GenerateSpec | None  # what a generated recipe was asked for
-    replaces: UUID | None  # the draft that stays until this one is ready
+    replaces: UUID | None  # the draft this one takes the place of
     draft: DraftDto | None  # in review
     image_url: str | None
     duplicate_of: UUID | None

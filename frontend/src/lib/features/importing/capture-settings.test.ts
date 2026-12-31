@@ -47,4 +47,28 @@ describe('CaptureSettings', () => {
     expect(revoke).toHaveBeenCalledWith('t1');
     await vi.waitFor(() => expect(screen.queryByText(/Altes iPhone ·/)).toBeNull());
   });
+
+  it('keeps the new token on screen when an old one is revoked', async () => {
+    const old = { id: 't1', name: 'Alt', scopes: ['imports:create'], last_used_at: null };
+    vi.spyOn(api.tokens, 'list').mockResolvedValue({
+      items: [old as unknown as ApiToken],
+      allowed_scopes: [],
+      endpoint: ''
+    });
+    vi.spyOn(api.tokens, 'revoke').mockResolvedValue(undefined);
+    vi.spyOn(api.tokens, 'create').mockResolvedValue({
+      ...old,
+      id: 't2',
+      name: 'Neu',
+      token: 'stv_new'
+    } as unknown as ApiToken & { token: string });
+    render(CaptureSettings);
+    await userEvent.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Import-Token Alt widerrufen' })
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Widerrufen' }));
+    await vi.waitFor(() => expect(screen.queryByText(/Alt ·/)).toBeNull());
+    expect(screen.getByLabelText('Token für den Kurzbefehl')).toHaveValue('stv_new');
+  });
 });

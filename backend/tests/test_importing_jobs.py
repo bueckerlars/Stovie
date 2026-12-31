@@ -496,8 +496,13 @@ def test_refine_takes_the_place_of_the_draft_and_survives_a_failure(world):
     model.fail = None
     jobs.retry(new.id, me)
     jobs.run_next()
-    assert old.id not in repo.jobs and jobs.get(new.id, me).preview
-    assert len(repo.assets_) == len(blobs.data) == 1
+    assert jobs.get(old.id, me).preview  # may be open in a form
+    assert [j.id for j in jobs.list_open(me)] == [new.id]
+    last = jobs.replace(new.id, change, me)
+    assert {j.id for j in jobs.list_open(me)} == {last.id, new.id}
+    jobs.run_next()
+    jobs.confirm(last.id, jobs.get(last.id, me).preview.draft, me)
+    assert list(repo.jobs) == [last.id] and len(repo.assets_) == len(blobs.data) == 1
     assert model.requests[-1] == replace(REQUEST, refine=refined, wish="schärfer")
 
 
@@ -605,3 +610,26 @@ def test_a_refused_source_leaves_no_file(world, monkeypatch):
     with pytest.raises(NotFoundError):
         jobs.submit(Source(text="Suppe"), me)
     assert blobs.data == {} and len(calls) == 2
+
+
+@pytest.mark.parametrize("failed", [True, False])
+def test_discarding_takes_the_replaced_draft_along_unless_the_model_failed(world, failed):
+    jobs, repo, blobs, model, _, me = world
+    old = jobs.submit(Source(request=REQUEST), me)
+    jobs.run_next()
+    model.fail = ExtractionFailed() if failed else None
+    new = jobs.replace(old.id, lambda r: r, me)
+    jobs.run_next()
+    jobs.discard(new.id, me)
+    assert list(repo.jobs) == ([old.id] if failed else []) and len(blobs.data) == int(failed)
+
+
+def test_a_retry_starts_counting_crashes_again(world):
+    jobs, repo, _, model, _, me = world
+    model.fail = ExtractionFailed()
+    j = jobs.submit(Source(text="Suppe"), me)
+    jobs.run_next()
+    jobs.retry(j.id, me)
+    repo.claim_next(T0)  # and the worker dies
+    jobs.recover()
+    assert jobs.get(j.id, me).job.status is JobStatus.QUEUED

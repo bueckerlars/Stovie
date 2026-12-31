@@ -23,6 +23,7 @@
   let days = $state('365');
   /** The raw token is only returned on creation. */
   let secret = $state('');
+  let secretOf = $state('');
 
   const create = formAction(async () => {
     const { token, ...created } = await api.tokens.create({
@@ -31,6 +32,7 @@
       expires_in_days: days === 'never' ? null : Number(days)
     });
     secret = token;
+    secretOf = created.id;
     tokens = [created, ...tokens];
   });
 
@@ -56,7 +58,7 @@
     try {
       await api.tokens.revoke(id);
       tokens = tokens.filter((t) => t.id !== id);
-      secret = '';
+      if (id === secretOf) secret = '';
     } catch (e) {
       tokenError = errorMessage(e);
     }

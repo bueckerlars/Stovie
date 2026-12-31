@@ -184,13 +184,25 @@ describe('RecipeForm with an import', () => {
     const confirm = vi.spyOn(api.importing, 'confirm').mockResolvedValue({ id: 'r1' });
     vi.spyOn(api.recipes, 'setVisibility').mockRejectedValue(new Error('offline'));
     const user = userEvent.setup();
-    render(RecipeForm, { mode: 'create', importJob: importJob() });
+    const { unmount } = render(RecipeForm, { mode: 'create', importJob: importJob() });
     await user.click(screen.getByRole('radio', { name: /Öffentlich/ }));
     await user.click(save());
     await vi.waitFor(() =>
       expect(goto).toHaveBeenCalledWith(expect.stringMatching(/recipes\/.*\/edit/))
     );
     expect(confirm).toHaveBeenCalledTimes(1);
+    unmount();
+    vi.spyOn(api.recipes, 'get').mockResolvedValue({
+      title: 'Curry',
+      is_owner: true,
+      visibility: 'private',
+      ingredients: [],
+      steps: [],
+      tags: [],
+      images: []
+    } as never);
+    render(RecipeForm, { mode: 'edit', id: 'r1' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('gespeichert, aber noch privat');
   });
 
   it('shows the form again when saving finds a problem', async () => {
@@ -212,6 +224,7 @@ describe('RecipeForm with an import', () => {
       visibility: 'public' as const
     });
     carryDraft(draft(true));
+    expect(takeCarried('j9')).toBeNull(); // another import opened meanwhile
     const old = render(RecipeForm, { mode: 'create', importJob: importJob() });
     expect(screen.getByLabelText('Titel')).toHaveValue('Mein Curry');
     old.unmount();

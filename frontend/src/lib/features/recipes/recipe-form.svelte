@@ -1,3 +1,8 @@
+<script module lang="ts">
+  /** Why the editor opened right after a new recipe was saved. Shown there once. */
+  let notice = '';
+</script>
+
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -48,7 +53,8 @@
   let loadError = $state('');
   /** Problems by element id of the offending control. */
   let problems = $state<Record<string, string>>({});
-  let error = $state('');
+  // svelte-ignore state_referenced_locally
+  let error = $state(mode === 'edit' ? takeNotice() : '');
   let saving = $state(false);
   let changeSummary = $state('');
   let visibility = $state<Visibility>('private');
@@ -211,14 +217,15 @@
         try {
           await api.recipes.setVisibility(created.id, visibility);
         } catch (e) {
-          followUpError = errorMessage(e); // the import is saved: a second confirm would only fail
+          // The import is saved: a second confirm would only fail.
+          followUpError = `Das Rezept ist gespeichert, aber noch privat. ${errorMessage(e)}`;
         }
       }
       for (const image of pending) {
         try {
           await api.recipes.addImage(created.id, image.blob);
         } catch (e) {
-          followUpError = errorMessage(e);
+          followUpError ||= `Das Rezept ist gespeichert, aber nicht alle Bilder. ${errorMessage(e)}`;
         }
       }
       if (filledSteps(values.steps).some((s) => s.image)) {
@@ -227,11 +234,12 @@
           const step_images = await uploadStepImages(created.id);
           await api.recipes.update(created.id, { steps: input.steps, step_images });
         } catch (e) {
-          followUpError = errorMessage(e);
+          followUpError ||= `Das Rezept ist gespeichert, aber nicht alle Bilder. ${errorMessage(e)}`;
         }
       }
       // A failed follow-up must not lose the recipe: continue in the editor where it can be retried.
       if (followUpError) {
+        notice = followUpError;
         await goto(resolve('/recipes/[id]/edit', { id: created.id }));
       } else {
         await goto(resolve('/recipes/[id]', { id: created.id }));
@@ -243,6 +251,12 @@
     } finally {
       saving = false;
     }
+  }
+
+  function takeNotice() {
+    const text = notice;
+    notice = '';
+    return text;
   }
 
   const titleRequired = new ApiError(422, { code: 'title_required' });

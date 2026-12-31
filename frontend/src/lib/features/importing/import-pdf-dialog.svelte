@@ -28,9 +28,10 @@
     const dropped = pdfImportDialog.files[0];
     if (!pdfImportDialog.open || !dropped) return;
     untrack(() => {
+      pdfImportDialog.files = [];
+      if (loading) return; // another file is being sent
       error = '';
       file = dropped;
-      pdfImportDialog.files = [];
     });
   });
   // The state is module wide: never carry an open dialog over to the next page.

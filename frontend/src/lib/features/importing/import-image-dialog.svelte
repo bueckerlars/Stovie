@@ -34,7 +34,7 @@
     const more = imageImportDialog.files;
     if (!imageImportDialog.open || !more.length) return;
     untrack(() => {
-      add(more);
+      if (!loading) add(more); // while sending it would be listed, but not imported
       imageImportDialog.files = [];
     });
   });

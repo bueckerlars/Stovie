@@ -28,6 +28,7 @@
   let error = $state('');
   /** The raw token is only returned on creation. */
   let secret = $state('');
+  let secretOf = $state('');
 
   let open = $state(false);
   /** The token being edited; null while creating. */
@@ -71,6 +72,7 @@
       });
       items = [created, ...items];
       secret = token;
+      secretOf = created.id;
     }
     open = false;
   });
@@ -82,7 +84,7 @@
     try {
       await api.tokens.revoke(id);
       items = items.filter((t) => t.id !== id);
-      secret = '';
+      if (id === secretOf) secret = '';
     } catch (e) {
       error = errorMessage(e);
     }

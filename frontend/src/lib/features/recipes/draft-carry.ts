@@ -21,7 +21,8 @@ export const carryDraft = (draft: CarriedDraft) => {
 
 /** Once, for the new job or, if that failed, for the old one again. */
 export function takeCarried(id: string): CarriedDraft | null {
+  if (carried?.from !== id && carried?.to !== id) return null; // another import, opened meanwhile
   const draft = carried;
   carried = null;
-  return draft && (draft.from === id || draft.to === id) ? draft : null;
+  return draft;
 }

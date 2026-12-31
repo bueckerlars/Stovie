@@ -222,15 +222,9 @@ class ImportJobs:
             job.fail(_UNEXPECTED, self._clock.now())
         finally:
             structlog.contextvars.unbind_contextvars("import_job_id")
-        replaced: list[SourceAsset] = []
         with self._uow() as uow:
             uow.jobs.update(job)
-            old = uow.jobs.get(job.replaces) if job.replaces and job.status is JobStatus.REVIEW else None
-            if old and old.created_by == job.created_by and old.discardable:
-                replaced = uow.jobs.assets(old.id)
-                uow.jobs.delete(old.id)
             uow.commit()
-        self._delete_blobs(replaced)
         return True
 
     def recover(self) -> None:
@@ -282,8 +276,8 @@ class ImportJobs:
     def replace(
         self, old_id: UUID, change: Callable[[GenerateRequest], GenerateRequest], actor: Actor
     ) -> ImportJob:
-        """Asks again with a changed request. The draft goes once the new one is ready, not before: the model
-        may fail."""
+        """Asks again with a changed request. The draft is hidden once the new one is ready and goes with
+        it: the model may fail, and the draft may still be open in a form."""
         old = self.get(old_id, actor)
         if old.request is None:
             raise NotFoundError()
@@ -329,8 +323,22 @@ class ImportJobs:
         return JobView(job, shown, preview, self._request(assets))
 
     def list_open(self, actor: Actor) -> list[ImportJob]:
+        """Without drafts another one has taken the place of."""
         with self._uow() as uow:
-            return uow.jobs.open_jobs(actor.id)
+            jobs = uow.jobs.open_jobs(actor.id)
+        replaced = {j.replaces for j in jobs if j.status is JobStatus.REVIEW}
+        return [j for j in jobs if j.id not in replaced]
+
+    def _delete_replaced(self, uow: ImportingUow, job: ImportJob) -> list[SourceAsset]:
+        """Deletes the drafts before `job`. Returns their files, to delete after the commit."""
+        assets: list[SourceAsset] = []
+        while job.replaces and (old := uow.jobs.get(job.replaces)):
+            if old.created_by != job.created_by or not old.discardable:
+                break
+            assets += uow.jobs.assets(old.id)
+            uow.jobs.delete(old.id)
+            job = old
+        return assets
 
     def confirm(
         self, job_id: UUID, draft: RecipeDraft, actor: Actor, *, keep_image: bool = True
@@ -357,7 +365,9 @@ class ImportJobs:
             job.status, job.recipe_id, job.updated_at = JobStatus.DONE, result.id, self._clock.now()
             uow.jobs.update(job)
             uow.jobs.link_assets(job_id, result.id)
+            replaced = self._delete_replaced(uow, job)
             uow.commit()
+        self._delete_blobs(replaced)
         return result
 
     def retry(self, job_id: UUID, actor: Actor) -> ImportJob:
@@ -368,6 +378,7 @@ class ImportJobs:
             if job.source_type is not SourceType.URL:  # a link counts in the worker, if it needs the model
                 self._use_ai(uow, actor)
             job.requeue(self._clock.now())
+            job.attempts = 0  # they count crashes, not answers the user did not get
             uow.jobs.update(job)
             uow.commit()
         return job
@@ -420,6 +431,8 @@ class ImportJobs:
             if not job.discardable:
                 raise ConflictError("Dieser Import kann gerade nicht verworfen werden.")
             assets = uow.jobs.assets(job_id)
+            if job.status is JobStatus.REVIEW:  # one that failed leaves the draft before it
+                assets += self._delete_replaced(uow, job)
             uow.jobs.delete(job_id)
             uow.commit()
         self._delete_blobs(assets)

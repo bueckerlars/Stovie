@@ -414,7 +414,7 @@ def test_generate_and_refine(env, bob):
     assert refined.status_code == 202, refined.text
     j = until(a, refined.json()["id"], "review")
     assert (fake.requests[-1].refine.title, fake.requests[-1].wish) == ("Crêpes", "dünner")
-    assert a.get(f"/imports/{job['id']}").status_code == 404
+    assert [x["id"] for x in a.get("/imports").json()] == [j["id"]]
     other = a.post("/ai/generate", spec | {"avoid_titles": ["Crêpes"], "replaces": j["id"]})
     j = until(a, other.json()["id"], "review")
     assert [x["id"] for x in a.get("/imports").json()] == [j["id"]]

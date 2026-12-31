@@ -65,4 +65,17 @@ describe('ImportImageDialog', () => {
     expect(screen.getByText('Seite 1: 1.png')).toBeInTheDocument();
     expect(imageImportDialog.files).toEqual([]);
   });
+
+  it('does not list a page pasted while the others are being sent', async () => {
+    vi.spyOn(api.importing, 'submit').mockReturnValue(new Promise(() => {}));
+    imageImportDialog.open = false;
+    render(ImportImageDialog);
+    imageImportDialog.files = [new File(['x'], '1.png', { type: 'image/png' })];
+    imageImportDialog.open = true;
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Laden' }));
+    expect(await screen.findByRole('button', { name: 'Wird gesendet …' })).toBeDisabled();
+    imageImportDialog.files = [new File(['x'], '2.png', { type: 'image/png' })];
+    await vi.waitFor(() => expect(imageImportDialog.files).toEqual([]));
+    expect(screen.queryByText(/2\.png/)).toBeNull();
+  });
 });
