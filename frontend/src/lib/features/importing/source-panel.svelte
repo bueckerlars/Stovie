@@ -7,15 +7,19 @@
   import SourceList from './source-list.svelte';
 
   /** Slot `recipe.form.aside`: the original beside the imported draft, or what was asked for. */
-  type Props = { job?: ImportJobDetail | null; draft?: () => RecipeInput };
+  type Props = {
+    job?: ImportJobDetail | null;
+    draft?: () => RecipeInput;
+    onreplace?: (id: string, refined: boolean) => void;
+  };
 
-  let { job, draft }: Props = $props();
+  let { job, draft, onreplace }: Props = $props();
 </script>
 
 {#if job?.request}
   <Card>
     <CardSection>
-      <Stack gap={3}><RequestPanel {job} request={job.request} {draft} /></Stack>
+      <Stack gap={3}><RequestPanel {job} request={job.request} {draft} {onreplace} /></Stack>
     </CardSection>
   </Card>
 {:else if job?.sources.length}

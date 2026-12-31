@@ -613,7 +613,7 @@ LOGFIRE_TOKEN=...
 
 **Auflösung eines Spec-Eintrags**
 1. Format `provider/model` (auch `provider:model` im Pydantic-AI-Stil) → Provider explizit
-2. Nur Modellname → Provider per Präfix-Regel: `gemini-*` → google, `gpt-*`/`o*` → openai, `claude-*` → anthropic, `mistral-*` → mistral … Ist der Name nicht eindeutig, gibt es einen Startfehler mit dem Hinweis auf `provider/model`
+2. Nur Modellname → Provider per Präfix-Regel: `gemini-*` → google, `gpt-*`/`o*` → openai, `claude-*` → anthropic, `deepseek-*` → deepseek. Ist der Name nicht eindeutig, gibt es einen Startfehler mit dem Hinweis auf `provider/model`
 3. Provider → Pydantic-AI-Model- und Provider-Klasse, Key aus `PROVIDER_API_KEY__<PROVIDER>`, optional Base-URL
 4. Mehrere Einträge → Pydantic AI `FallbackModel` in der angegebenen Reihenfolge
 

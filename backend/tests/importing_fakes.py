@@ -13,6 +13,7 @@ class FakeJobRepo:
     def __init__(self) -> None:
         self.jobs: dict[UUID, ImportJob] = {}
         self.assets_: dict[UUID, SourceAsset] = {}
+        self.ai_uses: list[tuple[UUID, datetime]] = []
 
     def add(self, job: ImportJob) -> None:
         self.jobs[job.id] = replace(job)
@@ -57,9 +58,10 @@ class FakeJobRepo:
         return sorted(mine, key=lambda j: (j.created_at, j.id), reverse=True)
 
     def count_ai_since(self, user_id: UUID, since: datetime) -> int:
-        return sum(
-            1 for j in self.jobs.values() if j.created_by == user_id and j.used_ai and j.created_at > since
-        )
+        return sum(1 for user, at in self.ai_uses if user == user_id and at > since)
+
+    def record_ai_use(self, user_id: UUID, now: datetime, forget_before: datetime) -> None:
+        self.ai_uses = [(u, at) for u, at in self.ai_uses if at >= forget_before] + [(user_id, now)]
 
     def add_asset(self, asset: SourceAsset) -> None:
         self.assets_[asset.id] = asset

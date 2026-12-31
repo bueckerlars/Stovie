@@ -87,4 +87,16 @@ describe('SourcePanel', () => {
       replaces: 'j1'
     });
   });
+
+  it('downloads a PDF without leaving the page', async () => {
+    const blob = vi.spyOn(api.importing, 'sourceBlob').mockRejectedValue(new Error('offline'));
+    const job = { sources: [source({ kind: 'pdf', url: '/api/v1/imports/sources/p' })] };
+    render(SourcePanel, { job: job as ImportJobDetail });
+    const link = screen.getByRole('link', { name: 'PDF herunterladen' });
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(blob).toHaveBeenCalledWith('/api/v1/imports/sources/p');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
 });

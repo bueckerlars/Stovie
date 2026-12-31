@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { errorMessage, type ImportInput } from '$lib/api';
+  import { api, errorMessage, type ImportInput } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
   import { Container } from '$lib/components/ui/container';
@@ -13,7 +13,7 @@
   import { downscale } from '$lib/utils/image-resize';
   import { capabilities } from '../capabilities.svelte';
   import { MAX_SHARED_FILES, readShared, toSubmission } from './share-payload';
-  import { startImport } from './start-import';
+  import { openJob } from './start-import';
 
   /** `?share=1`: the service worker kept a share in the Cache API; else the bookmarklet's `?url=`. */
   let { query }: { query: Pick<URLSearchParams, 'get'> } = $props();
@@ -85,8 +85,9 @@
               )
             }
           : input;
-      await startImport(payload);
-      await forget();
+      const job = await api.importing.submit(payload);
+      await forget(); // before navigating: `query` follows the address
+      await openJob(job.id);
     } catch (e) {
       error = errorMessage(e);
     } finally {

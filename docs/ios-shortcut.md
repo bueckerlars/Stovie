@@ -6,7 +6,7 @@ The Shortcut sends to `POST /api/v1/imports` with a personal API token that may 
 
 ## 1. Create the token
 
-In Stovie open **Haushalt & Konto**, section **Vom Handy und Browser importieren**, and tap **Token erstellen** (name "iPhone", valid for 1 year). Copy the **server address** and the **token**: the token is shown only once. You can revoke it under **MCP-Zugriff**, where it is listed as "Import vom Handy".
+In Stovie open **Haushalt & Konto**, section **Vom Handy und Browser importieren**, and tap **Token erstellen** (name "iPhone", valid for 1 year). Copy the **server address** and the **token**: the token is shown only once. You can revoke it in the same section.
 
 Your server must be reachable from the phone over HTTPS (see [installation.md](installation.md)).
 

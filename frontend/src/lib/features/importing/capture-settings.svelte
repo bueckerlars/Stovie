@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { api } from '$lib/api';
+  import { onMount } from 'svelte';
+  import { api, errorMessage, type ApiToken } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
   import { Card } from '$lib/components/ui/card';
@@ -9,7 +10,8 @@
   import { Select } from '$lib/components/ui/select';
   import { Stack } from '$lib/components/ui/stack';
   import { Text } from '$lib/components/ui/typography';
-  import { CopyField, FormField, SettingsSection } from '$lib/components/patterns';
+  import { ConfirmDialog, CopyField, FormField, SettingsSection } from '$lib/components/patterns';
+  import { relativeTime } from '$lib/utils';
   import { formAction } from '../form-action.svelte';
 
   const GUIDE = 'https://github.com/bueckerlars/Stovie/blob/main/docs/ios-shortcut.md';
@@ -19,17 +21,46 @@
 
   let name = $state('iPhone');
   let days = $state('365');
-  /** The raw token is only returned on creation; revoke it under "MCP-Zugriff". */
+  /** The raw token is only returned on creation. */
   let secret = $state('');
 
   const create = formAction(async () => {
-    const created = await api.tokens.create({
+    const { token, ...created } = await api.tokens.create({
       name: name.trim(),
       scopes: ['imports:create'],
       expires_in_days: days === 'never' ? null : Number(days)
     });
-    secret = created.token;
+    secret = token;
+    tokens = [created, ...tokens];
   });
+
+  // Listed here too: the MCP section shows all tokens, but is missing when that module is off.
+  let tokens = $state<ApiToken[]>([]);
+  let tokenError = $state('');
+  let revoking = $state<ApiToken | null>(null);
+  let confirmOpen = $state(false);
+
+  onMount(async () => {
+    try {
+      const { items } = await api.tokens.list();
+      tokens = items.filter((t) => t.scopes.includes('imports:create'));
+    } catch (e) {
+      tokenError = errorMessage(e);
+    }
+  });
+
+  async function revoke() {
+    if (!revoking) return;
+    const { id } = revoking;
+    tokenError = '';
+    try {
+      await api.tokens.revoke(id);
+      tokens = tokens.filter((t) => t.id !== id);
+      secret = '';
+    } catch (e) {
+      tokenError = errorMessage(e);
+    }
+  }
 </script>
 
 <SettingsSection
@@ -71,9 +102,7 @@
       {#if secret}
         <Card tone="butter" class="p-3">
           <Stack gap={2}>
-            <Text variant="sm">
-              Das Token wird nur jetzt angezeigt. Widerrufen unter „MCP-Zugriff“.
-            </Text>
+            <Text variant="sm">Das Token wird nur jetzt angezeigt.</Text>
             <CopyField label="Server-Adresse" value={origin} />
             <CopyField label="Token für den Kurzbefehl" value={secret} />
           </Stack>
@@ -103,6 +132,36 @@
           </Stack>
         </Form>
       {/if}
+      {#if tokenError}<Alert>{tokenError}</Alert>{/if}
+      {#each tokens as token (token.id)}
+        <Stack direction="row" gap={3} align="center" justify="between" wrap>
+          <Text variant="sm">
+            {token.name} · {token.last_used_at
+              ? `zuletzt benutzt ${relativeTime(token.last_used_at)}`
+              : 'noch nie benutzt'}
+          </Text>
+          <Button
+            variant="destructive"
+            size="sm"
+            aria-label={`Import-Token ${token.name} widerrufen`}
+            onclick={() => {
+              revoking = token;
+              confirmOpen = true;
+            }}
+          >
+            Widerrufen
+          </Button>
+        </Stack>
+      {/each}
     </Stack>
   </Stack>
 </SettingsSection>
+
+<ConfirmDialog
+  bind:open={confirmOpen}
+  title="Token widerrufen?"
+  description={`${revoking?.name ?? ''} verliert sofort den Zugriff.`}
+  confirmLabel="Widerrufen"
+  destructive
+  onconfirm={revoke}
+/>

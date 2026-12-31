@@ -7,8 +7,8 @@
 
 - A generated recipe is an import job of `importing` (`source_type=generate`). The request is kept as a file of the job, so a failed job can be retried. `POST /ai/generate` and `/ai/refine` answer with a job; review and saving use `/imports/{id}` like an import.
 - One draft per request. "Anderer Vorschlag" asks again and names the titles already seen.
-- "Verfeinern" sends the recipe as edited in the form with a wish. The new job takes the place of the old draft, which is deleted.
-- Generations and imports share the limit of 20 AI jobs per user and hour.
+- "Verfeinern" sends the recipe as edited in the form with a wish. The old draft is deleted once the new one is ready. If the model fails, the user goes back to it. Note and source are the user's and carried over unchanged.
+- Generations and imports share the limit of 20 AI jobs per user and hour. Uses are counted in `import_ai_use`, apart from the jobs, so replacing or discarding a job does not free the limit. A retry counts again; a link counts only if its page needs the model.
 - Typed text reaches the model only as values of one JSON object. The request is never shown with a saved recipe, because it is no original.
 - Saved recipes carry `origin=ai_generated` and are marked "KI-generiert".
 

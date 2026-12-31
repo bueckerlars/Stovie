@@ -21,7 +21,7 @@ class JobRunner:
 
     name: str
     run_next: Callable[[], bool]  # runs one job; False when there was none
-    recover: Callable[[], None] = lambda: None  # at worker start: jobs a stopped worker left running
+    recover: Callable[[], None] = lambda: None  # at worker start and after an error: jobs left running
     queued: Callable[[], int] = lambda: 0  # waiting jobs, for the heartbeat
 
 

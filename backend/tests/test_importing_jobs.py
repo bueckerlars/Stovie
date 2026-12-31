@@ -1,3 +1,4 @@
+import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -145,8 +146,37 @@ def test_contract_open_jobs_and_ai_count(uow):
     save(uow, a, b, done, job(used_ai=True))
     with uow() as u:
         assert [j.id for j in u.jobs.open_jobs(me)] == [b.id, a.id]
+        for user, hours in ((me, 0), (uuid4(), 0), (me, 2)):
+            u.jobs.record_ai_use(user, T0 + timedelta(hours=hours), T0 - timedelta(hours=1))
+        u.jobs.delete(a.id)
+        u.commit()
+    with uow() as u:  # whatever happens to the jobs
         assert u.jobs.count_ai_since(me, T0 - timedelta(seconds=1)) == 2
-        assert u.jobs.count_ai_since(me, T0 + timedelta(hours=1)) == 1
+        assert u.jobs.count_ai_since(me, T0) == 1
+        u.jobs.record_ai_use(me, T0 + timedelta(hours=3), T0 + timedelta(hours=2))
+        assert u.jobs.count_ai_since(me, T0 - timedelta(seconds=1)) == 2  # the oldest is forgotten
+
+
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="needs tzset")
+@pytest.mark.parametrize("zone", ["America/New_York", "Europe/Berlin"])
+def test_times_do_not_depend_on_the_servers_time_zone(uow, monkeypatch, zone):
+    monkeypatch.setenv("TZ", zone)
+    time.tzset()
+    try:
+        j = job()
+        save(uow, j)
+        with uow() as u:
+            u.jobs.record_ai_use(j.created_by, T0, T0 - timedelta(hours=1))
+            assert u.jobs.count_ai_since(j.created_by, T0 - timedelta(minutes=1)) == 1
+            assert u.jobs.count_ai_since(j.created_by, T0 + timedelta(minutes=1)) == 0
+            assert u.jobs.claim_next(T0).updated_at == T0
+            u.jobs.move(j.id, JobStatus.EXTRACTING, JobStatus.QUEUED, T0 + timedelta(1))
+            u.commit()
+        with uow() as u:
+            assert u.jobs.get(j.id).updated_at == T0 + timedelta(1)
+    finally:
+        monkeypatch.undo()
+        time.tzset()
 
 
 def test_contract_assets_link_and_cascade(uow):
@@ -173,7 +203,9 @@ def test_contract_assets_link_and_cascade(uow):
 class Fetcher:
     def fetch_html(self, url):
         page = "https://koch.example/r/1"
-        return FetchedPage(url, (FIX / "chefkoch_jsonld.html").read_text() if url == page else "<p>x</p>")
+        return FetchedPage(
+            url, (FIX / "chefkoch_jsonld.html").read_text() if url.split("?")[0] == page else "<p>x</p>"
+        )
 
     def fetch_image(self, url, max_bytes):
         raise AssertionError("no image in these tests")
@@ -249,7 +281,7 @@ def test_url_job_keeps_the_link_and_needs_no_model(world):
     jobs, repo, *_, me = world
     jobs._imports.model_extractor = None
     j = jobs.submit(Source(url="https://koch.example/r/1?utm_source=x"), me)
-    assert not j.used_ai and repo.assets(j.id)[0].url == "https://koch.example/r/1"
+    assert not j.used_ai and repo.assets(j.id)[0].url == "https://koch.example/r/1?utm_source=x"
     jobs.run_next()
     view = jobs.get(j.id, me)
     assert view.preview.draft.title == "Spaghetti Bolognese" and not view.job.used_ai
@@ -439,7 +471,7 @@ def test_generated_recipe_from_request_to_saved(world):
 
 
 def test_refine_takes_the_place_of_the_draft_and_survives_a_failure(world):
-    jobs, repo, _, model, _, me = world
+    jobs, repo, blobs, model, _, me = world
     old = jobs.submit(Source(request=REQUEST), me)
     refined = RecipeDraft(
         title="Curry",
@@ -459,11 +491,13 @@ def test_refine_takes_the_place_of_the_draft_and_survives_a_failure(world):
         jobs.replace(old.id, change, Actor(uuid4(), Role.ADMIN))
     model.fail = ExtractionFailed()
     new = jobs.replace(old.id, change, me)
-    assert old.id not in repo.jobs and jobs.run_next()
-    assert jobs.get(new.id, me).job.status is JobStatus.FAILED
+    assert jobs.run_next() and jobs.get(new.id, me).job.status is JobStatus.FAILED
+    assert jobs.get(old.id, me).preview  # the draft is still there
     model.fail = None
     jobs.retry(new.id, me)
     jobs.run_next()
+    assert old.id not in repo.jobs and jobs.get(new.id, me).preview
+    assert len(repo.assets_) == len(blobs.data) == 1
     assert model.requests[-1] == replace(REQUEST, refine=refined, wish="schärfer")
 
 
@@ -494,3 +528,80 @@ def test_generation_limits(world):
     jobs._imports.model_extractor = None
     with pytest.raises(NotFoundError):
         jobs.submit(Source(request=REQUEST), me)
+
+
+def test_refine_keeps_what_the_user_wrote(world):
+    jobs, _, _, _, _, me = world
+    old = jobs.submit(Source(request=REQUEST), me)
+    jobs.run_next()
+    mine = RecipeDraft(
+        title="Curry", note="ohne Knoblauch", source_text="Oma", source_url="https://o.example"
+    )
+    new = jobs.replace(old.id, lambda r: replace(r, refine=mine, wish="schärfer"), me)
+    jobs.run_next()
+    draft = jobs.get(new.id, me).preview.draft
+    assert (draft.note, draft.source_text, draft.source_url) == ("ohne Knoblauch", "Oma", "https://o.example")
+
+
+def test_the_limit_holds_when_jobs_are_replaced_discarded_or_retried(world):
+    jobs, _, _, model, _, me = world
+    j = jobs.submit(Source(request=REQUEST), me)
+    jobs.run_next()
+    j = jobs.replace(j.id, lambda r: r, me)
+    jobs.run_next()
+    jobs.discard(j.id, me)
+    model.fail = ExtractionFailed()
+    j = jobs.submit(Source(text="Suppe"), me)
+    for _ in range(AI_JOBS_PER_HOUR - 3):
+        jobs.run_next()
+        jobs.retry(j.id, me)
+    jobs.run_next()
+    with pytest.raises(RateLimitedError):
+        jobs.retry(j.id, me)
+    with pytest.raises(RateLimitedError):
+        jobs.submit(Source(request=REQUEST), me)
+
+
+def test_a_link_counts_only_if_it_needs_the_model(world):
+    jobs, _, _, model, _, me = world
+    for _ in range(AI_JOBS_PER_HOUR):
+        jobs.submit(Source(text="Suppe"), me)
+    while jobs.run_next():
+        pass
+    model.texts.clear()
+    plain = jobs.submit(Source(url="https://koch.example/r/1"), me)
+    other = jobs.submit(Source(url="https://koch.example/blog"), me)
+    while jobs.run_next():
+        pass
+    assert jobs.get(plain.id, me).preview
+    assert jobs.get(other.id, me).job.error.detail.startswith("Zu viele KI-Anfragen")
+    assert model.texts == []
+
+
+def test_links_are_fetched_as_given(world, monkeypatch):
+    jobs, _, _, _, _, me = world
+    seen = []
+    monkeypatch.setattr(jobs._imports._fetcher, "fetch_html", lambda url: seen.append(url) or 1 / 0)
+    jobs.submit(Source(url=" https://x.example/r?refId=7&b=%20 "), me)
+    jobs.submit(Source(url="https://[abc/"), me)  # refused by the fetcher, not a crash here
+    jobs.run_next()
+    assert seen == ["https://x.example/r?refId=7&b=%20"]
+
+
+def test_a_refused_source_leaves_no_file(world, monkeypatch):
+    jobs, _, blobs, _, _, me = world
+    put, calls = blobs.put, []
+
+    def full_disk(data):
+        calls.append(data)
+        if len(calls) == 2:
+            raise OSError
+        return put(data)
+
+    monkeypatch.setattr(blobs, "put", full_disk)
+    with pytest.raises(OSError):
+        jobs.submit(Source(files=[b"p1", b"p2"]), me)
+    jobs._imports.model_extractor = None
+    with pytest.raises(NotFoundError):
+        jobs.submit(Source(text="Suppe"), me)
+    assert blobs.data == {} and len(calls) == 2

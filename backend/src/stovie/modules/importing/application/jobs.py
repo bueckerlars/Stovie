@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable, Sequence
-from contextlib import suppress
 from dataclasses import asdict, dataclass, replace
 from datetime import timedelta
 from decimal import Decimal
@@ -39,7 +38,6 @@ from stovie.modules.importing.domain.job import (
     SourceAsset,
     SourceType,
 )
-from stovie.modules.importing.domain.urls import normalise_url
 from stovie.modules.recipes import api as recipes
 from stovie.modules.recipes.api import IngredientInput, RecipeDraft, StepIngredients
 from stovie.platform.kernel.errors import (
@@ -130,48 +128,23 @@ class ImportJobs:
         self._uow, self._blobs, self._imports, self._pdf = uow, blobs, imports, pdf
         self._clock, self._ids = clock, ids
 
-    def submit(self, source: Source, actor: Actor) -> ImportJob:
+    def submit(self, source: Source, actor: Actor, *, replaces: UUID | None = None) -> ImportJob:
         """Stores the sources and queues the job. Raises ValidationFailed, NotFoundError (no model)."""
         now = self._clock.now()
         job_id = self._ids.new_id()
+        # A link needs the model only if its page has no structured data: the worker finds out.
+        needs_ai = not source.url
+        if needs_ai and not self._imports.model_extractor:
+            raise NotFoundError()  # before any file is written
         assets: list[SourceAsset] = []
-        if source.url:
-            kind = SourceType.URL
-            url = normalise_url(source.url)
-            assets.append(SourceAsset(self._ids.new_id(), job_id, AssetKind.URL, url=url))
-        elif source.text is not None:
-            kind = SourceType.TEXT
-            text = source.text.strip()
-            if not text or len(text) > MAX_TEXT_CHARS:
-                raise ValidationFailed(f"Bitte 1 bis {MAX_TEXT_CHARS} Zeichen Text einfügen.")
-            assets.append(self._file(job_id, AssetKind.TEXT, text.encode(), "text/plain"))
-        elif source.request is not None:
-            kind = SourceType.GENERATE
-            data = json.dumps(_json(source.request), ensure_ascii=False).encode()
-            if len(data) > MAX_REQUEST_BYTES:
-                raise ValidationFailed("Das Rezept ist zu lang für die KI.")
-            assets.append(self._file(job_id, AssetKind.REQUEST, data, "application/json"))
-        elif source.files and source.files[0].startswith(b"%PDF-"):
-            kind = SourceType.PDF
-            if len(source.files) != 1:
-                raise ValidationFailed("Bitte ein PDF allein hochladen.")
-            if len(source.files[0]) > MAX_IMAGE_BYTES:
-                raise ValidationFailed("Die Datei ist größer als 15 MB.", code="file_too_large")
-            assets.append(self._file(job_id, AssetKind.PDF, source.files[0], "application/pdf"))
-        else:
-            kind = SourceType.IMAGE
-            assets += [
-                self._file(job_id, AssetKind.IMAGE, img, "image/webp", page)
-                for page, img in enumerate(prepare_images(list(source.files)), 1)
-            ]
-        if kind is not SourceType.URL and not self._imports.model_extractor:
-            raise NotFoundError()
-        job = ImportJob(
-            job_id, kind, JobStatus.QUEUED, actor.id, now, now, used_ai=kind is not SourceType.URL
-        )
         try:
+            kind = self._keep(source, job_id, assets)
+            job = ImportJob(
+                job_id, kind, JobStatus.QUEUED, actor.id, now, now, used_ai=needs_ai, replaces=replaces
+            )
             with self._uow() as uow:
-                self._check_rate(uow, actor)
+                if needs_ai:
+                    self._use_ai(uow, actor)
                 uow.jobs.add(job)
                 for a in assets:
                     uow.jobs.add_asset(a)
@@ -181,16 +154,48 @@ class ImportJobs:
             raise
         return job
 
+    def _keep(self, source: Source, job_id: UUID, assets: list[SourceAsset]) -> SourceType:
+        """Adds the sources to `assets`, one by one, so that the caller can delete them again."""
+        if source.url:
+            # As given: `normalise_url` drops parameters a page may need.
+            assets.append(SourceAsset(self._ids.new_id(), job_id, AssetKind.URL, url=source.url.strip()))
+            return SourceType.URL
+        if source.text is not None:
+            text = source.text.strip()
+            if not text or len(text) > MAX_TEXT_CHARS:
+                raise ValidationFailed(f"Bitte 1 bis {MAX_TEXT_CHARS} Zeichen Text einfügen.")
+            assets.append(self._file(job_id, AssetKind.TEXT, text.encode(), "text/plain"))
+            return SourceType.TEXT
+        if source.request is not None:
+            data = json.dumps(_json(source.request), ensure_ascii=False).encode()
+            if len(data) > MAX_REQUEST_BYTES:
+                raise ValidationFailed("Das Rezept ist zu lang für die KI.")
+            assets.append(self._file(job_id, AssetKind.REQUEST, data, "application/json"))
+            return SourceType.GENERATE
+        if source.files and source.files[0].startswith(b"%PDF-"):
+            if len(source.files) != 1:
+                raise ValidationFailed("Bitte ein PDF allein hochladen.")
+            if len(source.files[0]) > MAX_IMAGE_BYTES:
+                raise ValidationFailed("Die Datei ist größer als 15 MB.", code="file_too_large")
+            assets.append(self._file(job_id, AssetKind.PDF, source.files[0], "application/pdf"))
+            return SourceType.PDF
+        for page, img in enumerate(prepare_images(list(source.files)), 1):
+            assets.append(self._file(job_id, AssetKind.IMAGE, img, "image/webp", page))
+        return SourceType.IMAGE
+
     def _file(
         self, job_id: UUID, kind: AssetKind, data: bytes, mime: str, page: int | None = None
     ) -> SourceAsset:
         blob = self._blobs.put(data)
         return SourceAsset(self._ids.new_id(), job_id, kind, mime, blob_path=blob, page_no=page)
 
-    def _check_rate(self, uow: ImportingUow, actor: Actor) -> None:
-        since = self._clock.now() - timedelta(hours=1)
+    def _use_ai(self, uow: ImportingUow, actor: Actor) -> None:
+        """Counts one use of the model. Raises RateLimitedError if there were too many."""
+        now = self._clock.now()
+        since = now - timedelta(hours=1)
         if uow.jobs.count_ai_since(actor.id, since) >= AI_JOBS_PER_HOUR:
             raise RateLimitedError("Zu viele KI-Anfragen. Bitte versuche es später erneut.")
+        uow.jobs.record_ai_use(actor.id, now, since)
 
     def _delete_blobs(self, assets: Sequence[SourceAsset]) -> None:
         for a in assets:
@@ -210,16 +215,22 @@ class ImportJobs:
         try:
             preview = self._extract(job, assets)
             job.to_review(_encode(preview), preview.used_ai, self._clock.now())
-        except ValidationFailed as e:  # ImportFailed and input limits: German detail for the UI
+        except (ValidationFailed, RateLimitedError) as e:  # ImportFailed and limits: German detail for the UI
             job.fail(JobError(e.code, e.detail or e.title), self._clock.now())
         except Exception as e:
             log.warning("import_job_failed", error=type(e).__name__)
             job.fail(_UNEXPECTED, self._clock.now())
         finally:
             structlog.contextvars.unbind_contextvars("import_job_id")
+        replaced: list[SourceAsset] = []
         with self._uow() as uow:
             uow.jobs.update(job)
+            old = uow.jobs.get(job.replaces) if job.replaces and job.status is JobStatus.REVIEW else None
+            if old and old.created_by == job.created_by and old.discardable:
+                replaced = uow.jobs.assets(old.id)
+                uow.jobs.delete(old.id)
             uow.commit()
+        self._delete_blobs(replaced)
         return True
 
     def recover(self) -> None:
@@ -242,7 +253,13 @@ class ImportJobs:
         actor = Actor(job.created_by, Role.MEMBER)  # only the id is used: tags and duplicates it may read
         if job.source_type is SourceType.URL:
             url = next(a.url for a in assets if a.url)
-            return self._imports.preview(url, actor, ai_fallback=True)
+
+            def before_ai() -> None:
+                with self._uow() as uow:
+                    self._use_ai(uow, actor)
+                    uow.commit()
+
+            return self._imports.preview(url, actor, before_ai=before_ai)
         if job.source_type is SourceType.PDF:
             return self._read_pdf(job, assets, actor)
         if job.source_type is SourceType.GENERATE:
@@ -265,16 +282,14 @@ class ImportJobs:
     def replace(
         self, old_id: UUID, change: Callable[[GenerateRequest], GenerateRequest], actor: Actor
     ) -> ImportJob:
-        """Asks again with a changed request; the new job takes the place of the generated draft."""
+        """Asks again with a changed request. The draft goes once the new one is ready, not before: the model
+        may fail."""
         old = self.get(old_id, actor)
         if old.request is None:
             raise NotFoundError()
         if old.job.status is not JobStatus.REVIEW:
             raise ConflictError("Dieser Vorschlag wartet nicht auf die Prüfung.")
-        job = self.submit(Source(request=change(old.request)), actor)
-        with suppress(ConflictError, NotFoundError):  # saved or discarded meanwhile: it stays so
-            self.discard(old_id, actor)
-        return job
+        return self.submit(Source(request=change(old.request)), actor, replaces=old_id)
 
     def _read_pdf(self, job: ImportJob, assets: list[SourceAsset], actor: Actor) -> ImportPreview:
         """Text layer to the text model; a scan (too little text) goes as page images to a vision model."""
@@ -350,8 +365,8 @@ class ImportJobs:
             job = self._own(uow, job_id, actor)
             if job.status is not JobStatus.FAILED:
                 raise ConflictError("Nur fehlgeschlagene Importe können wiederholt werden.")
-            if job.used_ai:
-                self._check_rate(uow, actor)
+            if job.source_type is not SourceType.URL:  # a link counts in the worker, if it needs the model
+                self._use_ai(uow, actor)
             job.requeue(self._clock.now())
             uow.jobs.update(job)
             uow.commit()

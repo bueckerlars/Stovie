@@ -1,5 +1,4 @@
-import { client } from './client';
-import { toApiError } from './errors';
+import { API_BASE, client } from './client';
 import type { RecipeInput } from './recipes';
 
 export type ImportStatus = 'queued' | 'extracting' | 'review' | 'done' | 'failed';
@@ -43,6 +42,8 @@ export type ImportJobDetail = ImportJob & {
   sources: ImportSource[];
   /** What a generated recipe was asked for. */
   request: GenerateRequest | null;
+  /** The draft that stays until this one is ready. */
+  replaces: string | null;
   draft: RecipeInput | null;
   image_url: string | null;
   /** Id of the recipe that already has this source URL. */
@@ -50,6 +51,8 @@ export type ImportJobDetail = ImportJob & {
 };
 
 export type ImportInput = { url: string } | { text: string } | { files: Blob[] };
+
+const sourceFile = (url: string) => client.fetchOk(url.replace(API_BASE, ''));
 
 export const importing = {
   /** Queues the import; the worker extracts it. Poll `job` for the result. */
@@ -60,10 +63,10 @@ export const importing = {
     else input.files.forEach((file, i) => form.append('files', file, `datei-${i + 1}`));
     return client.request<ImportJobDetail>('/imports', { method: 'POST', body: form });
   },
-  /** Queues a recipe for the model to invent; a job like an import. `replaces`: a draft it discards. */
+  /** Queues a recipe for the model to invent; a job like an import. `replaces`: a draft that goes once it is ready. */
   generate: (body: GenerateRequest & { replaces?: string }) =>
     client.request<ImportJobDetail>('/ai/generate', { method: 'POST', body }),
-  /** Changes a generated draft in a new job, which takes the place of `id`. */
+  /** Changes a generated draft in a new job, which takes the place of `id` once it is ready. */
   refine: (id: string, draft: RecipeInput, wish: string) =>
     client.request<ImportJobDetail>('/ai/refine', {
       method: 'POST',
@@ -83,9 +86,7 @@ export const importing = {
   recipeSources: (recipeId: string) =>
     client.request<ImportSource[]>('/imports/sources', { query: { recipe_id: recipeId } }),
   /** The kept text of a text import (`source.url`). */
-  sourceText: async (url: string) => {
-    const response = await fetch(url, { credentials: 'include' });
-    if (!response.ok) throw await toApiError(response);
-    return response.text();
-  }
+  sourceText: async (url: string) => (await sourceFile(url)).text(),
+  /** A kept file (`source.url`). */
+  sourceBlob: async (url: string) => (await sourceFile(url)).blob()
 };

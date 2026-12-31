@@ -51,15 +51,20 @@ def run(runners: Sequence[JobRunner], stop: threading.Event) -> None:
     """Runs jobs until `stop` is set; the current job is always finished first."""
     for r in runners:
         r.recover()
+    broken: set[str] = set()  # a failed pass, e.g. "database is locked", may have left its job running
     while not stop.is_set():
         worked = False
         for r in runners:
             if stop.is_set():
                 break
             try:
+                if r.name in broken:
+                    r.recover()
+                    broken.discard(r.name)
                 worked = r.run_next() or worked
             except Exception:
                 log.exception("worker_job_failed", runner=r.name)
+                broken.add(r.name)
         if not worked:
             stop.wait(IDLE_S)
 

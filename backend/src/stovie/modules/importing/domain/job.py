@@ -72,6 +72,7 @@ class ImportJob:
     recipe_id: UUID | None = None
     attempts: int = 0
     used_ai: bool = False
+    replaces: UUID | None = None  # the draft this one takes the place of, once it is ready
 
     def _move(self, to: JobStatus, now: datetime) -> None:
         if to not in _NEXT[self.status]:

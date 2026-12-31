@@ -133,8 +133,8 @@ class DraftDto(BaseModel):
             steps=list(d.steps),
             tags=list(d.tags),
             source_url=d.source_url,
-            source_text=None,
-            note=None,
+            source_text=d.source_text,
+            note=d.note,
             origin=d.origin,
         )
 
@@ -199,11 +199,11 @@ class GenerateSpec(Req):
 
 
 class GenerateIn(GenerateSpec):
-    replaces: UUID | None = None  # a generated draft in review, discarded for the new one
+    replaces: UUID | None = None  # a generated draft in review, discarded once the new one is ready
 
 
 class RefineIn(Req):
-    import_job_id: UUID  # the generated draft in review, discarded for the new one
+    import_job_id: UUID  # the generated draft in review, discarded once the new one is ready
     draft: DraftDto  # as edited in the form
     wish: str = Field(min_length=1, max_length=200)
 
@@ -211,6 +211,7 @@ class RefineIn(Req):
 class ImportJobDetailOut(ImportJobOut):
     sources: list[SourceOut]
     request: GenerateSpec | None  # what a generated recipe was asked for
+    replaces: UUID | None  # the draft that stays until this one is ready
     draft: DraftDto | None  # in review
     image_url: str | None
     duplicate_of: UUID | None
@@ -246,6 +247,7 @@ def _detail(v: JobView) -> ImportJobDetailOut:
         )
         if v.request
         else None,
+        replaces=v.job.replaces,
         draft=DraftDto.of(p.draft) if p else None,
         image_url=p.image_url if p else None,
         duplicate_of=p.duplicate_of if p else None,

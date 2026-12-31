@@ -44,4 +44,14 @@ describe('CaptureListener', () => {
     await fireEvent.paste(document.body, { clipboardData: { files: [shot] } });
     expect(imageImportDialog.open).toBe(false);
   });
+
+  it('leaves files alone while another dialog is open', async () => {
+    render(CaptureListener);
+    const other = document.body.appendChild(document.createElement('div'));
+    other.setAttribute('role', 'dialog');
+    await fireEvent.paste(document.body, { clipboardData: { files: [shot] } });
+    expect(imageImportDialog.open).toBe(false);
+    expect(imageImportDialog.files).toEqual([]);
+    other.remove();
+  });
 });

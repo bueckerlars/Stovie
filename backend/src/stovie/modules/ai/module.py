@@ -20,6 +20,7 @@ from stovie.modules.importing.api import GenerateRequest, ImportService, ModelEx
 from stovie.modules.recipes.api import RecipeDraft
 from stovie.platform.health.model import HealthCheck
 from stovie.platform.kernel.container import Container
+from stovie.platform.kernel.errors import ModuleConfigError
 from stovie.platform.kernel.events import Subscription
 from stovie.platform.kernel.module import JobRunner
 
@@ -37,7 +38,11 @@ class LazyExtractor:
     def get(self) -> ModelExtractor:
         with self._lock:
             if self._extractor is None:
-                self._extractor = self._build()
+                try:
+                    self._extractor = self._build()
+                except ModuleConfigError as e:  # what check_specification cannot see, e.g. a bad base URL
+                    log.error("ai_model_unusable", detail=str(e))
+                    raise
             return self._extractor
 
     def extract(self, text: str, user_id: UUID, known_tags: list[str]) -> RecipeDraft:

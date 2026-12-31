@@ -10,7 +10,7 @@
   import { Stack } from '$lib/components/ui/stack';
   import { Text } from '$lib/components/ui/typography';
   import { ErrorState, PageHeader } from '$lib/components/patterns';
-  import { statusLabel } from './labels';
+  import { newRecipeHref, statusLabel } from './labels';
   import SourcePanel from './source-panel.svelte';
 
   const POLL_MS = 1500;
@@ -73,12 +73,18 @@
   <Container padded>
     <Stack gap={6}>
       <PageHeader title="Neues Rezept" />
+      {#if job && error}<Alert>{error}</Alert>{/if}
       {#if !job && error}
         <ErrorState message={error} onretry={poll} />
       {:else if job?.status === 'failed'}
         <Alert>{job.error?.detail ?? 'Der Import ist fehlgeschlagen.'}</Alert>
         <Stack direction="row" gap={3}>
           <Button onclick={retry} disabled={busy}>Erneut versuchen</Button>
+          {#if job.replaces}
+            <Button variant="secondary" href={newRecipeHref(job.replaces)}>
+              Zurück zum Entwurf
+            </Button>
+          {/if}
           <Button variant="ghost" onclick={discard} disabled={busy}>Verwerfen</Button>
         </Stack>
         <Text variant="sm" tone="muted">

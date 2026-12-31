@@ -22,16 +22,21 @@
   // On phones a second button opens the camera directly, one page per shot.
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-  // A reopened dialog starts empty, or with the pasted or dropped files.
+  // A reopened dialog starts empty.
   $effect(() => {
     if (imageImportDialog.open) {
       error = '';
       files = [];
-      untrack(() => {
-        add(imageImportDialog.files);
-        imageImportDialog.files = [];
-      });
     }
+  });
+  // Pasted or dropped files open the dialog, or add pages to the open one.
+  $effect(() => {
+    const more = imageImportDialog.files;
+    if (!imageImportDialog.open || !more.length) return;
+    untrack(() => {
+      add(more);
+      imageImportDialog.files = [];
+    });
   });
   // The state is module wide: never carry an open dialog over to the next page.
   $effect(() => () => (imageImportDialog.open = false));

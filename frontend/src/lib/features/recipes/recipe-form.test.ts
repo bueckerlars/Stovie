@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '$lib/api';
+import { carryDraft, takeCarried } from './draft-carry';
+import { emptyValues } from './form-model';
 import RecipeForm from './recipe-form.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -164,5 +166,60 @@ describe('RecipeForm link import', () => {
     render(RecipeForm, { mode: 'create' });
     expect(screen.getByLabelText('Titel')).toHaveValue('');
     expect(screen.queryByText(/Rezept erkannt/)).toBeNull();
+  });
+});
+
+describe('RecipeForm with an import', () => {
+  const importJob = (id = 'j1', title = 'Curry') =>
+    ({
+      id,
+      source_type: 'generate',
+      sources: [],
+      draft: { title, ingredients: [], steps: [], tags: [], origin: 'ai_generated' },
+      image_url: null,
+      duplicate_of: null
+    }) as never;
+
+  it('continues in the editor when only the visibility failed', async () => {
+    const confirm = vi.spyOn(api.importing, 'confirm').mockResolvedValue({ id: 'r1' });
+    vi.spyOn(api.recipes, 'setVisibility').mockRejectedValue(new Error('offline'));
+    const user = userEvent.setup();
+    render(RecipeForm, { mode: 'create', importJob: importJob() });
+    await user.click(screen.getByRole('radio', { name: /Öffentlich/ }));
+    await user.click(save());
+    await vi.waitFor(() =>
+      expect(goto).toHaveBeenCalledWith(expect.stringMatching(/recipes\/.*\/edit/))
+    );
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the form again when saving finds a problem', async () => {
+    const user = userEvent.setup();
+    render(RecipeForm, { mode: 'create', importJob: importJob() });
+    await user.clear(screen.getByLabelText('Titel'));
+    await user.click(screen.getByRole('radio', { name: 'Vorgaben' }));
+    await user.click(save());
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Rezept' })).toBeChecked());
+  });
+
+  it('gets the edited draft back when the model failed, and only the photos when it did not', () => {
+    const draft = (refined: boolean) => ({
+      from: 'j1',
+      to: 'j2',
+      refined,
+      values: { ...emptyValues(), title: 'Mein Curry' },
+      pending: [{ id: 'new-1', url: 'blob:x', blob: new Blob() }],
+      visibility: 'public' as const
+    });
+    carryDraft(draft(true));
+    const old = render(RecipeForm, { mode: 'create', importJob: importJob() });
+    expect(screen.getByLabelText('Titel')).toHaveValue('Mein Curry');
+    old.unmount();
+    carryDraft(draft(true));
+    render(RecipeForm, { mode: 'create', importJob: importJob('j2', 'Scharfes Curry') });
+    expect(screen.getByLabelText('Titel')).toHaveValue('Scharfes Curry');
+    expect(document.querySelector('img[src="blob:x"]')).not.toBeNull();
+    expect(screen.getByRole('radio', { name: /Öffentlich/ })).toBeChecked();
+    expect(takeCarried('j2')).toBeNull();
   });
 });

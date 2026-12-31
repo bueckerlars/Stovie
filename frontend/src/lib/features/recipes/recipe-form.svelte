@@ -32,6 +32,7 @@
   import ImageManager from './image-manager.svelte';
   import IngredientEditor from './ingredient-editor.svelte';
   import StepEditor from './step-editor.svelte';
+  import { carryDraft, takeCarried } from './draft-carry';
   import { fieldProblems } from './save-errors';
 
   /** `importJob`: a job in review whose draft fills the form; saving confirms it. */
@@ -91,6 +92,13 @@
   // svelte-ignore state_referenced_locally
   const handedOver = mode === 'create' && importJob?.draft ? importJob : null;
   if (handedOver?.draft) values = valuesFromRecipe(handedOver.draft);
+  const kept = handedOver ? takeCarried(handedOver.id) : null;
+  if (kept) {
+    visibility = kept.visibility;
+    // Back at the old draft: everything as it was. A refined one keeps the photos of the dish.
+    if (kept.from === handedOver?.id) values = kept.values;
+    if (kept.from === handedOver?.id || kept.refined) pending = kept.pending;
+  }
   const generated = handedOver?.source_type === 'generate';
   const importHost = (() => {
     try {
@@ -99,6 +107,10 @@
       return '';
     }
   })();
+
+  function onreplace(to: string, refined: boolean) {
+    if (handedOver) carryDraft({ from: handedOver.id, to, refined, values, pending, visibility });
+  }
 
   async function addImages(files: File[]) {
     imageBusy = true;
@@ -194,14 +206,19 @@
         ? await api.importing.confirm(handedOver.id, input, keepImage)
         : await api.recipes.create({ ...input, visibility });
       // The import endpoint has no visibility field.
-      if (handedOver && visibility !== 'private')
-        await api.recipes.setVisibility(created.id, visibility);
-      let imageError = '';
+      let followUpError = '';
+      if (handedOver && visibility !== 'private') {
+        try {
+          await api.recipes.setVisibility(created.id, visibility);
+        } catch (e) {
+          followUpError = errorMessage(e); // the import is saved: a second confirm would only fail
+        }
+      }
       for (const image of pending) {
         try {
           await api.recipes.addImage(created.id, image.blob);
         } catch (e) {
-          imageError = errorMessage(e);
+          followUpError = errorMessage(e);
         }
       }
       if (filledSteps(values.steps).some((s) => s.image)) {
@@ -210,11 +227,11 @@
           const step_images = await uploadStepImages(created.id);
           await api.recipes.update(created.id, { steps: input.steps, step_images });
         } catch (e) {
-          imageError = errorMessage(e);
+          followUpError = errorMessage(e);
         }
       }
-      // A failed upload must not lose the recipe: continue in the editor where it can be retried.
-      if (imageError) {
+      // A failed follow-up must not lose the recipe: continue in the editor where it can be retried.
+      if (followUpError) {
         await goto(resolve('/recipes/[id]/edit', { id: created.id }));
       } else {
         await goto(resolve('/recipes/[id]', { id: created.id }));
@@ -232,6 +249,7 @@
 
   /** Marks the controls, then moves focus to the first invalid one (document order). */
   async function showProblems() {
+    view = 'form'; // on phones the fields may be hidden behind the original
     await tick();
     const first = document.querySelector<HTMLElement>('[aria-invalid="true"]');
     first?.scrollIntoView({ block: 'center' });
@@ -363,7 +381,7 @@
             <div class={`lg:sticky lg:top-4 ${view === 'original' ? '' : 'max-lg:hidden'}`}>
               <Slot
                 id="recipe.form.aside"
-                props={{ job: handedOver, draft: () => toInput(values) }}
+                props={{ job: handedOver, draft: () => toInput(values), onreplace }}
               />
             </div>
           {/if}

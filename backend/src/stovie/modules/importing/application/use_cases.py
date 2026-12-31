@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from uuid import UUID
 
@@ -61,15 +62,19 @@ class ImportService:
         self._extractor = extractor
         self.model_extractor: ModelExtractor | None = None  # set by the module that provides one
 
-    def preview(self, url: str, actor: Actor, *, ai_fallback: bool = False) -> ImportPreview:
-        """`ai_fallback` lets a configured model read pages without structured data (not for MCP)."""
+    def preview(
+        self, url: str, actor: Actor, *, before_ai: Callable[[], None] | None = None
+    ) -> ImportPreview:
+        """With `before_ai`, a configured model reads pages without structured data (not for MCP). It is
+        called right before the model and may raise."""
         page = self._fetcher.fetch_html(url)
         used_ai = False
         try:
             found: Extracted = self._extractor.extract(page)
         except NoRecipeFound:
-            if not (ai_fallback and self.model_extractor):
+            if not (before_ai and self.model_extractor):
                 raise
+            before_ai()
             found, used_ai = Extracted(self._read_with_ai(page, actor), None), True
         source = normalise_url(url)
         draft = replace(self._parsed(found.draft, actor), source_url=source, origin="import_url")
@@ -96,6 +101,8 @@ class ImportService:
         draft = self._parsed(
             self.model_extractor.generate(request, actor.id, recipes.tag_names(actor)), actor
         )
+        if old := request.refine:  # the model never sees these; the user wrote them
+            draft = replace(draft, note=old.note, source_url=old.source_url, source_text=old.source_text)
         return ImportPreview(replace(draft, origin="ai_generated"), None, None, used_ai=True)
 
     def _read_with_ai(self, page: FetchedPage, actor: Actor) -> RecipeDraft:

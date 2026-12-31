@@ -52,4 +52,17 @@ describe('ImportImageDialog', () => {
     expect(screen.getByLabelText('Seite fotografieren')).toHaveAttribute('capture', 'environment');
     expect(imageImportDialog.files).toEqual([]);
   });
+
+  it('adds a page pasted while it is open', async () => {
+    const page = (name: string) => new File(['x'], name, { type: 'image/png' });
+    imageImportDialog.open = false;
+    render(ImportImageDialog);
+    imageImportDialog.files = [page('1.png')];
+    imageImportDialog.open = true;
+    expect(await screen.findByText('Seite 1: 1.png')).toBeInTheDocument();
+    imageImportDialog.files = [page('2.png')];
+    expect(await screen.findByText('Seite 2: 2.png')).toBeInTheDocument();
+    expect(screen.getByText('Seite 1: 1.png')).toBeInTheDocument();
+    expect(imageImportDialog.files).toEqual([]);
+  });
 });

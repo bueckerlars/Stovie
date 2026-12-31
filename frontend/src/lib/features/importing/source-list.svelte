@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { api, type ImportSource } from '$lib/api';
+  import { api, errorMessage, type ImportSource } from '$lib/api';
+  import { Alert } from '$lib/components/ui/alert';
   import { Icon } from '$lib/components/ui/icon';
   import { Image } from '$lib/components/ui/image';
   import { Link } from '$lib/components/ui/link';
@@ -11,6 +12,24 @@
   let { sources }: Props = $props();
 
   const texts = $state<Record<string, string>>({});
+
+  let error = $state('');
+
+  /** Not a plain link: a navigation would not renew an expired session and could replace the form. */
+  async function download(event: MouseEvent, source: ImportSource) {
+    event.preventDefault();
+    error = '';
+    try {
+      const url = URL.createObjectURL(await api.importing.sourceBlob(source.url));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'rezept.pdf';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) {
+      error = errorMessage(e);
+    }
+  }
 
   $effect(() => {
     for (const s of sources) {
@@ -25,6 +44,7 @@
 </script>
 
 <Stack gap={3}>
+  {#if error}<Alert>{error}</Alert>{/if}
   {#each sources as source (source.id)}
     {#if source.kind === 'url'}
       <Text variant="sm">
@@ -36,7 +56,7 @@
       <Text variant="sm" class="whitespace-pre-line">{texts[source.id] ?? ''}</Text>
     {:else if source.kind === 'pdf'}
       <Text variant="sm">
-        <Link href={source.url}>
+        <Link href={source.url} download onclick={(e: MouseEvent) => download(e, source)}>
           <Icon name="download" size="sm" class="mr-1 inline" />PDF herunterladen
         </Link>
       </Text>

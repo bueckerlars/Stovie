@@ -54,9 +54,13 @@ describe('CaptureLanding', () => {
     const submit = vi.spyOn(api.importing, 'submit').mockResolvedValue(job);
     render(CaptureLanding, { query: new URLSearchParams('share=1') });
     expect(await screen.findByText('2 Dateien')).toBeInTheDocument();
+    // The address, and with it `share`, changes on navigating.
+    vi.mocked(goto).mockImplementationOnce(async () => expect(removed).toHaveBeenCalled());
     await userEvent.click(screen.getByRole('button', { name: 'Importieren' }));
     await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ files: photos }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalled());
     expect(removed).toHaveBeenCalledWith('share');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says why shared text needs a model', async () => {

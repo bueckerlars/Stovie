@@ -28,4 +28,23 @@ describe('CaptureSettings', () => {
     });
     expect(await screen.findByLabelText('Token für den Kurzbefehl')).toHaveValue('stv_secret');
   });
+
+  it('lists the import tokens and revokes them, without the MCP module', async () => {
+    const token = (id: string, name: string, scope: string) =>
+      ({ id, name, scopes: [scope], last_used_at: null }) as unknown as ApiToken;
+    vi.spyOn(api.tokens, 'list').mockResolvedValue({
+      items: [token('t1', 'Altes iPhone', 'imports:create'), token('t2', 'Claude', 'mcp:read')],
+      allowed_scopes: [],
+      endpoint: ''
+    });
+    const revoke = vi.spyOn(api.tokens, 'revoke').mockResolvedValue(undefined);
+    render(CaptureSettings);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Import-Token Altes iPhone widerrufen' })
+    );
+    expect(screen.queryByText(/Claude/)).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Widerrufen' }));
+    expect(revoke).toHaveBeenCalledWith('t1');
+    await vi.waitFor(() => expect(screen.queryByText(/Altes iPhone ·/)).toBeNull());
+  });
 });

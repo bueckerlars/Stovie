@@ -22,9 +22,10 @@ _PREFIXES = {
     r"gemini-": "google",
     r"gpt-|o\d": "openai",
     r"claude-": "anthropic",
-    r"mistral-": "mistral",
     r"deepseek-": "deepseek",
 }
+# Those whose SDK is installed. Checked in every process, as only the worker loads the SDKs.
+_PROVIDERS = ("google", "openai", "anthropic", "deepseek", "openrouter", "ollama")
 _KEYLESS = {"ollama"}  # need a base URL instead of a key
 # DECISION_MODEL_SPECIFICATION: provider to Pydantic AI's name for its decisions endpoint.
 _DECISIONS = {"google": "google-decisions", "openai": "openai-decisions", "typesafe": "typesafe"}
@@ -56,6 +57,10 @@ def check_specification(
         name = parts[0]
         if decisions and name not in _DECISIONS:
             raise ModuleConfigError(f"{where}: no decision models there, use {', '.join(_DECISIONS)}")
+        if not decisions and name not in _PROVIDERS:
+            raise ModuleConfigError(
+                f"{where}: provider '{name}' is not supported, use {', '.join(_PROVIDERS)}"
+            )
         env = name.upper()
         if name in _KEYLESS and not base_urls.get(name):
             raise ModuleConfigError(f"{where}: PROVIDER_BASE_URL__{env} is missing")

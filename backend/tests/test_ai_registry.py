@@ -59,7 +59,7 @@ def test_ollama_needs_only_a_base_url_and_several_entries_fall_back():
         ("llama3", "provider/model"),
         ("openai/gpt-x", r'MODEL_SPECIFICATION\[0\] "openai/gpt-x": PROVIDER_API_KEY__OPENAI is missing'),
         ("ollama/x", "PROVIDER_BASE_URL__OLLAMA is missing"),
-        ("nope/x", "PROVIDER_API_KEY__NOPE"),
+        ("nope/x", "not supported"),
     ],
 )
 def test_errors(entry, message):

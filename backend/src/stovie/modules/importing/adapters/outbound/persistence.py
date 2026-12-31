@@ -67,6 +67,17 @@ class ImportJobRow(Base):
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     used_ai: Mapped[bool] = mapped_column(Boolean, default=False)
+    replaces: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
+
+
+class AiUseRow(Base):
+    """One per use of a model. Apart from the jobs, so that discarding a job does not free the limit."""
+
+    __tablename__ = "import_ai_use"
+    __table_args__ = (Index("ix_import_ai_use_user_id_used_at", "user_id", "used_at"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(Uuid)
+    used_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
 class SourceAssetRow(Base):
@@ -94,6 +105,7 @@ def _job(r: ImportJobRow) -> ImportJob:
         recipe_id=r.recipe_id,
         attempts=r.attempts,
         used_ai=r.used_ai,
+        replaces=r.replaces,
     )
 
 
@@ -115,7 +127,11 @@ class SqlImportJobRepository:
 
     def add(self, job: ImportJob) -> None:
         row = ImportJobRow(
-            id=job.id, source_type=job.source_type, created_by=job.created_by, created_at=job.created_at
+            id=job.id,
+            source_type=job.source_type,
+            created_by=job.created_by,
+            created_at=job.created_at,
+            replaces=job.replaces,
         )
         _fill(row, job)
         self._s.add(row)
@@ -149,7 +165,7 @@ class SqlImportJobRepository:
             .values(
                 status=JobStatus.EXTRACTING,
                 attempts=ImportJobRow.attempts + 1,
-                updated_at=now.astimezone(UTC).replace(tzinfo=None),
+                updated_at=now,
             )
             .returning(ImportJobRow.id)
         ).scalar_one_or_none()
@@ -162,7 +178,7 @@ class SqlImportJobRepository:
         moved = self._s.execute(
             update(ImportJobRow)
             .where(ImportJobRow.id == job_id, ImportJobRow.status == old)
-            .values(status=new, updated_at=now.astimezone(UTC).replace(tzinfo=None))
+            .values(status=new, updated_at=now)
             .returning(ImportJobRow.id)
         ).scalar_one_or_none()
         return moved is not None
@@ -184,18 +200,13 @@ class SqlImportJobRepository:
         return [_job(r) for r in rows]
 
     def count_ai_since(self, user_id: UUID, since: datetime) -> int:
-        return (
-            self._s.scalar(
-                select(func.count())
-                .select_from(ImportJobRow)
-                .where(
-                    ImportJobRow.created_by == user_id,
-                    ImportJobRow.used_ai.is_(True),
-                    ImportJobRow.created_at > since.astimezone(UTC).replace(tzinfo=None),
-                )
-            )
-            or 0
-        )
+        query = select(func.count()).where(AiUseRow.user_id == user_id, AiUseRow.used_at > since)
+        return self._s.scalar(query) or 0
+
+    def record_ai_use(self, user_id: UUID, now: datetime, forget_before: datetime) -> None:
+        self._s.execute(delete(AiUseRow).where(AiUseRow.used_at < forget_before))
+        self._s.add(AiUseRow(user_id=user_id, used_at=now))
+        self._s.flush()
 
     def add_asset(self, asset: SourceAsset) -> None:
         self._s.add(

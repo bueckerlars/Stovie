@@ -16,15 +16,22 @@
   let loading = $state(false);
   let error = $state('');
 
-  // A reopened dialog starts empty, or with the dropped file.
+  // A reopened dialog starts empty.
   $effect(() => {
     if (pdfImportDialog.open) {
       error = '';
-      untrack(() => {
-        file = pdfImportDialog.files[0] ?? null;
-        pdfImportDialog.files = [];
-      });
+      file = null;
     }
+  });
+  // A dropped file opens the dialog, or replaces the one in the open dialog.
+  $effect(() => {
+    const dropped = pdfImportDialog.files[0];
+    if (!pdfImportDialog.open || !dropped) return;
+    untrack(() => {
+      error = '';
+      file = dropped;
+      pdfImportDialog.files = [];
+    });
   });
   // The state is module wide: never carry an open dialog over to the next page.
   $effect(() => () => (pdfImportDialog.open = false));

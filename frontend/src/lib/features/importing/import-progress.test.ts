@@ -63,4 +63,17 @@ describe('ImportProgress', () => {
     expect(discard).toHaveBeenCalledWith('j1');
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/'));
   });
+
+  it('says why a retry was refused and leads back to the replaced draft', async () => {
+    vi.spyOn(api.importing, 'job').mockResolvedValue(job('failed', { replaces: 'j0' }));
+    vi.spyOn(api.importing, 'retry').mockRejectedValue(new Error('x'));
+    render(ImportProgress, { id: 'j1', ready });
+    expect(await screen.findByRole('link', { name: 'Zurück zum Entwurf' })).toHaveAttribute(
+      'href',
+      '/recipes/new?import=j0'
+    );
+    const before = screen.getAllByRole('alert').length;
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    await vi.waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(before + 1));
+  });
 });

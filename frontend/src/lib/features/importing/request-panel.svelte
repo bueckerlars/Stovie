@@ -15,9 +15,11 @@
     job: ImportJobDetail;
     request: NonNullable<ImportJobDetail['request']>;
     draft?: () => RecipeInput;
+    /** Before the page switches to the job that takes this one's place. */
+    onreplace?: (id: string, refined: boolean) => void;
   };
 
-  let { job, request, draft }: Props = $props();
+  let { job, request, draft, onreplace }: Props = $props();
 
   let wish = $state('');
   let busy = $state(false);
@@ -33,11 +35,12 @@
     ].filter(Boolean)
   );
 
-  async function ask(call: () => Promise<{ id: string }>) {
+  async function ask(refined: boolean, call: () => Promise<{ id: string }>) {
     busy = true;
     error = '';
     try {
       const { id } = await call();
+      onreplace?.(id, refined);
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- same page, other job
       await goto(newRecipeHref(id), { replaceState: true });
     } catch (e) {
@@ -48,7 +51,7 @@
   }
 
   const another = () =>
-    ask(() =>
+    ask(false, () =>
       api.importing.generate({
         ...request,
         avoid_titles: [...request.avoid_titles, job.title ?? ''].filter(Boolean).slice(-5),
@@ -61,7 +64,7 @@
       error = 'Schreib zuerst, was anders sein soll.';
       return;
     }
-    void ask(() => api.importing.refine(job.id, current(), wish.trim()));
+    void ask(true, () => api.importing.refine(job.id, current(), wish.trim()));
   }
 </script>
 
@@ -96,5 +99,8 @@
     </Button>
     <Button variant="ghost" size="sm" disabled={busy} onclick={another}>Anderer Vorschlag</Button>
   </Stack>
-  <Text variant="sm" tone="muted">Beides ersetzt diesen Entwurf.</Text>
+  <Text variant="sm" tone="muted">
+    Beides ersetzt diesen Entwurf, sobald der neue fertig ist. Bilder an Schritten gehen dabei
+    verloren.
+  </Text>
 {/if}

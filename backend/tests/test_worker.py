@@ -117,3 +117,17 @@ def test_run_recovers_first_and_finishes_the_current_job_on_stop():
     ]
     run(runners, stop)
     assert log == ["recover", "job", "job", "job"]
+
+
+def test_a_failed_pass_recovers_before_the_next_one():
+    stop, calls = threading.Event(), []
+
+    def run_next():
+        calls.append("run")
+        if len(calls) == 2:
+            raise RuntimeError("database is locked")
+        stop.set()
+        return False
+
+    run([JobRunner("x", run_next, recover=lambda: calls.append("recover"))], stop)
+    assert calls == ["recover", "run", "recover", "run"]
