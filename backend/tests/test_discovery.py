@@ -338,7 +338,7 @@ def test_http(settings, tmp_path):
     from stovie.bootstrap.api_main import create_api_app
     from test_identity_http import PW, Api
 
-    settings.app_base_url = "http://testserver"
+    settings.app_base_url, settings.app_env = "http://testserver", "dev"  # plain http: no Secure cookies
     app = create_api_app(settings)
     with TestClient(app):  # migrates
         a = Api(app)
