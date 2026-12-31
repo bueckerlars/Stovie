@@ -80,6 +80,7 @@ class LineIn(Req):
     quantity: str = Field("", max_length=50)
     unit: str | None = Field(None, max_length=32)
     name: str = Field(min_length=1, max_length=200)
+    note: str | None = Field(None, max_length=300)
 
 
 class PreviewIn(Req):
@@ -142,7 +143,7 @@ def build_router() -> APIRouter:
 
     @router.post("/shopping/preview")
     def preview(body: PreviewIn, actor: CurrentActor, svc: Svc) -> PreviewOut:
-        entries = svc.preview([Line(i.quantity, i.unit, i.name) for i in body.lines], actor)
+        entries = svc.preview([Line(i.quantity, i.unit, i.name, i.note) for i in body.lines], actor)
         return PreviewOut(items=[EntryOut.of(e) for e in entries])
 
     @router.post("/shopping/send")

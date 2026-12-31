@@ -38,6 +38,15 @@ beforeEach(() => {
 describe('ShoppingDialog', () => {
   const open = () => render(ShoppingDialog, { open: true, lines: LINES });
 
+  it('passes the note on: it may hold the flour type', async () => {
+    const flour = { ...line('450', 'g', 'Weizenmehl'), note: 'Type 550' };
+    render(ShoppingDialog, { open: true, lines: [flour] });
+    await screen.findByRole('checkbox', { name: /Mehl/ });
+    expect(api.shopping.preview).toHaveBeenCalledWith([
+      { quantity: '450', unit: 'g', name: 'Weizenmehl', note: 'Type 550' }
+    ]);
+  });
+
   it('sends the selected articles once, staples are deselected', async () => {
     const send = vi.spyOn(api.shopping, 'send').mockResolvedValue(HOME);
     const user = userEvent.setup();

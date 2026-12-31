@@ -72,6 +72,12 @@ def test_seed_staples():
     assert not staples & {"butter", "wheat_flour", "egg"}
 
 
+def test_seed_packs():
+    packs = {f.key: f.pack for f in CATALOG.foods if f.pack}
+    assert (packs["wheat_flour"], packs["rice"]) == (1000, 500)
+    assert not packs.keys() & {"onion", "butter", "milk", "beef"}
+
+
 def test_ids_are_stable():
     # Stored in databases: a changed namespace or key would unlink every recipe.
     assert str(Food("carrot", "Möhre").id) == "fc98b183-980a-5b9f-9611-2699e410a87a"

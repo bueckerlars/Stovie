@@ -7,7 +7,7 @@ from uuid import UUID
 
 from stovie.modules.identity.api import Actor
 from stovie.modules.ingredients import api as ingredients
-from stovie.modules.shopping.application.articles import Entry, Line, Namer, add_to_list, names_in
+from stovie.modules.shopping.application.articles import Entry, Line, Namer, add_to_list, food_name, names_in
 from stovie.modules.shopping.application.ports import (
     Account,
     Connection,
@@ -59,10 +59,10 @@ class ShoppingService:
         return Namer(foods, self._provider.articles())
 
     def preview(self, lines: Sequence[Line], actor: Actor) -> list[Entry]:
-        return self._namer({line.name for line in lines}, actor).entries(lines)
+        return self._namer({food_name(line.name) for line in lines}, actor).entries(lines)
 
     def send(self, items: Sequence[ListItem], actor: Actor) -> TargetList:
-        """Adds the items to the user's list; amounts of an article already there are added up."""
+        """Adds the items to the user's list; what is already there stays, amounts are added up."""
         connection = self._connected(actor)
 
         def change(current: Sequence[ListItem]) -> list[ListItem]:

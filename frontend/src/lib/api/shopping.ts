@@ -8,7 +8,12 @@ export type BringConnection = {
   list: BringList | null;
 };
 
-export type ShoppingLine = { quantity: string; unit: string | null; name: string };
+export type ShoppingLine = {
+  quantity: string;
+  unit: string | null;
+  name: string;
+  note: string | null;
+};
 export type ShoppingItem = {
   article: string;
   specification: string;
