@@ -21,6 +21,7 @@ from stovie.modules.recipes.application.dto import (
 from stovie.modules.recipes.application.shares import ShareInfo, ShareService
 from stovie.modules.recipes.application.use_cases import RecipeService
 from stovie.modules.recipes.domain.model import (
+    IngredientLine,
     RecipeView,
     ShareKind,
     StepIngredients,
@@ -32,6 +33,7 @@ from stovie.platform.kernel.errors import NotFoundError
 # The services are for the mcp module (`container.get(...)`): each use case authorizes its actor itself.
 __all__ = [
     "IngredientInput",
+    "IngredientLine",
     "ListItem",
     "RecipeDraft",
     "RecipeLines",

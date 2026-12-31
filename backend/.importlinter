@@ -53,11 +53,12 @@ forbidden_modules =
 
 # importing's use cases call other modules through their api facades, which pull in fastapi for route types.
 [importlinter:contract:importing-application-no-frameworks]
-name = importing and ai application use no framework (api facades excepted)
+name = importing, ai and discovery application use no framework (api facades excepted)
 type = forbidden
 source_modules =
     stovie.modules.importing.application
     stovie.modules.ai.application
+    stovie.modules.discovery.application
 forbidden_modules =
     fastapi
     sqlalchemy
@@ -69,6 +70,10 @@ ignore_imports =
     stovie.modules.importing.application.** -> stovie.modules.ingredients.api
     stovie.modules.ai.application.** -> stovie.modules.recipes.api
     stovie.modules.ai.application.** -> stovie.modules.ingredients.api
+    stovie.modules.discovery.application.** -> stovie.modules.identity.api
+    stovie.modules.discovery.application.** -> stovie.modules.ingredients.api
+    stovie.modules.discovery.application.** -> stovie.modules.recipes.api
+    stovie.modules.discovery.application.** -> stovie.modules.ai.api
 
 # Templates for the first module (replace <m> per module or generate from the module list):
 # [importlinter:contract:<m>-layers]
@@ -99,6 +104,15 @@ layers =
     stovie.modules.ai.adapters
     stovie.modules.ai.application
 
+# discovery hexagon.
+[importlinter:contract:discovery-layers]
+name = discovery hexagon
+type = layers
+layers =
+    stovie.modules.discovery.adapters
+    stovie.modules.discovery.application
+    stovie.modules.discovery.domain
+
 # identity hexagon.
 [importlinter:contract:identity-layers]
 name = identity hexagon
@@ -118,11 +132,12 @@ layers =
     stovie.modules.recipes.domain
 
 # Rule 2: import direction between modules, imports point down only.
-# (add discovery, ... above ai with their release.)
+# (add playground, ... above discovery with their release.)
 [importlinter:contract:module-direction]
 name = module import direction
 type = layers
 layers =
+    stovie.modules.discovery
     stovie.modules.ai
     stovie.modules.mcp_server
     stovie.modules.importing
@@ -272,3 +287,30 @@ forbidden_modules =
     stovie.modules.importing.module
     stovie.modules.mcp_server.adapters
     stovie.modules.mcp_server.module
+
+# Rule 1: discovery sees only other modules' api and events.
+[importlinter:contract:discovery-boundary]
+name = discovery uses only other modules' api and events
+type = forbidden
+source_modules = stovie.modules.discovery
+allow_indirect_imports = True
+forbidden_modules =
+    stovie.modules.identity.domain
+    stovie.modules.identity.application
+    stovie.modules.identity.adapters
+    stovie.modules.identity.module
+    stovie.modules.ingredients.domain
+    stovie.modules.ingredients.application
+    stovie.modules.ingredients.adapters
+    stovie.modules.ingredients.module
+    stovie.modules.recipes.domain
+    stovie.modules.recipes.application
+    stovie.modules.recipes.adapters
+    stovie.modules.recipes.module
+    stovie.modules.importing.domain
+    stovie.modules.importing.application
+    stovie.modules.importing.adapters
+    stovie.modules.importing.module
+    stovie.modules.ai.application
+    stovie.modules.ai.adapters
+    stovie.modules.ai.module
