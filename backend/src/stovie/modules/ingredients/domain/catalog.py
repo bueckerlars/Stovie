@@ -24,6 +24,7 @@ class Food:
     aliases: tuple[str, ...] = ()
     staple: bool = False
     bring: str = ""  # Bring!'s German article for it or its wider kind ("Gouda" -> "Käse"); "" if it has none
+    pack: int = 0  # grams in a usual package, for dry goods nobody buys by weight; 0: not such a food
 
     @property
     def id(self) -> UUID:

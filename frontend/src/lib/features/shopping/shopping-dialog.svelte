@@ -43,7 +43,9 @@
     copied = false;
     try {
       const [found, state] = await Promise.all([
-        api.shopping.preview(shown.map(({ quantity, unit, name }) => ({ quantity, unit, name }))),
+        api.shopping.preview(
+          shown.map(({ quantity, unit, name, note }) => ({ quantity, unit, name, note }))
+        ),
         api.shopping.connection()
       ]);
       found.forEach((item, i) => !item.staple && selected.add(i));
@@ -92,7 +94,7 @@
 <ResponsiveDialog
   bind:open
   title="Auf Einkaufsliste"
-  description="Mengen für die eingestellten Portionen. Was du sicher im Haus hast, ist abgewählt."
+  description="Mengen für die eingestellten Portionen. Was in eine übliche Packung passt, steht ohne Menge da. Was du sicher im Haus hast, ist abgewählt."
 >
   <Stack gap={4} class="max-h-[60dvh] overflow-y-auto px-1 py-1">
     {#if error}

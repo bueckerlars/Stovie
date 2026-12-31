@@ -16,7 +16,7 @@ from stovie.modules.ingredients.adapters.outbound.seed import load_catalog
 from stovie.modules.ingredients.module import module as ingredients_module
 from stovie.modules.shopping.adapters.inbound import http as shopping_http
 from stovie.modules.shopping.adapters.outbound.bring import BringProvider
-from stovie.modules.shopping.application.articles import Line, Namer, add_to_list, names_in
+from stovie.modules.shopping.application.articles import Line, Namer, add_to_list, food_name, names_in
 from stovie.modules.shopping.application.ports import ListItem
 from stovie.modules.shopping.module import ShoppingModule
 from stovie.platform.http.app import create_app
@@ -31,7 +31,7 @@ def namer(names):
 
 
 def entries(*lines):
-    found = namer({name for _, _, name in lines}).entries([Line(*line) for line in lines])
+    found = namer({food_name(line[2]) for line in lines}).entries([Line(*line) for line in lines])
     return [(e.article, e.specification) for e in found]
 
 
@@ -51,10 +51,21 @@ def merged(current, *wanted):
         (("2", None, "Zwiebel"), ("Zwiebeln", "2")),
         (("2", None, "zwiebeln"), ("Zwiebeln", "2")),
         (("2", None, "Rote Zwiebel"), ("Zwiebeln", "2, Rote Zwiebel")),
-        (("500", "g", "Mehl Type 550"), ("Mehl", "500 g, Mehl Type 550")),
+        (("500", "g", "Mehl Type 550"), ("Mehl", "Type 550")),
+        (("450", "g", "Mehl", "Type 550"), ("Mehl", "Type 550")),
+        (("450", "g", "Weizenmehl", "gesiebt, Type 550"), ("Mehl", "Type 550")),
+        (("450", "g", "Weizenmehl", "550"), ("Mehl", "Type 550")),
+        (("450", "g", "Weizenmehl 1050"), ("Mehl", "Type 1050")),
+        (("450", "g", "Mehl", "500 g zum Bestäuben"), ("Mehl", "")),
+        (("450", "g", "Mehl", "Tipo 00"), ("Mehl", "Tipo 00")),
+        (("450", "g", "Tipo 00"), ("Mehl", "Tipo 00")),
+        (("1,5", "kg", "Dinkelmehl (Type 630)"), ("Dinkelmehl", "1 ½ kg, Type 630")),
+        (("1", "kg", "Mehl"), ("Mehl", "")),
+        (("2", "Packung", "Mehl"), ("Mehl", "2 Packung")),
+        (("200", "g", "Mehl", "gesiebt"), ("Mehl", "")),
         (("200", "g", "Gouda"), ("Gouda", "200 g")),  # an article of its own
         (("200", "g", "Emmentaler"), ("Käse", "200 g, Emmentaler")),
-        (("1½", "Tasse", "Basmatireis"), ("Basmatireis", "1 ½ Tasse")),
+        (("1½", "Tasse", "Basmatireis"), ("Basmatireis", "")),
         (("", None, "Salz"), ("Salz", "")),
         (("1–2", "EL", "Krams vom Markt"), ("Krams vom Markt", "1–2 EL")),
         (("3", "Blatt", "Krams"), ("Krams", "3 Blatt")),
@@ -75,6 +86,13 @@ def test_same_article_within_a_recipe():
     assert entries(*lines) == [("Mehl", "1 ⅘ kg + 2 EL"), ("Zwiebeln", "2, Rote Zwiebel"), ("Zwiebeln", "1")]
     found = namer({"Mehl", "Rote Zwiebel", "Zwiebel"}).entries([Line(*line) for line in lines])
     assert [e.lines for e in found] == [(0, 1, 2), (3,), (4,)]
+    # flour to dust with is the same flour; another type is not
+    assert entries(("50", "g", "Mehl"), ("450", "g", "Weizenmehl Type 550")) == [("Mehl", "Type 550")]
+    assert entries(("600", "g", "Mehl"), ("600", "g", "Mehl 550")) == [("Mehl", "1 ⅕ kg, Type 550")]
+    assert entries(("50", "g", "Mehl 405"), ("450", "g", "Mehl 550")) == [
+        ("Mehl", "Type 405"),
+        ("Mehl", "Type 550"),
+    ]
 
 
 # Merging into the list
@@ -88,12 +106,19 @@ def test_same_article_within_a_recipe():
         (("Mehl", "500 g"), ("Mehl", "2 EL"), ("Mehl", "500 g + 2 EL", "id0")),
         (("Mehl", "500 g + 2 EL"), ("Mehl", "1 EL"), ("Mehl", "500 g + 3 EL", "id0")),
         (("Mehl", ""), ("Mehl", "200 g"), ("Mehl", "200 g", "id0")),
-        (("Mehl", "123 g"), ("Mehl", ""), ("Mehl", "123 g", "id0")),
         (("Mehl", "Bio"), ("Mehl", "200 g"), ("Mehl", "Bio + 200 g", "id0")),
         (("Mehl", "500g Bio, regional"), ("Mehl", "200 g"), ("Mehl", "500g Bio, regional + 200 g", "id0")),
         (("Mehl", "1–2 EL"), ("Mehl", "2 EL"), ("Mehl", "3–4 EL", "id0")),
         (("Käse", "200 g, Emmentaler"), ("Käse", "100 g, Emmentaler"), ("Käse", "300 g, Emmentaler", "id0")),
         (("Käse", "Emmentaler"), ("Käse", "100 g, Emmentaler"), ("Käse", "100 g, Emmentaler", "id0")),
+        # flour types
+        (("Mehl", ""), ("Mehl", "Type 550"), ("Mehl", "Type 550", "id0")),
+        (("Mehl", "Bio"), ("Mehl", "Type 550"), ("Mehl", "Bio, Type 550", "id0")),
+        (("Mehl", "Type 405"), ("Mehl", "Type 550"), ("Mehl", "Type 550", None)),
+        (("Mehl", "Type 550"), ("Mehl", "1,5 kg"), ("Mehl", "1 ½ kg, Type 550", "id0")),
+        (("Mehl", "Type 550"), ("Dinkelmehl", "Type 630"), ("Dinkelmehl", "Type 630", None)),
+        (("Mehl", "Dinkelmehl"), ("Dinkelmehl", "Type 630"), ("Mehl", "Dinkelmehl Type 630", "id0")),
+        (("Mehl", "Dinkelmehl"), ("Mehl", ""), ("Mehl", "", None)),
         # another name is another entry: no id, so a new one
         (("Käse", "200 g"), ("Käse", "100 g, Emmentaler"), ("Käse", "100 g, Emmentaler", None)),
         (("Zwiebeln", "2, Rote Zwiebel"), ("Zwiebeln", "1"), ("Zwiebeln", "1", None)),
@@ -105,6 +130,32 @@ def test_same_article_within_a_recipe():
 )  # fmt: skip
 def test_merge(on_list, wanted, result):
     assert merged([on_list], wanted) == [result]
+
+
+@pytest.mark.parametrize(
+    ("on_list", "wanted"),
+    [
+        (("Mehl", "Type 550"), ("Mehl", "Type 550")),
+        (("Mehl", "type 550, Bio"), ("Mehl", "Type 550")),
+        (("Mehl", "550"), ("Mehl", "Type 550")),
+        (("Mehl", "Type 550"), ("Mehl", "")),
+        (("Mehl Type 550", ""), ("Mehl", "Type 550")),
+        (("Weizenmehl", "Type 550"), ("Mehl", "Type 550")),
+        (("Mehl", "1000g"), ("Mehl", "")),
+        # written by 0.4.0 and 0.4.1
+        (("Mehl", "Type 550 + 450 g"), ("Mehl", "Type 550")),
+        (("Mehl", "450 g, Weizenmehl"), ("Mehl", "")),
+        (("Mehl", "450 g, Weizenmehl Type 550"), ("Mehl", "Type 550")),
+    ],
+)
+def test_what_is_on_the_list_stays_untouched(on_list, wanted):
+    assert merged([on_list], wanted) == []
+
+
+def test_the_same_flour_type_comes_first():
+    on_list = [("Mehl", ""), ("Mehl", "Type 550")]
+    assert merged(on_list, ("Mehl", "Type 550")) == []
+    assert merged(on_list, ("Mehl", "1,5 kg, Type 550")) == [("Mehl", "1 ½ kg, Type 550", "id1")]
 
 
 def test_two_wanted_for_one_entry_are_written_once():
@@ -306,6 +357,16 @@ def test_send_adds_to_the_list_in_bring_ids(connected, bring):
         "TO_PURCHASE",
     )
     assert courgettes["uuid"] not in ("", None, "u1")
+
+
+def test_nothing_is_written_if_all_is_on_the_list(connected, bring):
+    bring.purchase = [{"uuid": "u1", "itemId": "Mehl", "specification": "Type 550"}]
+    line = {"quantity": "450", "unit": "g", "name": "Weizenmehl", "note": "Type 550"}
+    (item,) = connected.post("/shopping/preview", {"lines": [line]}).json()["items"]
+    sent = {k: item[k] for k in ("article", "specification")}
+    assert sent == {"article": "Mehl", "specification": "Type 550"}
+    assert connected.post("/shopping/send", {"items": [sent]}).status_code == 200
+    assert not bring.writes
 
 
 def test_send_errors(api, bring):

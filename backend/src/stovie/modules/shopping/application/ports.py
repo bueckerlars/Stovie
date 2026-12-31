@@ -73,6 +73,7 @@ class ShoppingListProvider(Protocol):
         self, account: Account, list_id: str, change: Callable[[Sequence[ListItem]], Sequence[ListItem]]
     ) -> None:
         """Calls `change` with the items still to buy and writes what it returns; an item without id is new.
+        Writes nothing if there is nothing to change.
         Raises ListMissing, and WriteUnconfirmed if only the write failed."""
 
 

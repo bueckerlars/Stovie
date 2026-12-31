@@ -106,6 +106,8 @@ class BringProvider:
                     raise ListMissing("Die gewählte Liste gibt es in Bring! nicht mehr.")
                 current = (await bring.get_list(list_id)).items.purchase
                 items = change([ListItem(i.itemId, i.specification, i.uuid) for i in current])
+                if not items:
+                    return
                 # Without an id Bring! overwrites the entry of the same article. The library repeats a failed
                 # write itself; the ids and full specifications make that harmless.
                 body = [
