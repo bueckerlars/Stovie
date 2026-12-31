@@ -23,6 +23,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 - "Haushalt & Konto" → "Zutaten-Zuordnung" shows which food each name in your recipes stands for and lets you correct it.
 - Optional decision model (`DECISION_MODEL_SPECIFICATION`): maps names the catalogue does not know and suggests substitutes for missing ingredients.
 - "Mit KI erfinden" in the "Neues Rezept" menu: a new recipe from your ingredients, with cuisine, time, servings, diet and up to two purchases. Refine the draft with a wish or ask for another one before saving. Saved recipes are marked "KI-generiert". Uses `MODEL_SPECIFICATION`.
+- Send a recipe's ingredients to Bring!: "Auf Einkaufsliste" on the recipe, for the servings shown, without staples unless you tick them. Amounts are added to what is already on the list. Connect your account under "Haushalt & Konto" → "Bring!". The ingredients can also be copied as text. Uses an unofficial library.
+
+### Changed
+
+- `APP_SECRET_KEY` now encrypts the stored Bring! passwords. After changing it, users have to connect Bring! again.
 
 ### Deprecated
 

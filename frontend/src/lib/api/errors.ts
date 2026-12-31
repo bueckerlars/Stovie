@@ -66,6 +66,13 @@ const MESSAGES: Record<string, string> = {
   login_required: 'Dafür musst du dich anmelden.',
   not_found: 'Das gibt es nicht (mehr).',
   not_owner: 'Nur der Ersteller kann dieses Rezept bearbeiten.',
+  bring_login_failed:
+    'Bring! hat die Anmeldung abgelehnt. Prüfe E-Mail und Passwort. Wenn du dich bei Bring! mit Google oder Apple anmeldest, lege dort zuerst ein Passwort an.',
+  bring_unavailable: 'Bring! antwortet gerade nicht. Versuch es später noch einmal.',
+  bring_send_unconfirmed:
+    'Bring! hat das Senden nicht bestätigt. Schau in Bring! nach, ob etwas angekommen ist, bevor du es noch einmal versuchst.',
+  bring_list_missing: 'Diese Liste gibt es in Bring! nicht mehr. Wähle eine andere.',
+  bring_not_connected: 'Bring! ist noch nicht verbunden.',
   forbidden: 'Dafür fehlt dir die Berechtigung.'
 };
 

@@ -45,7 +45,7 @@ Environment variables, usually in `.env` (template: [.env.example](../.env.examp
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `APP_SECRET_KEY` | none, **required** | 32+ characters (`openssl rand -hex 32`); the app refuses to start otherwise. Currently only length-checked, keep it stable anyway. |
+| `APP_SECRET_KEY` | none, **required** | 32+ characters (`openssl rand -hex 32`); the app refuses to start otherwise. Encrypts the stored Bring! passwords; after a change users connect Bring! again. |
 | `APP_BASE_URL` | `http://localhost:8000` | The public origin exactly as typed in the browser: scheme, host and port if not default, no path. Every state-changing request is checked: its `Origin` (or `Referer`) must equal this origin, otherwise 403. Invite and password-reset links are built from it. |
 | `APP_ENV` | `prod` | `prod` or `dev`. **Never `dev` in production**: `dev` drops the `Secure` flag and the `__Host-` prefix of the session and refresh cookies and switches logs to console format. In `prod` the cookies are `Secure`, so the site must be served over HTTPS (browsers accept them on `http://localhost` only). |
 | `TRUSTED_PROXIES` | empty | Comma-separated addresses or networks of reverse proxies. Only then is `X-Forwarded-For` used for the client IP (rate limits, audit log, sessions list). Empty means the direct peer is the client. |
@@ -160,6 +160,7 @@ Open the public URL: **Admin-Konto anlegen** creates the first (admin) account. 
 - **One worker.** Imports run one at a time; a queued import waits for the one before it. Unfinished and failed imports keep their source until the user discards them under "Offene Importe"; nothing deletes them automatically.
 - The guest rate limit of public share links (120 requests per 15 minutes and address) is in memory and resets on restart.
 - Link import needs outbound internet access from the container and refuses private, loopback and link-local addresses (SSRF protection); fetches time out after 10 s and are limited to 5 MB of HTML. Use `STOVIE_IMPORTING__ALLOWED_INTERNAL_HOSTS` for a deliberate exception.
+- Bring! needs outbound access to `api.getbring.com`. Stovie uses an unofficial library for it, which can break when Bring! changes its API. Switch the feature off with `STOVIE_MODULES__DISABLED=shopping`.
 - No built-in TLS, HSTS, backups or email: password resets and invites are links the admin hands over.
 
 ## Go-live checklist

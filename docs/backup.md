@@ -32,4 +32,4 @@ In the app, export all recipes as a ZIP of schema.org JSON-LD files. This is por
 
 ## Restore
 
-Stop the container, replace `stovie.db` and `media/` in the volume with the backup (delete any `stovie.db-wal` and `stovie.db-shm`), start the container. The same `APP_SECRET_KEY` is needed to keep existing sessions valid.
+Stop the container, replace `stovie.db` and `media/` in the volume with the backup (delete any `stovie.db-wal` and `stovie.db-shm`), start the container. The same `APP_SECRET_KEY` is needed to read the stored Bring! passwords; with another one, users connect Bring! again. Sessions stay valid.

@@ -225,9 +225,11 @@
               {/if}
             </Text>
           {/if}
-          <div class="flex items-center gap-2 md:col-start-2 md:row-start-1 md:mt-1 md:self-start">
-            <Button href={cookHref} class="h-10 flex-1 md:flex-none">
-              <Icon name="play" size="sm" />Kochen starten
+          <div
+            class="flex flex-wrap items-center gap-1.5 sm:gap-2 md:col-start-2 md:row-start-1 md:mt-1 md:self-start"
+          >
+            <Button href={cookHref} class="h-10 flex-1 px-3 sm:px-5 md:flex-none">
+              <Icon name="play" size="sm" class="max-[389px]:hidden" />Kochen starten
             </Button>
             <FavoriteButton
               favorite={recipe.is_favorite}

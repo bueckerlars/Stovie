@@ -26,7 +26,7 @@
 | **0.2.0** | **MCP** | MCP-Server unter `/mcp`, persönliche API-Tokens mit Rechten je Token, Obergrenze je Nutzer durch den Admin (3.8) |
 | **0.3.0** | **KI** | ModelRegistry + Logfire, Worker + ImportJob-Pipeline, KI-Import (Link-Fallback, Screenshot, Foto/Handschrift, Text, PDF), Teilen vom Handy (Share Target, iOS-Kurzbefehl mit Token-Scope `imports:create`), Zutatenkatalog mit LLM-Mapping, „Was kann ich kochen?“, KI-Generierung |
 | **0.4.0** | **Playground** | Kochprotokolle, neue Version aus Protokoll, Diff, Timeline, KI-Review der Protokolle |
-| **0.5.0** | **Einkaufen** | Einkaufsliste aus Rezepten, Zusammenführung, Bring!-Integration |
+| **0.5.0** | **Einkaufen** | Zutaten an Bring! senden (vorgezogen, ADR-0028) |
 
 Die Reihenfolge ab 0.4.0 ist vorläufig. Playground und Einkaufsliste brauchen keine KI und könnten auch vorgezogen werden.
 
@@ -166,7 +166,9 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 - **KI-Review (einfach):** „Analysiere die letzten N Protokolle und schlage die nächste Iteration vor“. Die KI begründet ihre Vorschläge und verweist dabei auf die jeweiligen Protokolle
 - Optional (später): Varianten/Branches („vegane Variante“) als Fork eines Rezepts
 
-### 3.6 Einkaufsliste & Bring!-Integration · 0.5.0
+### 3.6 Einkaufsliste & Bring!-Integration
+**Stand (ADR-0028):** Stovie schickt die Zutaten eines Rezepts direkt an eine Bring!-Liste und speichert selbst keine Einkaufsliste. Jeder Nutzer verbindet sein eigenes Bring!-Konto. Der Dialog „Auf Einkaufsliste“ zeigt die Artikel für die eingestellten Portionen; Basiszutaten sind abgewählt. Steht ein Artikel schon auf der Liste, wird die Menge dazugezählt. Schalter für Mengen und Duplikate und ein zwischengespeichertes Access-Token gibt es nicht. Die folgenden Punkte beschreiben den ursprünglichen Umfang.
+
 - **Einkaufsliste (intern):** aus einem oder mehreren Rezepten (bzw. konkreten Versionen) erzeugen. Portionen werden skaliert, gleiche Zutaten über den Zutatenkatalog zusammengeführt (200 g + 300 g Mehl → 500 g Mehl), Basiszutaten optional ausgeblendet
 - Aus „Was kann ich kochen?“ heraus kommen nur die **fehlenden** Zutaten auf die Liste
 - Vor dem Senden gibt es einen Review-Schritt: Einträge abhaken/entfernen/ergänzen
@@ -191,7 +193,7 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 **Rollen**
 | Rolle | Rechte |
 |-------|--------|
-| `admin` | wie `member` (keine Sonderrechte an fremden Rezepten) + Nutzerverwaltung, Einladungen, Registrierungsmodus (ab 0.5.0 auch Integrationen wie Bring!) |
+| `admin` | wie `member` (keine Sonderrechte an fremden Rezepten) + Nutzerverwaltung, Einladungen, Registrierungsmodus |
 | `member` | eigene Rezepte (inkl. Import, bearbeiten nur eigene), öffentliche Rezepte anderer lesen, duplizieren und favorisieren, eigenes Profil und Passwort (später auch Playground, Einkaufsliste, eigene API-Tokens) |
 
 **Erster Nutzer wird Admin**
@@ -723,10 +725,7 @@ CookLog(id, version_id, cooked_at, cooked_by, rating, ratings_detail{},   # 0.4.
         notes, verdict, photos[])
 CookLogDeviation(id, cook_log_id, type, target, before, after, note)   # 0.4.0
 AIRun(id, use_case, model, input_ref, output_json, trace_id, created_at)  # 0.3.0 · Nachvollziehbarkeit; Kosten in Logfire
-ShoppingList(id, name, created_by, created_at, synced_at, provider, target_list_id)   # 0.5.0
-ShoppingListItem(id, list_id, ingredient_id, display_name, quantity, unit,   # 0.5.0
-                 source_version_ids[], checked, synced)
-IntegrationConfig(id, provider, settings_json, secret_encrypted, status, last_error)  # 0.5.0 · Bring!-Login (Fernet)
+ShoppingConnection(user_id, provider, email, secret_encrypted, list_id, list_name)   # Bring!-Konto je Nutzer (ADR-0028)
 ImportJob(id, source_type, status, error, draft_json, recipe_id, created_by, created_at)   # 0.3.0
 SourceAsset(id, import_job_id, recipe_id, kind, url | blob_path, mime, page_no)  # 0.3.0 · Original bleibt erhalten
 ```
@@ -805,13 +804,12 @@ GET/POST        /api/versions/{id}/cooklogs
 POST            /api/cooklogs/{id}/to-version
 POST            /api/recipes/{id}/ai/review   # Iterationsvorschlag
 
-# ── 0.5.0 ───────────────────────────────────────────────
-POST            /api/shopping-lists               # aus Rezept-Versionen / fehlenden Zutaten
-GET/PATCH       /api/shopping-lists/{id}
-POST            /api/shopping-lists/{id}/sync     # an konfigurierten Provider senden
+# ── Bring! (ADR-0028) ───────────────────────────────────
+GET/PUT/DELETE  /api/integrations/bring           # Konto und Zielliste des Nutzers
 POST            /api/integrations/bring/test      # Login testen, gibt Listen zurück
 GET             /api/integrations/bring/lists     # verfügbare Bring!-Listen
-PUT/DELETE      /api/integrations/bring           # Zugangsdaten + Zielliste speichern/trennen
+POST            /api/shopping/preview             # Zutaten → Artikel, Angabe, Basiszutat
+POST            /api/shopping/send                # Artikel an die Liste senden
 ```
 
 ## 8. Nicht-funktionale Anforderungen

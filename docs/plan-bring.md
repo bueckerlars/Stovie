@@ -1,8 +1,8 @@
 # Bring! integration
 
-Decided 2026-12-31, not started. Spec 3.6, [ADR-0006](adr/0006-bring.md).
+Built, except for the check with a real account (step 6). Spec 3.6, [ADR-0006](adr/0006-bring.md), [ADR-0028](adr/0028-bring-integration.md).
 
-**Starts when** the `bring` column of the ingredient catalogue (branch `feat/bring-articles`) is on `main`. Then rebase `feat/bring` onto `main`. Stages 5 and 6 are not needed. The release number is set at release time.
+The release number is set at release time.
 
 ## Done when
 
@@ -28,18 +28,18 @@ Decided 2026-12-31, not started. Spec 3.6, [ADR-0006](adr/0006-bring.md).
 ## Article, specification and merging
 
 - Names are looked up with `ingredients.api.explain(names, sender)` when the dialog opens, so stored ids are not needed and public recipes of other users work too.
-- **Article:** the typed name if it is itself a Bring! article ("Basmatireis"), otherwise `Food.bring`: Bring!'s article for the food or its wider kind ("Rote Zwiebel" → "Zwiebeln", "Gouda" → "Käse"). If that is empty, the catalogue's plural, or its name when it has no plural. An unknown ingredient keeps the typed name. Bring! shows a picture only for its own article names: 534 of the 668 catalogue foods have one, the rest arrive as custom articles.
+- **Article:** the typed name if it is itself a Bring! article ("Basmatireis"), otherwise `Food.bring`: Bring!'s article for the food or its wider kind ("Rote Zwiebel" → "Zwiebeln", "Emmentaler" → "Käse"). If that is empty, the catalogue's plural, or its name when it has no plural. An unknown ingredient keeps the typed name. Bring! shows a picture only for its own article names: 534 of the 668 catalogue foods have one, the rest arrive as custom articles.
 - **Specification:** the amount, plus the typed name unless that is the singular or plural of the article: "Zwiebel" → "Zwiebeln" / "2"; "Rote Zwiebel" → "Zwiebeln" / "2, Rote Zwiebel"; "Mehl Type 550" → "Mehl" / "500 g, Mehl Type 550". The article alone can be too general in the shop.
-- **Same article twice** (within the recipe, or already on the list): merge only when the added name is equal. Add amounts when the unit is equal; g/kg and ml/l count as the same unit. Otherwise append: "500 g + 2 EL". Text Stovie cannot read stays: "Bio + 200 g". Ranges add both ends. With a different added name, create a separate entry with its own new `uuid`, so that Gouda and Emmentaler can be ticked off one by one; without a `uuid`, `bring-api` overwrites the existing entry.
+- **Same article twice** (within the recipe, or already on the list): merge only when the added name is equal. Add amounts when the unit is equal; g/kg and ml/l count as the same unit. Otherwise append: "500 g + 2 EL". Text Stovie cannot read stays: "Bio + 200 g". Ranges add both ends. With a different added name, create a separate entry with its own new `uuid`, so that Emmentaler and Bergkäse can be ticked off one by one; without a `uuid`, `bring-api` overwrites the existing entry.
 - Articles on the Bring! list are matched through the catalogue as well. Only items still to buy count, not the "recently used" ones. An update sends the existing item's `uuid`.
 
 ## Design
 
-- **Module `shopping`**, last in the import order. Port `ShoppingListProvider` (`lists`, `items`, `save`), adapter `adapters/outbound/bring.py`. The merge rules are pure functions in `domain`.
+- **Module `shopping`**, last in the import order. Port `ShoppingListProvider` (`articles`, `lists`, `update`), adapter `adapters/outbound/bring.py`. The naming and merge rules are in `application/articles.py`: they use `ingredients.api`, so they cannot be in `domain`.
 - **Table `shopping_connection`**, one row per user: `user_id`, `provider`, `email`, `secret_encrypted`, `list_id`, `list_name`. Additive migration.
 - **Password:** Fernet, key derived from `APP_SECRET_KEY`. `cryptography` becomes a direct dependency. It is never returned to the frontend or logged. If the key changes, the user has to connect again; say so in `docs/backup.md`. Deactivating a user deletes their connection (`UserDeactivated`).
 - **Login on every use.** No token cache: `bring-api` needs a full login anyway to load the list's language and article names.
-- **`bring-api` is pinned** (1.2.0 when checked; pulls in `aiohttp`, `orjson`, `mashumaro`, `paho-mqtt`). `BringMissingFieldException` does not inherit from `BringException`, and an unsupported list language raises `ValueError`; the adapter has to map both. Set a total timeout.
+- **`bring-api` is pinned** (1.2.0 when checked; pulls in `aiohttp`, `orjson`, `mashumaro`, `paho-mqtt`). `BringMissingFieldException` does not inherit from `BringException` and unexpected answers raise `ValueError`; the adapter maps both. Set a total timeout.
 - **Capability** `shopping`, off with `STOVIE_MODULES__DISABLED=shopping`.
 
 ```
@@ -56,7 +56,7 @@ POST   /api/v1/shopping/send              selected articles → merged into the 
 
 ## Steps
 
-1. `shopping` domain: article, specification and merge rules, with unit tests.
+1. Article, specification and merge rules, with unit tests.
 2. Connection: table, encryption, port, fake, Bring! adapter, endpoints. Contract suite for the port; the adapter runs against a fake HTTP server.
 3. Preview and send.
 4. Frontend: feature `shopping` with the settings section and the dialog, built from existing components. Regenerate the API client.

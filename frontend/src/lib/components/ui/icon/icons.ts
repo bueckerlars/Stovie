@@ -13,6 +13,7 @@ import LogOut from '@lucide/svelte/icons/log-out';
 import Plus from '@lucide/svelte/icons/plus';
 import Search from '@lucide/svelte/icons/search';
 import Share2 from '@lucide/svelte/icons/share-2';
+import ShoppingBasket from '@lucide/svelte/icons/shopping-basket';
 import Timer from '@lucide/svelte/icons/timer';
 import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 import Users from '@lucide/svelte/icons/users';
@@ -82,6 +83,7 @@ export const icons = {
   plus: Plus,
   search: Search,
   'share-2': Share2,
+  'shopping-basket': ShoppingBasket,
   timer: Timer,
   'triangle-alert': TriangleAlert,
   users: Users,

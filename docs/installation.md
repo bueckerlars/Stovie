@@ -41,7 +41,7 @@ The container runs as a non-root user with a read-only root filesystem. Database
 
 ## Configuration
 
-All settings are environment variables in `.env`, see [.env.example](../.env.example). Required: `APP_SECRET_KEY` (32+ characters; the app refuses to start otherwise) and, in practice, `APP_BASE_URL`. The secret is currently only length-checked at startup and nothing is signed or encrypted with it, so changing it does not log anyone out (sessions are opaque tokens stored in the database); keep it stable anyway, later releases may use it.
+All settings are environment variables in `.env`, see [.env.example](../.env.example). Required: `APP_SECRET_KEY` (32+ characters; the app refuses to start otherwise) and, in practice, `APP_BASE_URL`. The secret encrypts the users' Bring! passwords in the database. Keep it stable: after a change everyone has to connect Bring! again. It does not log anyone out (sessions are opaque tokens stored in the database).
 
 ## AI (optional)
 
