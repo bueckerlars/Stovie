@@ -19,7 +19,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 - Personal API tokens can carry the scope `imports:create`, which lets `POST /api/v1/imports` take `Authorization: Bearer` (for the iOS Shortcut). Tokens work on no other REST route; the admin's limit still covers only `mcp:*` scopes.
 - Photo import is offered only when `MODEL_SPECIFICATION` has a model that reads images (a built-in table, overridable with `MODEL_CAPABILITIES`). Images go to those models only; without one, this is logged at start.
 - "Kochen?" in the navigation: enter what you have and see which recipes fit best and what is missing. Works without AI.
-- Ingredient names are suggested while you type, from a catalogue of 630 foods. Recipes link to it when saved; existing recipes are linked in the background after the upgrade.
+- Ingredient names are suggested while you type, from a catalogue of 668 foods. Recipes link to it when saved; existing recipes are linked in the background after the upgrade.
 - "Haushalt & Konto" → "Zutaten-Zuordnung" shows which food each name in your recipes stands for and lets you correct it.
 - Optional decision model (`DECISION_MODEL_SPECIFICATION`): maps names the catalogue does not know and suggests substitutes for missing ingredients.
 - "Mit KI erfinden" in the "Neues Rezept" menu: a new recipe from your ingredients, with cuisine, time, servings, diet and up to two purchases. Refine the draft with a wish or ask for another one before saving. Saved recipes are marked "KI-generiert". Uses `MODEL_SPECIFICATION`.
