@@ -1,4 +1,5 @@
-"""ModelRegistry: turns `MODEL_SPECIFICATION` into a Pydantic AI model, failing fast (SPEC 5.5).
+"""ModelRegistry: turns `MODEL_SPECIFICATION` and `DECISION_MODEL_SPECIFICATION` into a Pydantic AI
+model, failing fast (SPEC 5.5).
 
 `check_specification` runs in every process and never imports `pydantic_ai`; `build_model` runs only
 where models are called (the worker).
@@ -25,6 +26,9 @@ _PREFIXES = {
     r"deepseek-": "deepseek",
 }
 _KEYLESS = {"ollama"}  # need a base URL instead of a key
+# DECISION_MODEL_SPECIFICATION: provider to Pydantic AI's name for its decisions endpoint.
+_DECISIONS = {"google": "google-decisions", "openai": "openai-decisions", "typesafe": "typesafe"}
+_VARIABLE = {False: "MODEL_SPECIFICATION", True: "DECISION_MODEL_SPECIFICATION"}
 
 
 def _split(entry: str) -> tuple[str, str] | None:
@@ -36,16 +40,22 @@ def _split(entry: str) -> tuple[str, str] | None:
 
 
 def check_specification(
-    specification: Sequence[str], api_keys: Mapping[str, SecretStr], base_urls: Mapping[str, str]
+    specification: Sequence[str],
+    api_keys: Mapping[str, SecretStr],
+    base_urls: Mapping[str, str],
+    *,
+    decisions: bool = False,
 ) -> list[tuple[str, str]]:
     """(provider, model) per entry. Raises ModuleConfigError naming the entry and the missing variable."""
     parsed: list[tuple[str, str]] = []
     for i, entry in enumerate(specification):
-        where = f'MODEL_SPECIFICATION[{i}] "{entry}"'
+        where = f'{_VARIABLE[decisions]}[{i}] "{entry}"'
         parts = _split(entry)
         if parts is None:
             raise ModuleConfigError(f"{where}: unknown provider, write it as provider/model")
         name = parts[0]
+        if decisions and name not in _DECISIONS:
+            raise ModuleConfigError(f"{where}: no decision models there, use {', '.join(_DECISIONS)}")
         env = name.upper()
         if name in _KEYLESS and not base_urls.get(name):
             raise ModuleConfigError(f"{where}: PROVIDER_BASE_URL__{env} is missing")
@@ -56,7 +66,11 @@ def check_specification(
 
 
 def build_model(
-    specification: Sequence[str], api_keys: Mapping[str, SecretStr], base_urls: Mapping[str, str]
+    specification: Sequence[str],
+    api_keys: Mapping[str, SecretStr],
+    base_urls: Mapping[str, str],
+    *,
+    decisions: bool = False,
 ) -> Model:
     """One model, or a FallbackModel over all entries in order. Raises ModuleConfigError."""
     from pydantic_ai.models import infer_model
@@ -64,7 +78,8 @@ def build_model(
     from pydantic_ai.providers import Provider, infer_provider_class
 
     models: list[Model] = []
-    for i, (name, model) in enumerate(check_specification(specification, api_keys, base_urls)):
+    checked = check_specification(specification, api_keys, base_urls, decisions=decisions)
+    for i, (name, model) in enumerate(checked):
         key = api_keys[name].get_secret_value() if name in api_keys else ""
         url = base_urls.get(name, "")
 
@@ -72,9 +87,10 @@ def build_model(
             kwargs = {k: v for k, v in (("api_key", key), ("base_url", url)) if v}
             return infer_provider_class(name)(**kwargs)
 
+        kind = _DECISIONS[name] if decisions else name
         try:
-            models.append(infer_model(f"{name}:{model}", provider_factory=provider))
+            models.append(infer_model(f"{kind}:{model}", provider_factory=provider))
         except Exception as e:  # unknown provider, missing extra, unsupported base URL
-            where = f'MODEL_SPECIFICATION[{i}] "{specification[i]}"'
+            where = f'{_VARIABLE[decisions]}[{i}] "{specification[i]}"'
             raise ModuleConfigError(f"{where}: provider '{name}' cannot be used: {e}") from e
     return models[0] if len(models) == 1 else FallbackModel(models[0], *models[1:])

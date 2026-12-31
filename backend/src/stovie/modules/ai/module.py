@@ -1,17 +1,21 @@
-"""AI module registration. Without `MODEL_SPECIFICATION` it registers nothing."""
+"""AI module registration. Without a model specification it registers nothing."""
 
 from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from functools import cache
 from typing import Any
 from uuid import UUID
 
 import structlog
 from fastapi import APIRouter
 
+from stovie.modules.ai import api
 from stovie.modules.ai.adapters.outbound.capabilities import vision_entries
 from stovie.modules.ai.adapters.outbound.registry import check_specification
+from stovie.modules.ai.application.decisions import DecisionModel
+from stovie.modules.ai.application.ingredient_mapping import MapIngredients
 from stovie.modules.importing.api import ImportService, ModelExtractor
 from stovie.modules.recipes.api import RecipeDraft
 from stovie.platform.health.model import HealthCheck
@@ -45,10 +49,14 @@ class LazyExtractor:
 
 class AiModule:
     name = "ai"
-    requires: tuple[str, ...] = ("identity", "importing")
+    requires: tuple[str, ...] = ("identity", "ingredients", "recipes", "importing")
+
+    def __init__(self) -> None:
+        self._jobs: list[JobRunner] = []
 
     def register(self, container: Container) -> None:
         ai = container.settings.ai
+        self._register_decisions(container)
         if not ai.model_specification:
             return
         keys, urls = ai.provider_api_key, ai.provider_base_url
@@ -67,6 +75,24 @@ class AiModule:
 
         container.get(ImportService).model_extractor = LazyExtractor(build)
 
+    def _register_decisions(self, container: Container) -> None:
+        ai = container.settings.ai
+        self._jobs, api._decision_model = [], None
+        if not ai.decision_model_specification:
+            return
+        spec, keys, urls = ai.decision_model_specification, ai.provider_api_key, ai.provider_base_url
+        check_specification(spec, keys, urls, decisions=True)
+
+        @cache
+        def build() -> DecisionModel:
+            from stovie.modules.ai.adapters.outbound.decision import PydanticDecisionModel
+            from stovie.modules.ai.adapters.outbound.registry import build_model
+
+            return PydanticDecisionModel(build_model(spec, keys, urls, decisions=True))
+
+        api._decision_model = build
+        self._jobs = [JobRunner("map_ingredients", MapIngredients(build, container.clock).run_next)]
+
     def routers(self) -> list[APIRouter]:
         return []
 
@@ -77,7 +103,7 @@ class AiModule:
         return []
 
     def jobs(self) -> list[JobRunner]:
-        return []
+        return self._jobs
 
     def capabilities(self, settings: Any) -> dict[str, bool]:
         spec = settings.ai.model_specification

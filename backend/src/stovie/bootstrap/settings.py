@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AliasChoices, Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from stovie.bootstrap import defaults
@@ -24,21 +24,23 @@ class AiSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore", env_nested_delimiter="__")
 
     model_specification: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    decision_model_specification: Annotated[list[str], NoDecode] = Field(default_factory=list)
     provider_api_key: dict[str, SecretStr] = Field(default_factory=dict)
     provider_base_url: dict[str, str] = Field(default_factory=dict)
     # Overrides the capability table per entry: {"ollama/my-model": ["vision"]}
     model_capabilities: dict[str, list[str]] = Field(default_factory=dict)
     logfire_token: SecretStr | None = None
 
-    @field_validator("model_specification", mode="before")
+    @field_validator("model_specification", "decision_model_specification", mode="before")
     @classmethod
-    def _parse(cls, v: object) -> object:
+    def _parse(cls, v: object, info: ValidationInfo) -> object:
         if not isinstance(v, str):
             return v
         try:
             return json.loads(v) if v.strip() else []
         except json.JSONDecodeError:
-            raise ValueError('MODEL_SPECIFICATION must be a JSON list, e.g. ["openai/<model>"]') from None
+            name = str(info.field_name).upper()
+            raise ValueError(f'{name} must be a JSON list, e.g. ["openai/<model>"]') from None
 
     @field_validator("provider_api_key", "provider_base_url", mode="before")
     @classmethod

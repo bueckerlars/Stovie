@@ -53,9 +53,11 @@ forbidden_modules =
 
 # importing's use cases call other modules through their api facades, which pull in fastapi for route types.
 [importlinter:contract:importing-application-no-frameworks]
-name = importing application uses no framework (api facades excepted)
+name = importing and ai application use no framework (api facades excepted)
 type = forbidden
-source_modules = stovie.modules.importing.application
+source_modules =
+    stovie.modules.importing.application
+    stovie.modules.ai.application
 forbidden_modules =
     fastapi
     sqlalchemy
@@ -65,6 +67,8 @@ ignore_imports =
     stovie.modules.importing.application.** -> stovie.modules.identity.api
     stovie.modules.importing.application.** -> stovie.modules.recipes.api
     stovie.modules.importing.application.** -> stovie.modules.ingredients.api
+    stovie.modules.ai.application.** -> stovie.modules.recipes.api
+    stovie.modules.ai.application.** -> stovie.modules.ingredients.api
 
 # Templates for the first module (replace <m> per module or generate from the module list):
 # [importlinter:contract:<m>-layers]
@@ -86,6 +90,14 @@ layers =
     stovie.modules.ingredients.adapters
     stovie.modules.ingredients.application
     stovie.modules.ingredients.domain
+
+# ai hexagon.
+[importlinter:contract:ai-layers]
+name = ai hexagon
+type = layers
+layers =
+    stovie.modules.ai.adapters
+    stovie.modules.ai.application
 
 # identity hexagon.
 [importlinter:contract:identity-layers]

@@ -72,7 +72,8 @@ def main() -> None:
         raise SystemExit(f"Invalid configuration: {fields}") from None
     configure_logging(dev=settings.app_env == "dev")
     os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")  # pydantic_ai prints a banner to stdout otherwise
-    if settings.ai.model_specification and settings.ai.logfire_token:
+    uses_models = settings.ai.model_specification or settings.ai.decision_model_specification
+    if uses_models and settings.ai.logfire_token:
         configure_telemetry(settings.ai.logfire_token)
     try:
         wiring = build(settings)
