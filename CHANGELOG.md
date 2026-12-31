@@ -4,6 +4,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-31
+
+### Changed
+
+- Bring!: flour, sugar, rice, pasta and other dry goods go to the list without an amount as long as one usual package is enough. A matching entry that is already on the list stays as it is.
+
+### Fixed
+
+- Bring!: the flour type is recognised in the name and in the note of an ingredient. "450 g Weizenmehl (Type 550)" now goes with "Mehl", "Type 550" on the list instead of adding a second entry.
+
 ## [0.4.1] - 2026-12-31
 
 ### Fixed
