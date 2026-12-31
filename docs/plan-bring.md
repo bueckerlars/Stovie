@@ -1,8 +1,6 @@
 # Bring! integration
 
-Built, except for the check with a real account (step 6). Spec 3.6, [ADR-0006](adr/0006-bring.md), [ADR-0028](adr/0028-bring-integration.md).
-
-The release number is set at release time.
+Built and checked with a real account; released with 0.4.0. Spec 3.6, [ADR-0006](adr/0006-bring.md), [ADR-0028](adr/0028-bring-integration.md).
 
 ## Done when
 

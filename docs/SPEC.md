@@ -25,10 +25,10 @@
 | **0.1.0 (MVP)** | **Reine Rezept-App** | Auth & Nutzerverwaltung (3.7), Rezepte anlegen/bearbeiten/löschen, Bilder, Tags, Volltextsuche & Filter, Portionen skalieren, Kochansicht, Import per Link **nur über schema.org/JSON-LD** (ohne LLM), Export/Backup, Health-Service, responsive Web-App |
 | **0.2.0** | **MCP** | MCP-Server unter `/mcp`, persönliche API-Tokens mit Rechten je Token, Obergrenze je Nutzer durch den Admin (3.8) |
 | **0.3.0** | **KI** | ModelRegistry + Logfire, Worker + ImportJob-Pipeline, KI-Import (Link-Fallback, Screenshot, Foto/Handschrift, Text, PDF), Teilen vom Handy (Share Target, iOS-Kurzbefehl mit Token-Scope `imports:create`), Zutatenkatalog mit LLM-Mapping, „Was kann ich kochen?“, KI-Generierung |
-| **0.4.0** | **Playground** | Kochprotokolle, neue Version aus Protokoll, Diff, Timeline, KI-Review der Protokolle |
-| **0.5.0** | **Einkaufen** | Zutaten an Bring! senden (vorgezogen, ADR-0028) |
+| **0.4.0** | **KI-Etappen 2–6, Bring!** | Hintergrund-Importe, PDF, Teilen vom Handy, Zutatenkatalog, „Was kann ich kochen?“, KI-Generierung, Zutaten an Bring! senden (ADR-0021, ADR-0028) |
+| **0.5.0** | **Playground** | Kochprotokolle, neue Version aus Protokoll, Diff, Timeline, KI-Review der Protokolle |
 
-Die Reihenfolge ab 0.4.0 ist vorläufig. Playground und Einkaufsliste brauchen keine KI und könnten auch vorgezogen werden.
+Stand 31.12.2026: Bring! kam mit 0.4.0, der Playground folgt mit 0.5.0. Wo unten noch „0.4.0“ beim Playground und „0.5.0“ bei Einkauf und Bring! steht, ist die ursprüngliche Planung gemeint. Die Reihenfolge ab 0.5.0 ist vorläufig. Playground und Einkaufsliste brauchen keine KI und könnten auch vorgezogen werden.
 
 **Was 0.1.0 bewusst schon vorbereitet, damit später nichts migriert werden muss**
 - **Versionen im Datenmodell:** Jede Bearbeitung legt intern eine neue `RecipeVersion` an. In 0.1.0 gibt es dafür den „Verlauf“ (Dialog im Menü „Mehr“) mit einem einfachen Diff gegen die aktuelle Fassung und Wiederherstellen. Kochprotokolle, der Zwei-Versionen-Diff und KI-Review kommen mit dem Playground

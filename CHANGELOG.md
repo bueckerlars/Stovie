@@ -4,6 +4,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-31
+
 ### Added
 
 - Imports run in the background: the dialog closes at once and the new recipe form shows the progress, then the draft beside its original (page images, text or link; on phones under "Original"). "Offene Importe" in the "Neues Rezept" menu lists unfinished and failed imports to open, retry or discard.
