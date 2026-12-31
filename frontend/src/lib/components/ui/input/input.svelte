@@ -1,10 +1,35 @@
 <script lang="ts">
   import type { HTMLInputAttributes } from 'svelte/elements';
   import { cn, type WithElementRef } from '$lib/utils';
+  import { SuggestionList, Suggestions, type Suggest } from '../suggestions';
 
-  type Props = WithElementRef<HTMLInputAttributes, HTMLInputElement>;
+  type Props = WithElementRef<HTMLInputAttributes, HTMLInputElement> & {
+    /** Makes it a combobox: asked while typing, the typed text always stays possible. */
+    suggest?: Suggest;
+  };
 
-  let { class: className, ref = $bindable(null), value = $bindable(), ...rest }: Props = $props();
+  let {
+    class: className,
+    ref = $bindable(null),
+    value = $bindable(),
+    suggest,
+    ...rest
+  }: Props = $props();
+
+  const uid = $props.id();
+  const list = new Suggestions(
+    `${uid}-suggestions`,
+    (fetched) => fetched.filter((s) => s !== value),
+    (item) => (value = item)
+  );
+  const combobox = $derived(
+    suggest && {
+      ...list.aria,
+      oninput: () => list.typed(String(value ?? ''), suggest),
+      onkeydown: (e: KeyboardEvent) => void list.keydown(e),
+      onblur: () => list.close()
+    }
+  );
 </script>
 
 <input
@@ -15,4 +40,6 @@
     className
   )}
   {...rest}
+  {...combobox}
 />
+{#if suggest}<SuggestionList {list} anchor={ref} />{/if}
