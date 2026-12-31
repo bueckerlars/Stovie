@@ -20,6 +20,8 @@ dependencies = [
   "pydantic-ai-slim[anthropic,google,openai,typesafe]>=2.78.0",
   "logfire>=6.1.0",
   "pypdfium2>=5.15.2",
+  "bring-api==1.2.0",
+  "cryptography>=51.0.0",
 ]
 
 [dependency-groups]
