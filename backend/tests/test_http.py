@@ -119,6 +119,19 @@ def test_spa_serving_and_api_not_swallowed(tmp_path):
     assert make_client().get("/recipes/123").status_code == 404  # no build, no SPA
 
 
+def test_spa_cache_headers_never_mix_releases(tmp_path):
+    (tmp_path / "index.html").write_text("<html>app</html>")
+    (tmp_path / "service-worker.js").write_text("sw")
+    (tmp_path / "_app" / "immutable").mkdir(parents=True)
+    (tmp_path / "_app" / "immutable" / "a.123.js").write_text("js")
+    client = make_client(static=tmp_path)
+    for path in ("/", "/login", "/service-worker.js"):
+        assert client.get(path).headers["cache-control"] == "no-cache"
+    assert "immutable" in client.get("/_app/immutable/a.123.js").headers["cache-control"]
+    gone = client.get("/_app/immutable/old.js")
+    assert gone.status_code == 404 and gone.headers["cache-control"] == "no-store" and not gone.content
+
+
 def test_cursor_paging():
     assert decode_cursor(None) is None
     assert decode_cursor(encode_cursor({"id": "x"})) == {"id": "x"}

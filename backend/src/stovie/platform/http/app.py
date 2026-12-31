@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from starlette.exceptions import HTTPException
 from starlette.routing import Route
 from starlette.types import ASGIApp
@@ -86,11 +86,18 @@ def create_app(
 
 
 def _mount_spa(app: FastAPI, root: Path) -> None:
+    # Always explicit: without it, browsers and CDNs pick a lifetime and mix files of two releases.
+    revalidate = {"Cache-Control": "no-cache"}
+    hashed = {"Cache-Control": "public, max-age=31536000, immutable"}
+
     @app.get("/{path:path}", include_in_schema=False)
-    def spa(path: str) -> FileResponse:
+    def spa(path: str) -> Response:
         if path == "api" or path.startswith(("api/", "internal/")):
             raise HTTPException(404)
         target = (root / path).resolve()
         if path and target.is_relative_to(root) and target.is_file():
-            return FileResponse(target)
-        return FileResponse(root / "index.html")
+            immutable = target.is_relative_to(root / "_app" / "immutable")
+            return FileResponse(target, headers=hashed if immutable else revalidate)
+        if path.startswith("_app/"):  # a chunk of another release: HTML here would be cached as the script
+            return Response(status_code=404, headers={"Cache-Control": "no-store"})
+        return FileResponse(root / "index.html", headers=revalidate)
