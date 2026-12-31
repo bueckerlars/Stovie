@@ -236,3 +236,16 @@ def test_yeast_cube_is_a_unit() -> None:
 )
 def test_split_listing(line, parts):
     assert api.split_listing(line) == parts
+
+
+def test_http_suggest(tmp_path):
+    from test_identity_http import PW, Api
+    from test_recipes_http import make_app
+
+    a = Api(make_app(tmp_path)[1])
+    assert a.get("/ingredients/suggest?q=zuchini").status_code == 401
+    a.post("/auth/setup", {"email": "a@example.com", "password": PW, "display_name": "A"})
+    a.login("a@example.com")
+    assert a.get("/ingredients/suggest?q=zuchini").json()["items"][0] == "Zucchini"
+    assert len(a.get("/ingredients/suggest?q=e&limit=3").json()["items"]) == 3
+    assert a.get("/ingredients/suggest?q=" + "a" * 101).status_code == 422

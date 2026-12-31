@@ -8,7 +8,7 @@ from decimal import Decimal
 
 @dataclass(frozen=True, slots=True)
 class ParsedIngredient:
-    """One ingredient line split into parts. `name` stays free text in 0.1.0 (no catalogue yet).
+    """One ingredient line split into parts. `name` is free text; `catalog` maps it to a food.
 
     `unit` is a canonical singular label ("EL", "TL", "g", "Prise", "cup", ...), never a plural or alias.
     `quantity_max` is set only for ranges ("1-2 EL": quantity=1, quantity_max=2).

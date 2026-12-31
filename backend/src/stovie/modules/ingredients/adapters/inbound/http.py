@@ -1,14 +1,16 @@
-"""HTTP adapter: POST /ingredients/parse."""
+"""HTTP adapter: POST /ingredients/parse, GET /ingredients/suggest."""
 
 from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from stovie.modules.ingredients.application.use_cases import parse_ingredient_lines
+from stovie.modules.ingredients.application.use_cases import IngredientService, parse_ingredient_lines
 from stovie.modules.ingredients.domain.model import ParsedIngredient
+from stovie.platform.http.app import get_container
+from stovie.platform.kernel.container import Container
 
 
 class ParseRequest(BaseModel):
@@ -40,11 +42,28 @@ class ParseResponse(BaseModel):
     items: list[ParsedIngredientOut]
 
 
+class SuggestResponse(BaseModel):
+    items: list[str]
+
+
+def service(c: Annotated[Container, Depends(get_container)]) -> IngredientService:
+    return c.get(IngredientService)
+
+
 def build_router() -> APIRouter:
     router = APIRouter(prefix="/ingredients", tags=["ingredients"])
 
     @router.post("/parse")
     def parse(body: ParseRequest) -> ParseResponse:
         return ParseResponse(items=[ParsedIngredientOut.of(p) for p in parse_ingredient_lines(body.lines)])
+
+    @router.get("/suggest")
+    def suggest(
+        svc: Annotated[IngredientService, Depends(service)],
+        q: Annotated[str, Query(max_length=100)],
+        limit: Annotated[int, Query(ge=1, le=20)] = 8,
+    ) -> SuggestResponse:
+        """Catalogue spellings for a typed name, typos included. Never another user's names."""
+        return SuggestResponse(items=svc.catalog.suggest(q, limit))
 
     return router
