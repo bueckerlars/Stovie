@@ -212,20 +212,21 @@
         ? await api.importing.confirm(handedOver.id, input, keepImage)
         : await api.recipes.create({ ...input, visibility });
       // The import endpoint has no visibility field.
-      let followUpError = '';
+      let visibilityError = '';
+      let imageError = '';
       if (handedOver && visibility !== 'private') {
         try {
           await api.recipes.setVisibility(created.id, visibility);
         } catch (e) {
           // The import is saved: a second confirm would only fail.
-          followUpError = `Das Rezept ist gespeichert, aber noch privat. ${errorMessage(e)}`;
+          visibilityError = ` Es ist noch privat. ${errorMessage(e)}`;
         }
       }
       for (const image of pending) {
         try {
           await api.recipes.addImage(created.id, image.blob);
         } catch (e) {
-          followUpError ||= `Das Rezept ist gespeichert, aber nicht alle Bilder. ${errorMessage(e)}`;
+          imageError = ` Nicht alle Bilder wurden gespeichert. ${errorMessage(e)}`;
         }
       }
       if (filledSteps(values.steps).some((s) => s.image)) {
@@ -234,12 +235,12 @@
           const step_images = await uploadStepImages(created.id);
           await api.recipes.update(created.id, { steps: input.steps, step_images });
         } catch (e) {
-          followUpError ||= `Das Rezept ist gespeichert, aber nicht alle Bilder. ${errorMessage(e)}`;
+          imageError = ` Nicht alle Bilder wurden gespeichert. ${errorMessage(e)}`;
         }
       }
       // A failed follow-up must not lose the recipe: continue in the editor where it can be retried.
-      if (followUpError) {
-        notice = followUpError;
+      if (visibilityError || imageError) {
+        notice = `Das Rezept ist gespeichert.${visibilityError}${imageError}`;
         await goto(resolve('/recipes/[id]/edit', { id: created.id }));
       } else {
         await goto(resolve('/recipes/[id]', { id: created.id }));

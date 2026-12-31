@@ -612,16 +612,31 @@ def test_a_refused_source_leaves_no_file(world, monkeypatch):
     assert blobs.data == {} and len(calls) == 2
 
 
-@pytest.mark.parametrize("failed", [True, False])
-def test_discarding_takes_the_replaced_draft_along_unless_the_model_failed(world, failed):
-    jobs, repo, blobs, model, _, me = world
+def test_discarding_brings_the_replaced_draft_back(world):
+    jobs, _, blobs, _, _, me = world
     old = jobs.submit(Source(request=REQUEST), me)
     jobs.run_next()
-    model.fail = ExtractionFailed() if failed else None
     new = jobs.replace(old.id, lambda r: r, me)
     jobs.run_next()
     jobs.discard(new.id, me)
-    assert list(repo.jobs) == ([old.id] if failed else []) and len(blobs.data) == int(failed)
+    assert [j.id for j in jobs.list_open(me)] == [old.id] and len(blobs.data) == 1
+
+
+def test_a_draft_stays_while_another_job_leads_back_to_it(world):
+    jobs, repo, _, model, _, me = world
+    old = jobs.submit(Source(request=REQUEST), me)
+    jobs.run_next()
+    first, second = (jobs.replace(old.id, lambda r: r, me) for _ in range(2))
+    jobs.run_next()
+    jobs.confirm(first.id, jobs.get(first.id, me).preview.draft, me)
+    model.fail = ExtractionFailed()
+    jobs.run_next()
+    assert jobs.get(second.id, me).job.status is JobStatus.FAILED and jobs.get(old.id, me).preview
+    model.fail = None
+    jobs.retry(second.id, me)
+    jobs.run_next()
+    jobs.confirm(second.id, jobs.get(second.id, me).preview.draft, me)
+    assert old.id not in repo.jobs
 
 
 def test_a_retry_starts_counting_crashes_again(world):

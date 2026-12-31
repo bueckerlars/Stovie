@@ -330,10 +330,12 @@ class ImportJobs:
         return [j for j in jobs if j.id not in replaced]
 
     def _delete_replaced(self, uow: ImportingUow, job: ImportJob) -> list[SourceAsset]:
-        """Deletes the drafts before `job`. Returns their files, to delete after the commit."""
+        """Deletes the drafts before the saved `job`, except one that another open job may still lead back
+        to. Returns their files, to delete after the commit."""
         assets: list[SourceAsset] = []
         while job.replaces and (old := uow.jobs.get(job.replaces)):
-            if old.created_by != job.created_by or not old.discardable:
+            needed = {j.replaces for j in uow.jobs.open_jobs(job.created_by)}  # `job` is not among them
+            if old.created_by != job.created_by or not old.discardable or old.id in needed:
                 break
             assets += uow.jobs.assets(old.id)
             uow.jobs.delete(old.id)
@@ -425,14 +427,13 @@ class ImportJobs:
         return [a for a in found if a.kind is not AssetKind.REQUEST]
 
     def discard(self, job_id: UUID, actor: Actor) -> None:
-        """Deletes the job and its sources. Not while it runs, and not once saved as a recipe."""
+        """Deletes the job and its sources. Not while it runs, and not once saved as a recipe. A draft it
+        took the place of is listed again."""
         with self._uow() as uow:
             job = self._own(uow, job_id, actor)
             if not job.discardable:
                 raise ConflictError("Dieser Import kann gerade nicht verworfen werden.")
             assets = uow.jobs.assets(job_id)
-            if job.status is JobStatus.REVIEW:  # one that failed leaves the draft before it
-                assets += self._delete_replaced(uow, job)
             uow.jobs.delete(job_id)
             uow.commit()
         self._delete_blobs(assets)

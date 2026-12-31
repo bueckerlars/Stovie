@@ -184,6 +184,15 @@ describe('RecipeForm with an import', () => {
     const confirm = vi.spyOn(api.importing, 'confirm').mockResolvedValue({ id: 'r1' });
     vi.spyOn(api.recipes, 'setVisibility').mockRejectedValue(new Error('offline'));
     const user = userEvent.setup();
+    vi.spyOn(api.recipes, 'addImage').mockRejectedValue(new Error('offline'));
+    carryDraft({
+      from: 'j0',
+      to: 'j1',
+      refined: true,
+      values: emptyValues(),
+      pending: [{ id: 'new-1', url: 'blob:x', blob: new Blob() }],
+      visibility: 'private'
+    });
     const { unmount } = render(RecipeForm, { mode: 'create', importJob: importJob() });
     await user.click(screen.getByRole('radio', { name: /Öffentlich/ }));
     await user.click(save());
@@ -202,7 +211,7 @@ describe('RecipeForm with an import', () => {
       images: []
     } as never);
     render(RecipeForm, { mode: 'edit', id: 'r1' });
-    expect(await screen.findByRole('alert')).toHaveTextContent('gespeichert, aber noch privat');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/noch privat.*Nicht alle Bilder/);
   });
 
   it('shows the form again when saving finds a problem', async () => {
