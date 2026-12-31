@@ -10,3 +10,4 @@
 | [backup.md](backup.md) | Backup and restore |
 | [development.md](development.md) | Run and check locally |
 | [plan-ai-stage-1.md](plan-ai-stage-1.md) | Implementation plan for AI stage 1 |
+| [plan-bring.md](plan-bring.md) | Implementation plan for the Bring! integration |
