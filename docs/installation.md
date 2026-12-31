@@ -45,7 +45,7 @@ All settings are environment variables in `.env`, see [.env.example](../.env.exa
 
 ## AI (optional)
 
-Without configuration Stovie makes no AI calls. To import recipes from pasted text, photos or screenshots, PDFs, and from links whose page has no structured recipe data, set a model and its key in `.env`, then `docker compose up -d`:
+Without configuration Stovie makes no AI calls. To import recipes from pasted text, photos or screenshots, PDFs, and from links whose page has no structured recipe data, and to have recipes invented from what you have at home, set a model and its key in `.env`, then `docker compose up -d`:
 
 ```sh
 MODEL_SPECIFICATION=["<provider>/<model>"]
@@ -54,7 +54,21 @@ PROVIDER_API_KEY__<PROVIDER>=...
 
 Providers: `google`, `openai`, `anthropic`, `deepseek`, `openrouter`, and `ollama` (set `PROVIDER_BASE_URL__OLLAMA`, no key). Model names are only checked on first use. Photo import and scanned PDFs need a model that reads images: a built-in table knows Gemini, GPT-4o/4.1/5, Claude 3 and later, Pixtral, Mistral Small/Medium and Llava, Qwen-VL and Gemma 3. Photo import is hidden without one, and the start log says so (`ai_no_vision_model`). For a model the table does not know, set `MODEL_CAPABILITIES={"ollama/my-model": ["vision"]}` (or `[]` to turn vision off).
 
-What leaves your server: the pasted text, the uploaded images (re-encoded, without EXIF data), the text or the pages of a PDF, or the visible text of such a page, goes to the configured provider. Imports run in the worker process; the originals are kept with the recipe. This costs money with cloud providers; each user is limited to 20 AI imports per hour.
+What leaves your server: the pasted text, the uploaded images (re-encoded, without EXIF data), the text or the pages of a PDF, or the visible text of such a page, goes to the configured provider. Imports run in the worker process; the originals are kept with the recipe. This costs money with cloud providers; each user is limited to 20 AI imports and generated recipes per hour.
+
+For a generated recipe, what you enter in the dialog, the names of your tags and, when refining, the draft go to the provider. The model may ignore a limit such as "Nur Vorhandenes" or a diet: check the recipe, especially with allergies.
+
+### Decision model
+
+"Was kann ich kochen?" works without AI: Stovie knows about 630 foods. A decision model can map names it does not know and suggest substitutes for missing ingredients:
+
+```sh
+DECISION_MODEL_SPECIFICATION=["google/<model>"]
+```
+
+Providers: `google`, `openai` and `typesafe`, with the same `PROVIDER_API_KEY__<PROVIDER>` variables. It needs a model with a decisions endpoint, so Ollama does not work. We have not measured the accuracy of any model yet and recommend none. Check its mappings under "Haushalt & Konto" → "Zutaten-Zuordnung".
+
+What leaves your server: for mapping, only the unknown ingredient names, in the background and at most 10 per minute. For substitutes, the ingredients you typed and the titles and ingredient lines of the best hits, including public recipes of other users. Each user is limited to 30 such searches per hour.
 
 ## Import from phone and browser
 

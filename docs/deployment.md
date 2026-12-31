@@ -52,6 +52,7 @@ Environment variables, usually in `.env` (template: [.env.example](../.env.examp
 | `STOVIE_MODULES__DISABLED` | empty | Comma-separated module names to switch off. |
 | `STOVIE_IMPORTING__ALLOWED_INTERNAL_HOSTS` | empty | Hosts the link import may fetch although they resolve to private addresses. Everything else private stays blocked. |
 | `MODEL_SPECIFICATION` | empty | JSON list of `provider/model` entries, first is primary, the rest are fallbacks. Empty: no AI. A bad entry stops the start with a message. See [installation.md](installation.md#ai-optional). |
+| `DECISION_MODEL_SPECIFICATION` | empty | Same format, providers `google`, `openai` and `typesafe`. Maps unknown ingredient names and finds substitutes. Empty: catalogue only. |
 | `PROVIDER_API_KEY__<PROVIDER>` | empty | API key per provider named in the list. |
 | `PROVIDER_BASE_URL__<PROVIDER>` | empty | Other endpoint (proxy); required for `ollama`. |
 | `LOGFIRE_TOKEN` | empty | Sends model call traces (tokens, cost, user id, no prompts or answers) to Pydantic Logfire. |

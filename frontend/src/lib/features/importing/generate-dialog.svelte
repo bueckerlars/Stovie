@@ -82,7 +82,7 @@
         id="generate-ingredients"
         help={ingredients.length > MAX_INGREDIENTS
           ? `Es zählen nur die ersten ${MAX_INGREDIENTS} Zutaten.`
-          : 'Salz, Öl und andere Basiszutaten sind immer dabei.'}
+          : 'Salz, Öl und gängige Gewürze sind immer dabei.'}
       >
         {#snippet children(attrs)}
           <ChipInput

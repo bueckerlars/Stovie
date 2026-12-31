@@ -1,6 +1,8 @@
 # Stovie – Projekt-Spec (High-Level)
 
-> Projektname: **Stovie** · Status: Entwurf v0.13 · Stand: 14.12.2026
+> Projektname: **Stovie** · Status: Entwurf v0.14 · Stand: 31.12.2026
+>
+> **Änderung in v0.14:** Etappen 4 bis 6 der KI, damit ist die Reihe aus ADR-0021 gebaut: Zutatenkatalog als Datei im Repo mit privaten Zuordnungen je Nutzer (ADR-0025), „Was kann ich kochen?“ mit Ersatzvorschlägen (ADR-0026) und erfundene Rezepte als Job wie ein Import (ADR-0027). Für Zuordnung und Ersatz gibt es eine zweite Modell-Spezifikation, `DECISION_MODEL_SPECIFICATION`.
 >
 > **Änderung in v0.13:** Etappe 3 der KI (ADR-0024): Teilen vom Handy und aus dem Browser. Android teilt über das Share Target der PWA, das der Service Worker statt des Backends annimmt. iOS bekommt eine Anleitung für den Kurzbefehl statt einer signierten Datei. Das Bookmarklet nutzt die Sitzung statt eines Tokens. Geteilte Importe starten erst nach einem Tipp auf „Importieren“. API-Tokens gelten in der REST-API nur auf Routen mit eigenem Scope, bisher nur `POST /api/v1/imports`.
 >
@@ -94,6 +96,8 @@ Ziel: Jede Rezeptzeile wird zu `(Menge, Einheit, Zutat aus dem Katalog, Notiz)`.
 4. **Lernen:** Ein neues Mapping wird als Alias gespeichert. Dieselbe Zeile braucht beim nächsten Mal kein LLM mehr
 5. Startkatalog: kuratierte Seed-Liste mit ca. 500 gängigen Zutaten inklusive Basiszutaten-Flag, im Repo versioniert
 
+**Stand Etappe 4 (ADR-0025):** 630 Zutaten im Repo. Beim Speichern zählt nur ein genauer Treffer nach der Normalisierung, der Fuzzy-Match liefert nur Vorschläge beim Tippen. Statt des LLMs wählt ein Entscheidungsmodell unter den vorhandenen Einträgen und legt keine neuen an. Gelernte Zuordnungen sind privat je Nutzer.
+
 ### 3.2 Import · Link per JSON-LD **0.1.0**, alles andere 0.3.0
 
 **In 0.1.0:** nur **Link-Import ohne KI**. Die URL wird abgerufen (SSRF-Schutz, 8.1), das schema.org/Recipe-JSON-LD bzw. Microdata über `recipe-scrapers` ausgelesen und als vorausgefülltes Formular angezeigt. Der Nutzer prüft und speichert. Das Rezeptbild wird übernommen. Findet sich kein strukturiertes Rezept, gibt es eine klare Meldung („Auf dieser Seite wurde kein Rezept erkannt. Du kannst es manuell anlegen.“). Ist die URL schon in der Sammlung, gibt es einen Hinweis mit Link zum bestehenden Rezept. Der Abruf läuft synchron mit 10 s Timeout, ein Worker ist dafür noch nicht nötig.
@@ -136,11 +140,15 @@ Pro Quellentyp gibt es einen eigenen Extractor-Adapter. Die Pipeline und das Zie
 - **Stufe 2 (KI):** LLM bewertet die Top-Treffer, schlägt Ersatzzutaten für Fehlendes vor
 - Semantische Suche (Embeddings) ist ein Kandidat für später
 
+**Stand Etappe 5 (ADR-0026):** Die Suche umfasst eigene und öffentliche Rezepte, umschaltbar auf „Meine“. Ersatz kommt nur aus den eingegebenen Zutaten, vom Entscheidungsmodell und nach den Treffern. Eine Bewertung der Treffer gibt es nicht. Die Zuordnung der Zutaten lässt sich unter „Haushalt & Konto“ ansehen und korrigieren.
+
 ### 3.4 Erstellen (KI-assistiert) · 0.3.0
 - Eingabe: vorhandene Zutaten + Vorgaben (Küche, Zeitbudget, Portionen, Ernährungsform, „nur das Vorhandene“ vs. „max. 2 Zukäufe“)
 - Ausgabe: 1–3 Rezeptvorschläge als strukturierte Entwürfe
 - Entwurf kann verfeinert („schärfer“, „ohne Ofen“) und dann als Rezept (Version 1) übernommen werden
 - KI-generierte Rezepte werden als solche markiert (`origin: ai_generated`)
+
+**Stand Etappe 6 (ADR-0027):** Ein Entwurf je Anfrage. „Anderer Vorschlag“ fragt erneut und nennt die schon gesehenen Titel. „Verfeinern“ ersetzt den Entwurf durch einen neuen. Ob das Modell „nur das Vorhandene“ und die Ernährungsform einhält, wird nicht geprüft.
 
 ### 3.5 Rezept-Playground (Kern-Differenzierung) · 0.4.0
 Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commits und Notizen.
@@ -619,6 +627,8 @@ LOGFIRE_TOKEN=...
 
 **Erweiterung (vorgesehen, nicht in 0.3.0):** Rollenspezifische Specs, z. B. `MODEL_SPECIFICATION__VISION` und `MODEL_SPECIFICATION__CHEAP` für Normalisierung. Fehlt eine Rolle, greift die Standard-Spec.
 
+**Etappe 4 (ADR-0025):** `DECISION_MODEL_SPECIFICATION` folgt denselben Regeln mit denselben Keys, für Entscheidungsmodelle von `google`, `openai` und `typesafe`.
+
 **Kostentracking mit Logfire**
 - `logfire.instrument_pydantic_ai()` (+ HTTPX/FastAPI) im Composition Root. Jeder Agent-Run erzeugt Spans mit Modell, Tokens und Kosten
 - Jeder Span bekommt Attribute `use_case` (z. B. `import.vision`, `generate`, `normalize`), `user_id` und `import_job_id`. So lassen sich Kosten in Logfire nach Feature und Nutzer auswerten
@@ -698,7 +708,7 @@ McpLimit(user_id, scopes[])                                             # 0.2.0 
 AppSetting(key, value)                                                  # u. a. registration_mode
 AuditEvent(id, user_id?, type, ip, user_agent, details_json, created_at)
 LoginAttempt(id, key[account|ip], value_hash, attempted_at)             # Rate-Limiting
-Ingredient(id, canonical_name, en_key, aliases[], is_staple)  # 0.3.0 · Zutatenkatalog; en_key = englischer Schlüssel für externe Modelle/Daten
+Ingredient(id, canonical_name, en_key, aliases[], is_staple)  # Datei im Repo statt Tabelle (ADR-0025), id = uuid5(en_key); Tabelle nur: ingredient_alias(user_id, name, ingredient_id, source)
 Recipe(id, title, tags[], source_url, source_text, origin, current_version_id, created_by (Besitzer), visibility[private|public], created_at, deleted_at)
 RecipeUserState(recipe_id, user_id, is_favorite, last_viewed_at)         # pro Nutzer: Favorit, zuletzt angesehen (ADR-0017)
 RecipeVersion(id, recipe_id, version_no, parent_version_id,
@@ -782,9 +792,12 @@ POST            /api/imports                      # multipart: url | text | file
 GET             /api/imports/{id}                 # Status + Draft + Unsicherheiten
 POST            /api/imports/{id}/confirm         # Review abschließen → Rezept v1
 POST            /share-target                     # PWA Web Share Target (Android)
-POST            /api/search/by-ingredients
-POST            /api/ai/generate          # neue Rezepte aus Zutaten
-POST            /api/ai/refine            # Entwurf verfeinern
+GET             /api/ingredients/suggest          # Namen aus dem Katalog beim Tippen
+GET/PUT         /api/ingredients/mappings         # eigene Zuordnungen ansehen / korrigieren
+POST            /api/search/by-ingredients        # Treffer nach Abdeckung, ggf. substitutes_id
+GET             /api/search/substitutes/{id}      # Ersatz, sobald der Worker fertig ist
+POST            /api/ai/generate                  # neues Rezept aus Zutaten → ImportJob
+POST            /api/ai/refine                    # Entwurf verfeinern → neuer ImportJob
 
 # ── 0.4.0 ───────────────────────────────────────────────
 GET             /api/recipes/{id}/versions/{a}/diff/{b}

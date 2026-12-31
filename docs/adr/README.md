@@ -29,3 +29,6 @@ New records start at ADR-0014: copy the shape of an existing one (Decision, Cont
 | [0022](0022-step-ingredients.md) | Hand-picked ingredients per step |
 | [0023](0023-worker-and-import-jobs.md) | Worker and import jobs |
 | [0024](0024-capture-from-phone-and-browser.md) | Capture from phone and browser: share target, Shortcut token, bookmarklet |
+| [0025](0025-ingredient-catalogue.md) | Ingredient catalogue |
+| [0026](0026-what-can-i-cook.md) | "Was kann ich kochen?" |
+| [0027](0027-recipe-generation.md) | Recipe generation |

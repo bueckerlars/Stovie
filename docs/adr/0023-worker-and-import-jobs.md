@@ -23,3 +23,4 @@ Spec 3.2 wants every import to be a job that keeps its source, and spec 5.6 a wo
 - Discarded jobs delete their files; sources of saved recipes are not deleted with the recipe yet.
 - The worker's heartbeat is a row in the database; the health process reports a missing or stale one as `degraded`.
 - Memory budget (decided 2026-12-14): api, worker and health together may use about 450 MB instead of the 300 MB of the earlier spec 8. Measured in the container (arm64): 345 MB idle (api 145, worker 136, health 64) and 409 MB at the peak of a 10-page scanned PDF import (worker 200). Rendering at 1200 instead of 1600 px would save only about 13 MB, so the budget was raised rather than the processes optimised. Later stages are measured against 450 MB (see deployment.md, Resources).
+- Amendment 2026-12-31: stages 4 to 6 needed no outbox either. `discovery_substitution` is a second table used as a queue ([ADR-0026](0026-what-can-i-cook.md)).
