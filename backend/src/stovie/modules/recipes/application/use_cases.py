@@ -6,7 +6,7 @@ from __future__ import annotations
 import io
 import json
 import zipfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from typing import Any
@@ -19,6 +19,7 @@ from stovie.modules.recipes.application.dto import (
     IngredientInput,
     ListItem,
     RecipeDraft,
+    RecipeLines,
     RecipeQuery,
     ScaledLine,
     VersionDetail,
@@ -168,9 +169,10 @@ class RecipeService:
         names: UserNames,
         clock: Clock,
         ids: IdGenerator,
+        match: Callable[[Iterable[str], UUID], Mapping[str, UUID | None]] = ingredients.match_names,
     ) -> None:
         self._uow, self._blobs, self._images = uow, blobs, images
-        self._names, self._clock, self._ids = names, clock, ids
+        self._names, self._clock, self._ids, self._match = names, clock, ids, match
 
     # --- writes -----------------------------------------------------------------------------------
 
@@ -178,7 +180,7 @@ class RecipeService:
         """`step_images` (one per step, used by duplicate) are copied into the new recipe."""
         now = self._clock.now()
         recipe_id, version_id = self._ids.new_id(), self._ids.new_id()
-        content = _content(draft, self.tag_names(by))
+        content = self._linked(_content(draft, self.tag_names(by)), by)
         copies = [
             None
             if i is None
@@ -288,9 +290,16 @@ class RecipeService:
             uow.commit()
             return self._named(replace(view, version=version))
 
+    def _linked(self, content: Content, owner: UUID) -> Content:
+        """Sets every line's catalogue id from its name. The typed text stays."""
+        ids = self._match([i.name for i in content.ingredients], owner)
+        lines = tuple(replace(i, ingredient_id=ids[i.name]) for i in content.ingredients)
+        return replace(content, ingredients=lines)
+
     def _new_version(
         self, uow: RecipesUow, view: RecipeView, content: Content, summary: str | None, by: UUID
     ) -> RecipeVersion:
+        content = self._linked(content, by)
         version = next_version(
             view.version,
             version_id=self._ids.new_id(),
@@ -322,7 +331,10 @@ class RecipeService:
                 source_text=r.source_text,
                 origin=r.origin,
                 change_summary=f"Kopie von „{r.title}“"[:300],
-                ingredients=[IngredientInput(**asdict(i)) for i in src.version.content.ingredients],
+                ingredients=[
+                    IngredientInput(**{k: v for k, v in asdict(i).items() if k != "ingredient_id"})
+                    for i in src.version.content.ingredients
+                ],
                 **{k: getattr(src.version.content, k) for k in keep if k != "ingredients"},
             ),
             by,
@@ -494,14 +506,19 @@ class RecipeService:
             for v in versions
         ]  # fmt: skip
 
+    @staticmethod
+    def _spelled(uow: RecipesUow, query: RecipeQuery, actor: Actor) -> RecipeQuery:
+        """The tag filter is exact, tags are stored in one spelling."""
+        if not query.tags:
+            return query
+        known = [name for name, _ in uow.recipes.tag_counts(actor.id)]
+        return replace(query, tags=clean_tags(list(query.tags), known))
+
     def search(
         self, query: RecipeQuery, limit: int, after: tuple[str, UUID] | None, actor: Actor
     ) -> list[ListItem]:
         with self._uow() as uow:
-            if query.tags:  # the filter is exact, tags are stored in one spelling
-                known = [name for name, _ in uow.recipes.tag_counts(actor.id)]
-                query = replace(query, tags=clean_tags(list(query.tags), known))
-            rows = uow.recipes.search(query, actor.id, limit + 1, after)
+            rows = uow.recipes.search(self._spelled(uow, query, actor), actor.id, limit + 1, after)
         names = self._names.display_names({r.created_by for r in rows})
         return [replace(r, created_by_name=names.get(r.created_by)) for r in rows]
 
@@ -517,6 +534,49 @@ class RecipeService:
     def find_by_source_url(self, url: str, actor: Actor) -> UUID | None:
         with self._uow() as uow:
             return uow.recipes.find_by_source_url(url, actor.id)
+
+    # --- catalogue links (ADR-0025) ---------------------------------------------------------------
+
+    def ingredient_index(self, query: RecipeQuery, actor: Actor) -> list[RecipeLines]:
+        """All recipes `search` would list, with their current lines."""
+        with self._uow() as uow:
+            return uow.recipes.lines_for(self._spelled(uow, query, actor), actor.id)
+
+    def ingredient_names(self, actor: Actor) -> dict[str, int]:
+        """The names in the actor's own recipes, with their number of lines."""
+        with self._uow() as uow:
+            return uow.recipes.ingredient_names(actor.id).get(actor.id, {})
+
+    def unlinked_names(self) -> dict[UUID, list[str]]:
+        """Per user: names in their own recipes without a catalogue food. For background jobs only."""
+        with self._uow() as uow:
+            return {
+                user: list(names) for user, names in uow.recipes.ingredient_names(None, unlinked=True).items()
+            }
+
+    def link_unlinked(self, owner: UUID | None = None) -> int:
+        """Links lines without a food whose name matches by now; how many. For background jobs only."""
+        with self._uow() as uow:
+            pending = uow.recipes.ingredient_names(owner, unlinked=True)
+        changed = 0
+        for user, names in pending.items():
+            ids = self._match(names, user)
+            with self._uow() as uow:
+                for name, ingredient_id in ids.items():
+                    if ingredient_id:
+                        changed += uow.recipes.link_ingredients(user, [name], ingredient_id, unlinked=True)
+                uow.commit()
+        return changed
+
+    def relink_name(self, name: str, actor: Actor) -> int:
+        """After a correction: every line of the actor that spells this name, linked or not."""
+        wanted = ingredients.normalise(name)
+        with self._uow() as uow:
+            names = uow.recipes.ingredient_names(actor.id).get(actor.id, {})
+            same = [n for n in names if ingredients.normalise(n) == wanted]
+            changed = uow.recipes.link_ingredients(actor.id, same, self._match([name], actor.id)[name])
+            uow.commit()
+        return changed
 
     # --- export -----------------------------------------------------------------------------------
 

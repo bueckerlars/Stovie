@@ -38,6 +38,7 @@ class IngredientLine:
     unit: str | None = None
     note: str | None = None
     group: str | None = None  # "Für den Teig"; order in the tuple is the position
+    ingredient_id: UUID | None = None  # the catalogue food (ingredients module), set on every save
 
 
 @dataclass(frozen=True, slots=True)

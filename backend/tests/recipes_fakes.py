@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
-from stovie.modules.recipes.application.dto import ListItem, ProcessedImage, RecipeQuery
+from stovie.modules.recipes.application.dto import ListItem, ProcessedImage, RecipeLines, RecipeQuery
 from stovie.modules.recipes.application.use_cases import RecipeService
 from stovie.modules.recipes.domain.model import RecipeImage, RecipeVersion, RecipeView
 from stovie.platform.kernel.errors import ValidationFailed
@@ -88,6 +88,47 @@ class FakeRepo:
     def tag_counts(self, viewer: UUID) -> list[tuple[str, int]]:
         return []
 
+    def _lines(self, owner):  # type: ignore[no-untyped-def]
+        for v in self.recipes.values():
+            if not v.recipe.deleted_at and owner in (None, v.recipe.created_by):
+                version = self.versions_[v.recipe.current_version_id]
+                for i in version.content.ingredients:
+                    yield v.recipe, version, i
+
+    def lines_for(self, query, viewer):  # type: ignore[no-untyped-def]
+        """Filters are the SQL adapter's; this returns what the viewer may read."""
+        found: dict[UUID, RecipeLines] = {}
+        for r, version, line in self._lines(None):
+            if r.readable_by(viewer):
+                c = version.content
+                item = ListItem(
+                    r.id, r.title, c.description, c.servings, c.prep_min, c.cook_min, r.tags, r.is_favorite,
+                    r.created_at, None, "", r.created_by, r.visibility,
+                )  # fmt: skip
+                found.setdefault(r.id, RecipeLines(item, version.id, [])).lines.append(line)
+        return list(found.values())
+
+    def ingredient_names(self, owner, *, unlinked=False):  # type: ignore[no-untyped-def]
+        names: dict[UUID, dict[str, int]] = {}
+        for r, _, line in self._lines(owner):
+            if not (unlinked and line.ingredient_id):
+                mine = names.setdefault(r.created_by, {})
+                mine[line.name] = mine.get(line.name, 0) + 1
+        return names
+
+    def link_ingredients(self, owner, names, ingredient_id, *, unlinked=False):  # type: ignore[no-untyped-def]
+        changed = 0
+        for _, version, line in list(self._lines(owner)):
+            if line.name in names and not (unlinked and line.ingredient_id):
+                old = self.versions_[version.id]
+                lines = tuple(
+                    replace(i, ingredient_id=ingredient_id) if i == line else i
+                    for i in old.content.ingredients
+                )
+                self.versions_[version.id] = replace(old, content=replace(old.content, ingredients=lines))
+                changed += 1
+        return changed
+
     def owned_ids(self, owner: UUID) -> list[UUID]:
         return [i for i, v in self.recipes.items() if v.recipe.created_by == owner]
 
@@ -147,6 +188,7 @@ class FakeNames:
 class World:
     def __init__(self) -> None:
         self.repo, self.events, self.blobs = FakeRepo(), [], FakeBlobs()
+        self.foods: dict[str, UUID] = {}  # the catalogue: name to id
         self.service = RecipeService(
             lambda: FakeUow(self.repo, self.events),
             self.blobs,
@@ -154,7 +196,11 @@ class World:
             FakeNames(),
             SystemClock(),
             Uuid7Generator(),
+            match=self.match,
         )
+
+    def match(self, names, owner):  # type: ignore[no-untyped-def]
+        return {n: self.foods.get(n) for n in names}
 
 
 __all__ = ["World", "replace"]

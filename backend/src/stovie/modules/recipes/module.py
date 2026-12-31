@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import structlog
 from fastapi import APIRouter
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -22,6 +23,8 @@ from stovie.platform.kernel.events import Subscription
 from stovie.platform.kernel.module import JobRunner
 from stovie.platform.storage.blob import BlobStorage
 
+log = structlog.get_logger()
+
 
 class RecipesModule:
     name = "recipes"
@@ -29,6 +32,7 @@ class RecipesModule:
 
     def __init__(self) -> None:
         self._index: FtsIndex | None = None
+        self._service: RecipeService | None = None
 
     def register(self, container: Container) -> None:
         sessions = container.get(sessionmaker[Session])
@@ -53,7 +57,7 @@ class RecipesModule:
                 base_url=container.settings.app_base_url,
             ),
         )
-        api._service = service
+        api._service = self._service = service
         self._index = FtsIndex(sessions)
 
     def routers(self) -> list[APIRouter]:
@@ -73,7 +77,18 @@ class RecipesModule:
         return []
 
     def jobs(self) -> list[JobRunner]:
-        return []
+        service = self._service
+        assert service is not None  # noqa: S101  (register runs first)
+        pending = [service.link_unlinked]
+
+        def link_once() -> bool:
+            """Once per worker start: the catalogue only changes with a release."""
+            if not pending:
+                return False
+            log.info("ingredients_linked", lines=pending.pop()())
+            return True
+
+        return [JobRunner("link_ingredients", link_once)]
 
     def capabilities(self, settings: Any) -> dict[str, bool]:
         return {"recipes.share": True}

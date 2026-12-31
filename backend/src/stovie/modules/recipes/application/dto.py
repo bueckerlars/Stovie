@@ -9,7 +9,13 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
-from stovie.modules.recipes.domain.model import Content, Origin, StepIngredients, Visibility
+from stovie.modules.recipes.domain.model import (
+    Content,
+    IngredientLine,
+    Origin,
+    StepIngredients,
+    Visibility,
+)
 
 
 class Sort(StrEnum):
@@ -93,6 +99,15 @@ class ListItem:
     created_by: UUID
     visibility: Visibility
     created_by_name: str | None = None
+
+
+@dataclass(frozen=True)
+class RecipeLines:
+    """A recipe with its current ingredient lines, for matching against a pantry."""
+
+    item: ListItem
+    version_id: UUID
+    lines: list[IngredientLine]
 
 
 @dataclass(frozen=True)

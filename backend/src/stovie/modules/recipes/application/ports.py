@@ -8,7 +8,13 @@ from types import TracebackType
 from typing import Protocol, Self
 from uuid import UUID
 
-from stovie.modules.recipes.application.dto import ListItem, ProcessedImage, RecipeQuery, Sort
+from stovie.modules.recipes.application.dto import (
+    ListItem,
+    ProcessedImage,
+    RecipeLines,
+    RecipeQuery,
+    Sort,
+)
 from stovie.modules.recipes.domain.model import RecipeImage, RecipeShare, RecipeVersion, RecipeView
 from stovie.platform.kernel.events import Event
 
@@ -35,6 +41,17 @@ class RecipeRepository(Protocol):
     ) -> list[ListItem]: ...  # only recipes `viewer` may read; `limit` rows, cursor is (sort_key, id)
     def tag_counts(self, viewer: UUID) -> list[tuple[str, int]]: ...  # over recipes `viewer` may read
     def owned_ids(self, owner: UUID) -> list[UUID]: ...
+    def lines_for(self, query: RecipeQuery, viewer: UUID) -> list[RecipeLines]:
+        """Every hit of `search` with the lines of its current version, in their order."""
+
+    def ingredient_names(self, owner: UUID | None, *, unlinked: bool = False) -> dict[UUID, dict[str, int]]:
+        """Per owner: the names in current versions as typed, with their number of lines.
+        `unlinked`: only lines without a catalogue id."""
+
+    def link_ingredients(
+        self, owner: UUID, names: Collection[str], ingredient_id: UUID | None, *, unlinked: bool = False
+    ) -> int:
+        """Sets the id on the lines with these names in the owner's current versions; how many changed."""
 
 
 class ShareRepository(Protocol):
