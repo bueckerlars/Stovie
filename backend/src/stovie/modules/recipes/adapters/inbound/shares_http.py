@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import time
-from collections import defaultdict, deque
 from collections.abc import Callable, Coroutine
 from datetime import datetime
 from typing import Annotated, Any
@@ -20,8 +18,9 @@ from stovie.modules.recipes.application.shares import SharedRecipe, ShareInfo, S
 from stovie.modules.recipes.domain.model import RecipeImage, ShareKind, StepIngredients
 from stovie.platform.http.app import API_PREFIX, get_container
 from stovie.platform.http.auth import PublicRouter
+from stovie.platform.http.ratelimit import RateLimiter
 from stovie.platform.kernel.container import Container
-from stovie.platform.kernel.errors import RateLimitedError, StovieError
+from stovie.platform.kernel.errors import StovieError
 
 
 def _service(c: Annotated[Container, Depends(get_container)]) -> ShareService:
@@ -136,26 +135,6 @@ _NO_INDEX = {
 GUEST_LIMIT, GUEST_WINDOW = 120, 15 * 60  # requests per client address and seconds
 
 
-class GuestLimiter:
-    """shortcut: in-memory sliding window per process, forgotten on restart; fine for one api process,
-    move to a shared store if the api ever runs with several workers."""
-
-    def __init__(self, limit: int = GUEST_LIMIT, window: float = GUEST_WINDOW) -> None:
-        self.limit, self.window = limit, window
-        self._hits: defaultdict[str, deque[float]] = defaultdict(deque)
-
-    def hit(self, key: str) -> None:
-        now, q = time.monotonic(), self._hits[key]
-        while q and q[0] <= now - self.window:
-            q.popleft()
-        if len(q) >= self.limit:
-            raise RateLimitedError("Zu viele Anfragen. Bitte versuche es später erneut.")
-        q.append(now)
-        if len(self._hits) > 10_000:  # drop idle addresses
-            for k in [k for k, v in self._hits.items() if not v or v[-1] <= now - self.window]:
-                del self._hits[k]
-
-
 class SharedRoute(APIRoute):
     """Adds the no-index and no-referrer headers to every answer, errors included."""
 
@@ -180,7 +159,7 @@ def _guard(request: Request, actor: OptionalActor, ip: ClientIp) -> Actor | None
     if actor is None:
         state = request.app.state
         if getattr(state, "guest_limiter", None) is None:
-            state.guest_limiter = GuestLimiter()
+            state.guest_limiter = RateLimiter(GUEST_LIMIT, GUEST_WINDOW)
         state.guest_limiter.hit(ip)
     return actor
 

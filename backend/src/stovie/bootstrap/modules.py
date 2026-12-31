@@ -7,6 +7,7 @@ from stovie.modules.importing.module import ImportingModule
 from stovie.modules.ingredients.module import module as ingredients_module
 from stovie.modules.mcp_server.module import McpModule
 from stovie.modules.recipes.module import RecipesModule
+from stovie.modules.shopping.module import ShoppingModule
 from stovie.platform.kernel.module import Module
 
 MODULES: list[Module] = [
@@ -17,4 +18,5 @@ MODULES: list[Module] = [
     McpModule(),
     AiModule(),
     DiscoveryModule(),
+    ShoppingModule(),
 ]

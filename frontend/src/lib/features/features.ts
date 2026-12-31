@@ -9,6 +9,7 @@ import imageImporting from './importing/image-manifest';
 import pdfImporting from './importing/pdf-manifest';
 import recipes from './recipes/manifest';
 import sharing from './sharing/manifest';
+import shopping from './shopping/manifest';
 import type { Feature } from './registry';
 
 export const features: Feature[] = [
@@ -21,5 +22,6 @@ export const features: Feature[] = [
   generating,
   imageImporting,
   pdfImporting,
-  sharing
+  sharing,
+  shopping
 ];

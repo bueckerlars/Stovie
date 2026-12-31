@@ -256,7 +256,7 @@ def test_headers(api, guest):
 
 
 def test_guest_limiter_per_address():
-    limiter = shares_http.GuestLimiter(limit=3, window=60)
+    limiter = shares_http.RateLimiter(limit=3, window=60)
     for _ in range(3):
         limiter.hit("1.2.3.4")
     with pytest.raises(RateLimitedError):

@@ -53,16 +53,18 @@ forbidden_modules =
 
 # importing's use cases call other modules through their api facades, which pull in fastapi for route types.
 [importlinter:contract:importing-application-no-frameworks]
-name = importing, ai and discovery application use no framework (api facades excepted)
+name = importing, ai, discovery and shopping application use no framework (api facades excepted)
 type = forbidden
 source_modules =
     stovie.modules.importing.application
     stovie.modules.ai.application
     stovie.modules.discovery.application
+    stovie.modules.shopping.application
 forbidden_modules =
     fastapi
     sqlalchemy
     httpx
+    bring_api
     bcrypt
 ignore_imports =
     stovie.modules.importing.application.** -> stovie.modules.identity.api
@@ -74,6 +76,8 @@ ignore_imports =
     stovie.modules.discovery.application.** -> stovie.modules.ingredients.api
     stovie.modules.discovery.application.** -> stovie.modules.recipes.api
     stovie.modules.discovery.application.** -> stovie.modules.ai.api
+    stovie.modules.shopping.application.** -> stovie.modules.identity.api
+    stovie.modules.shopping.application.** -> stovie.modules.ingredients.api
 
 # Templates for the first module (replace <m> per module or generate from the module list):
 # [importlinter:contract:<m>-layers]
@@ -113,6 +117,14 @@ layers =
     stovie.modules.discovery.application
     stovie.modules.discovery.domain
 
+# shopping hexagon.
+[importlinter:contract:shopping-layers]
+name = shopping hexagon
+type = layers
+layers =
+    stovie.modules.shopping.adapters
+    stovie.modules.shopping.application
+
 # identity hexagon.
 [importlinter:contract:identity-layers]
 name = identity hexagon
@@ -137,6 +149,7 @@ layers =
 name = module import direction
 type = layers
 layers =
+    stovie.modules.shopping
     stovie.modules.discovery
     stovie.modules.ai
     stovie.modules.mcp_server
@@ -314,3 +327,36 @@ forbidden_modules =
     stovie.modules.ai.application
     stovie.modules.ai.adapters
     stovie.modules.ai.module
+
+# Rule 1: shopping sees only other modules' api and events.
+[importlinter:contract:shopping-boundary]
+name = shopping uses only other modules' api and events
+type = forbidden
+source_modules = stovie.modules.shopping
+allow_indirect_imports = True
+forbidden_modules =
+    stovie.modules.identity.domain
+    stovie.modules.identity.application
+    stovie.modules.identity.adapters
+    stovie.modules.identity.module
+    stovie.modules.ingredients.domain
+    stovie.modules.ingredients.application
+    stovie.modules.ingredients.adapters
+    stovie.modules.ingredients.module
+    stovie.modules.recipes.domain
+    stovie.modules.recipes.application
+    stovie.modules.recipes.adapters
+    stovie.modules.recipes.module
+    stovie.modules.importing.domain
+    stovie.modules.importing.application
+    stovie.modules.importing.adapters
+    stovie.modules.importing.module
+    stovie.modules.ai.application
+    stovie.modules.ai.adapters
+    stovie.modules.ai.module
+    stovie.modules.mcp_server.adapters
+    stovie.modules.mcp_server.module
+    stovie.modules.discovery.domain
+    stovie.modules.discovery.application
+    stovie.modules.discovery.adapters
+    stovie.modules.discovery.module

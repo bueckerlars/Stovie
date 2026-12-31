@@ -7,6 +7,7 @@ import { ingredients } from './ingredients';
 import { me } from './me';
 import { recipes } from './recipes';
 import { shares } from './shares';
+import { shopping } from './shopping';
 import { system } from './system';
 import { tokens } from './tokens';
 
@@ -22,6 +23,7 @@ export const api = {
   importing,
   exporting,
   shares,
+  shopping,
   tokens
 };
 
@@ -56,5 +58,12 @@ export type {
   ImportStatus
 } from './importing';
 export type { IngredientMapping, PantryHit, PantrySearch, PantrySubstitute } from './discovery';
+export type {
+  BringAccount,
+  BringConnection,
+  BringList,
+  ShoppingItem,
+  ShoppingLine
+} from './shopping';
 export type { ParsedIngredient } from './ingredients';
 export type { Share, ShareInput, ShareKind, SharedRecipe, SharedView } from './shares';
