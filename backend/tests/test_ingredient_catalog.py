@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -35,6 +36,34 @@ def test_seed_is_unambiguous():
         assert food.key != "none"  # the decision models' own label for "no match"
         for spelling in food.spellings():
             assert owner.setdefault(normalise(spelling), food.key) == food.key, spelling
+
+
+def test_seed_covers_brings_articles():
+    """The food sections of https://web.getbring.com/locale/catalog.de-DE.json, spelled as there."""
+    articles = (Path(__file__).parent / "fixtures" / "bring_articles_de.txt").read_text("utf-8").splitlines()
+    assert {a for a in articles if CATALOG.match(a) is None} == {
+        "Bring!",
+        "Chinesisches Essen",
+        "Indisches Essen",
+        "Italienisches Essen",
+        "Mett für Igel",
+        "Thai Essen",
+        "Vielen Dank",
+        "Zigaretten",
+    }
+    for food in CATALOG.foods:
+        assert not food.bring or food.bring in articles, food.key
+        own = {food.name, food.plural} & set(articles)
+        assert not own or food.bring in own, food.key
+    assert {
+        k: f.bring for k in ("onion", "red_onion", "carrot", "gouda", "capers") if (f := CATALOG.by_key(k))
+    } == {
+        "onion": "Zwiebeln",
+        "red_onion": "Zwiebeln",
+        "carrot": "Karotten",
+        "gouda": "Käse",
+        "capers": "",
+    }
 
 
 def test_seed_staples():

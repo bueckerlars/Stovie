@@ -19,6 +19,7 @@ def load_catalog() -> Catalog:
                 r["plural"],
                 tuple(filter(None, r["aliases"].split("|"))),
                 r["staple"] == "1",
+                r["bring"],
             )
             for r in csv.DictReader(f, delimiter="\t")
         )
