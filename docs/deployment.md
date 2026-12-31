@@ -9,7 +9,7 @@ Operator reference for running Stovie in production. For the first install in fi
 | Tag | Meaning |
 | --- | --- |
 | `0.4.0` | exactly this release, never changes |
-| `0.3` | latest patch of the minor, for hands-off bugfixes |
+| `0.4` | latest patch of the minor, for hands-off bugfixes |
 | `latest` | latest stable release (pre-releases like `0.2.0-rc.1` only get their exact tag) |
 
 Pin the exact version in production and update on purpose. Releases are built from tags by the Release workflow and carry provenance and SBOM attestations.
