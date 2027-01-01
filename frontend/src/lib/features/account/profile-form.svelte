@@ -18,7 +18,7 @@
   });
 </script>
 
-<SettingsSection title="Profil">
+<SettingsSection>
   <Form
     onsubmit={() => {
       saved = false;

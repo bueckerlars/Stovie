@@ -58,7 +58,6 @@
 </script>
 
 <SettingsSection
-  title="Zutaten-Zuordnung"
   description="Welche Zutat hinter den Namen in deinen Rezepten steckt. „Was kann ich kochen?“ sucht danach. Der Text in den Rezepten bleibt, wie er ist."
 >
   <Stack gap={4}>

@@ -24,7 +24,6 @@ const ITEMS = [
 
 beforeEach(() => {
   vi.restoreAllMocks();
-  Element.prototype.scrollIntoView = vi.fn();
   window.matchMedia ??= ((q: string) => ({
     matches: true,
     media: q,
@@ -68,7 +67,7 @@ describe('ShoppingDialog', () => {
     open();
     expect(await screen.findByRole('link', { name: 'Jetzt einrichten' })).toHaveAttribute(
       'href',
-      '/haushalt#bring'
+      '/settings/bring'
     );
     expect(screen.queryByRole('button', { name: /senden/ })).toBeNull();
     await user.click(screen.getByRole('checkbox', { name: 'Salz' }));

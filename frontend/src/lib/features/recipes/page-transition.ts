@@ -3,7 +3,7 @@ import { tick } from 'svelte';
 
 type OnNavigate = Parameters<Parameters<typeof onNavigate>[0]>[0];
 
-const COLLECTIONS = ['/', '/favoriten'];
+const COLLECTIONS = ['/', '/favorites'];
 const RECIPE = /^\/recipes\/(?!new$)[^/]+$/;
 
 /** Whether a navigation enters or leaves the cook view of the recipe it is on. */

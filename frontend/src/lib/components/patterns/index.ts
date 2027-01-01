@@ -5,6 +5,7 @@ export { default as ErrorState } from './error-state.svelte';
 export { default as ConfirmDialog } from './confirm-dialog.svelte';
 export { default as ResponsiveDialog } from './responsive-dialog.svelte';
 export { default as FormField } from './form-field.svelte';
+export { default as SettingsLayout } from './settings-layout.svelte';
 export { default as SettingsSection } from './settings-section.svelte';
 export { default as AuthPage } from './auth-page.svelte';
 export { default as CopyField } from './copy-field.svelte';

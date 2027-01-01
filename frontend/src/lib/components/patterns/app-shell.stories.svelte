@@ -10,13 +10,13 @@
   });
   const nav = [
     { label: 'Sammlung', icon: 'book-open', href: '/' },
-    { label: 'Favoriten', icon: 'heart', href: '/favoriten' },
+    { label: 'Favoriten', icon: 'heart', href: '/favorites' },
     { label: 'Neues Rezept', shortLabel: 'Neu', icon: 'plus', href: '/recipes/new' },
     {
-      label: 'Haushalt & Konto',
+      label: 'Einstellungen',
       shortLabel: 'Konto',
-      icon: 'users',
-      href: '/haushalt',
+      icon: 'settings',
+      href: '/settings',
       section: 'account'
     }
   ] as const;

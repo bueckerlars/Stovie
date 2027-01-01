@@ -2,7 +2,7 @@
 
 AI programs can work with your recipes through the [Model Context Protocol](https://modelcontextprotocol.io).
 
-1. In Stovie open **Haushalt & Konto → Mein Konto → MCP-Zugriff** and create a token. Pick only the permissions the program needs. The token is shown once.
+1. In Stovie open **Einstellungen → MCP-Zugriff** and create a token. Pick only the permissions the program needs. The token is shown once.
 2. Add the server to the client. The page shows the ready command for Claude Code:
 
 ```bash

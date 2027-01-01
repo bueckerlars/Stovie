@@ -6,7 +6,6 @@
 </script>
 
 <SettingsSection
-  title="Export"
   description="Alle Rezepte als JSON-LD, mit Bildern, in einer ZIP-Datei. Das ist auch dein Backup."
 >
   <Button variant="outline" href={api.exporting.all()} download>

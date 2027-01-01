@@ -24,7 +24,7 @@
   }
 </script>
 
-<SettingsSection title="Mitglieder">
+<SettingsSection>
   {#if error}<Alert>{error}</Alert>{/if}
   <Stack as="ul" gap={0}>
     {#each users as user (user.id)}

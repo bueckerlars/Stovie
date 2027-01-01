@@ -22,10 +22,18 @@ export default defineFeature({
       { label: 'Offene-Importe-Dialog', order: 19, component: OpenImportsDialog },
       { label: 'Einfügen und Ablegen', order: 20, component: CaptureListener }
     ],
-    'settings.sections': [
-      { label: 'Vom Handy und Browser importieren', order: 40, component: CaptureSettings }
-    ],
     'recipe.form.aside': [{ label: 'Original', order: 10, component: SourcePanel }],
     'recipe.detail.aside': [{ label: 'Original', order: 10, component: RecipeSources }]
-  }
+  },
+  settings: [
+    {
+      slug: 'import',
+      label: 'Import',
+      icon: 'smartphone',
+      tone: 'herb',
+      group: 'recipes',
+      order: 10,
+      component: CaptureSettings
+    }
+  ]
 });

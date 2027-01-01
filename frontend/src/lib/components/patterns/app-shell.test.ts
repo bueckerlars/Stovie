@@ -9,10 +9,10 @@ const nav = [
   { label: 'Sammlung', icon: 'book-open', href: '/' },
   { label: 'Neues Rezept', shortLabel: 'Neu', icon: 'plus', href: '/recipes/new' },
   {
-    label: 'Haushalt & Konto',
+    label: 'Einstellungen',
     shortLabel: 'Konto',
-    icon: 'users',
-    href: '/haushalt',
+    icon: 'settings',
+    href: '/settings',
     section: 'account'
   }
 ] as const;
@@ -36,7 +36,7 @@ describe('AppShell', () => {
     ).toEqual(['Sammlung', 'Neues Rezept']);
     expect(within(bottom).getByRole('link', { name: 'Konto' })).toHaveAttribute(
       'href',
-      '/haushalt'
+      '/settings'
     );
     expect(within(bottom).getByRole('link', { name: 'Neu' })).toHaveAttribute(
       'aria-current',
@@ -65,8 +65,8 @@ describe('AppShell', () => {
     await user.keyboard('{Enter}');
     // jsdom has no layout, so floating-ui leaves the menu visibility:hidden.
     const [account] = await screen.findAllByRole('menuitem', { hidden: true });
-    expect(account).toHaveTextContent('Haushalt & Konto');
-    expect(account).toHaveAttribute('href', '/haushalt');
+    expect(account).toHaveTextContent('Einstellungen');
+    expect(account).toHaveAttribute('href', '/settings');
     await user.keyboard('{ArrowDown}{Enter}');
     expect(onlogout).toHaveBeenCalled();
   });

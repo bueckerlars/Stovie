@@ -5,6 +5,13 @@ export const AUTH_PATHS = ['/login', '/setup', '/register', '/reset'];
 /** Auth pages that make no sense once signed in (a reset link works for anyone). */
 const GUEST_ONLY = ['/login', '/setup', '/register'];
 
+/** German addresses from before 0.6, kept for bookmarks. */
+const MOVED: Record<string, string> = {
+  '/haushalt': '/settings',
+  '/favoriten': '/favorites',
+  '/kochen': '/cook'
+};
+
 /** Shared recipe links: reachable without a session, the page decides what a guest sees. */
 export const isSharePath = (pathname: string) => pathname.startsWith('/s/');
 
@@ -25,5 +32,5 @@ export function guardRedirect(
       ? `/login?next=${encodeURIComponent(pathname + search)}`
       : '/login';
   }
-  return GUEST_ONLY.includes(pathname) ? '/' : null;
+  return GUEST_ONLY.includes(pathname) ? '/' : (MOVED[pathname] ?? null);
 }

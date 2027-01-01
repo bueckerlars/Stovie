@@ -16,7 +16,7 @@ describe('guardRedirect', () => {
     expect(guardRedirect('/setup', member)).toBe('/');
   });
   it('sends anonymous visitors to /login except on the public pages', () => {
-    expect(guardRedirect('/haushalt', anon)).toBe('/login');
+    expect(guardRedirect('/settings', anon)).toBe('/login');
     expect(guardRedirect('/', anon)).toBe('/login');
     for (const path of ['/login', '/register', '/reset']) {
       expect(guardRedirect(path, anon)).toBeNull();
@@ -38,6 +38,13 @@ describe('guardRedirect', () => {
     expect(guardRedirect('/login', member)).toBe('/');
     expect(guardRedirect('/register', member)).toBe('/');
     expect(guardRedirect('/reset', member)).toBeNull();
-    expect(guardRedirect('/haushalt', member)).toBeNull();
+    expect(guardRedirect('/settings', member)).toBeNull();
+  });
+
+  it('leads the old German addresses to the English ones', () => {
+    expect(guardRedirect('/haushalt', member)).toBe('/settings');
+    expect(guardRedirect('/favoriten', member)).toBe('/favorites');
+    expect(guardRedirect('/kochen', member)).toBe('/cook');
+    expect(guardRedirect('/haushalt', anon)).toBe('/login');
   });
 });
