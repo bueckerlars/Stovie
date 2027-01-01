@@ -221,6 +221,7 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 **Passwörter**
 - Hashing mit **bcrypt** (Kostenfaktor 12, über eine Einstellung anhebbar, Rehash beim Login, wenn der Faktor gestiegen ist)
 - bcrypt wertet nur die ersten 72 Byte aus. Passwörter > 72 Byte (UTF-8) werden deshalb mit einer klaren Meldung abgelehnt und nicht still abgeschnitten
+- E-Mail-Adressen werden streng geprüft: nur ASCII, keine Apostrophe, Domain-Endung aus mindestens zwei Buchstaben, höchstens 254 Zeichen. Das gilt auch beim Anmelden. Die Formulare prüfen vor dem Absenden, der Server prüft erneut
 - Richtlinie nach NIST 800-63B: mindestens 12 Zeichen, keine Kompositionsregeln, Abgleich gegen eine mitgelieferte Liste häufiger Passwörter. Passwort-Manager werden unterstützt (korrekte `autocomplete`-Attribute)
 - Vergleich nur über `bcrypt.checkpw` (konstante Laufzeit). Bei unbekannter E-Mail wird trotzdem ein Dummy-Hash geprüft, damit die Antwortzeit nicht verrät, ob es den Account gibt
 - Passwort vergessen (ohne Mailserver): Der Admin erzeugt einen einmaligen Reset-Link (gleiche Mechanik wie Einladungen, 1 h gültig)

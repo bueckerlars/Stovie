@@ -34,6 +34,8 @@ def test_tokens():
 
 def test_email():
     assert normalize_email("  Foo@Example.COM ") == "foo@example.com"
-    for bad in ["nope", "a@b", "a b@c.de", "x" * 250 + "@a.de"]:
+    assert normalize_email("a.b+c_d-e@sub.my-host.de") == "a.b+c_d-e@sub.my-host.de"
+    rejected = ["nope", "a@b", "a b@c.de", "x" * 250 + "@a.de", "müller@a.de", "a@müller.de", "o'b@a.de"]
+    for bad in [*rejected, ".a@b.de", "a..b@c.de", "a@-b.de", "a@b.d1", "\u212a@a.de"]:
         with pytest.raises(ValidationFailed):
             normalize_email(bad)

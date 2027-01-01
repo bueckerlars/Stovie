@@ -9,10 +9,13 @@
   import { formAction } from '../form-action.svelte';
   import { loadSession, session } from '../session.svelte';
   import CredentialsFields from './credentials-fields.svelte';
+  import { accountSchema, validation } from './validation.svelte';
 
   let displayName = $state('');
   let email = $state('');
   let password = $state('');
+
+  const fields = validation(accountSchema, () => ({ displayName, email, password }));
 
   const setup = formAction(async () => {
     await api.auth.setup({ email, password, display_name: displayName });
@@ -22,10 +25,14 @@
   });
 </script>
 
-<Form onsubmit={setup.submit}>
+<Form
+  onsubmit={() => {
+    if (fields.check()) void setup.submit();
+  }}
+>
   <Stack gap={4}>
     {#if setup.error}<Alert>{setup.error}</Alert>{/if}
-    <CredentialsFields bind:displayName bind:email bind:password />
+    <CredentialsFields bind:displayName bind:email bind:password errors={fields.errors} />
     <Button type="submit" disabled={setup.pending} class="h-13 text-body">
       Admin-Konto anlegen
     </Button>

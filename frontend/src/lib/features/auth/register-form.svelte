@@ -11,6 +11,7 @@
   import { formAction } from '../form-action.svelte';
   import { session } from '../session.svelte';
   import CredentialsFields from './credentials-fields.svelte';
+  import { accountSchema, validation } from './validation.svelte';
 
   let { inviteToken, next = null }: { inviteToken?: string; next?: string | null } = $props();
 
@@ -18,6 +19,8 @@
   let email = $state('');
   let password = $state('');
   let remember = $state(true);
+
+  const fields = validation(accountSchema, () => ({ displayName, email, password }));
 
   const register = formAction(async () => {
     await api.auth.register({
@@ -32,10 +35,14 @@
   });
 </script>
 
-<Form onsubmit={register.submit}>
+<Form
+  onsubmit={() => {
+    if (fields.check()) void register.submit();
+  }}
+>
   <Stack gap={4}>
     {#if register.error}<Alert>{register.error}</Alert>{/if}
-    <CredentialsFields bind:displayName bind:email bind:password />
+    <CredentialsFields bind:displayName bind:email bind:password errors={fields.errors} />
     <Stack direction="row" align="center" gap={3} class="min-h-11">
       <Checkbox id="remember" bind:checked={remember} />
       <Label for="remember" class="font-normal">Auf diesem Gerät angemeldet bleiben</Label>

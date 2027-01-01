@@ -15,6 +15,7 @@
   import { getPasskey, passkeyAutofillSupported, passkeysSupported } from '$lib/utils/passkey';
   import { formAction } from '../form-action.svelte';
   import { session } from '../session.svelte';
+  import { loginSchema, validation } from './validation.svelte';
 
   /** Already sanitised by the route (`safeNext`). */
   let { next = null }: { next?: string | null } = $props();
@@ -30,6 +31,8 @@
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- same-origin path, checked by safeNext
     await goto(next ?? resolve('/'));
   }
+
+  const fields = validation(loginSchema, () => ({ email, password }));
 
   const login = formAction(async () =>
     enter(await api.auth.login({ email, password, remember_me: remember }))
@@ -95,12 +98,12 @@
 <Form
   onsubmit={() => {
     triedPasskey = false;
-    void login.submit();
+    if (fields.check()) void login.submit();
   }}
 >
   <Stack gap={4}>
     {#if error}<Alert>{error}</Alert>{/if}
-    <FormField label="E-Mail" id="email">
+    <FormField label="E-Mail" id="email" error={fields.errors.email}>
       {#snippet children(props)}
         <Input
           {...props}
@@ -112,7 +115,12 @@
         />
       {/snippet}
     </FormField>
-    <PasswordField id="password" bind:value={password} autocomplete="current-password" />
+    <PasswordField
+      id="password"
+      bind:value={password}
+      autocomplete="current-password"
+      error={fields.errors.password}
+    />
     <Stack direction="row" align="center" gap={3} class="min-h-11">
       <Checkbox id="remember" bind:checked={remember} />
       <Label for="remember" class="font-normal">Angemeldet bleiben</Label>

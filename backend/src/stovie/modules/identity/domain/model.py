@@ -190,14 +190,15 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# Same rule as valibot's `email()` in the frontend (features/auth/validation.svelte.ts).
+_EMAIL = re.compile(r"[\w+-]+(?:\.[\w+-]+)*@[\da-z]+(?:[.-][\da-z]+)*\.[a-z]{2,}", re.ASCII | re.IGNORECASE)
 
 
 def normalize_email(raw: str) -> str:
-    email = raw.strip().lower()
-    if len(email) > 254 or not _EMAIL.match(email):
+    email = raw.strip()
+    if len(email) > 254 or not email.isascii() or not _EMAIL.fullmatch(email):
         raise ValidationFailed("Bitte gib eine gültige E-Mail-Adresse an.", code="invalid_email")
-    return email
+    return email.lower()
 
 
 class PasswordPolicy:
