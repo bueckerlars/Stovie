@@ -136,7 +136,7 @@
   </Form>
   {#snippet footer()}
     <Button variant="secondary" onclick={() => (open = false)}>Abbrechen</Button>
-    <Button type="submit" form="passkey-form" disabled={add.pending}>Weiter</Button>
+    <Button type="submit" form="passkey-form" disabled={add.pending || !name.trim()}>Weiter</Button>
   {/snippet}
 </ResponsiveDialog>
 

@@ -28,11 +28,13 @@ export const createPasskey = (options: PublicKeyCredentialCreationOptionsJSON) =
 /** With `autofill`, waits for a choice in an `autocomplete="… webauthn"` field instead of asking now. */
 export const getPasskey = (
   options: PublicKeyCredentialRequestOptionsJSON,
-  autofill?: AbortSignal
+  signal: AbortSignal,
+  autofill = false
 ) =>
   unlessCancelled(
     navigator.credentials.get({
       publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
-      ...(autofill && { mediation: 'conditional', signal: autofill })
+      signal,
+      ...(autofill && { mediation: 'conditional' as const })
     })
   );

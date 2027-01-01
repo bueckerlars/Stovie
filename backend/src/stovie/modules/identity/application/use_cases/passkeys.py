@@ -35,6 +35,10 @@ class Passkeys:
         if not self.d.passkeys.available:
             raise NotFoundError()
 
+    def _check_room(self, existing: builtins.list[Passkey]) -> None:
+        if len(existing) >= MAX_PASSKEYS:
+            raise ValidationFailed(f"Mehr als {MAX_PASSKEYS} Passkeys gehen nicht.", code="too_many_passkeys")
+
     def _new_challenge(self, uow: IdentityUow, user_id: UUID | None) -> str:
         now, challenge = self.d.clock.now(), new_token()
         uow.passkeys.purge_challenges(now)
@@ -76,14 +80,17 @@ class Passkeys:
             passkey = uow.passkeys.get_by_credential(str(credential.get("id", "")))
             user = uow.users.get(passkey.user_id) if passkey else None
             count = d.passkeys.verify_request(credential, challenge, passkey) if passkey else None
-            replay = passkey is not None and count is not None and passkey.is_replay(count)
+            replay = (
+                passkey is not None
+                and count is not None
+                and (passkey.is_replay(count) or not uow.passkeys.mark_used(passkey, count, d.clock.now()))
+            )
             if passkey is None or user is None or not user.is_active or count is None or replay:
                 details = {"method": "passkey"} | ({"reason": "sign_count"} if replay else {})
                 record_attempt(d, uow, "ip", client.ip)
                 audit(d, uow, "login_failed", client, user.id if user else None, **details)
                 uow.commit()
                 raise UnauthenticatedError("Der Passkey wurde nicht akzeptiert.", code="passkey_rejected")
-            uow.passkeys.mark_used(passkey.id, count, d.clock.now())
             return complete_login(d, uow, user, remember_me, client, method="passkey")
 
     def list(self, actor: Actor) -> list[Passkey]:
@@ -99,11 +106,8 @@ class Passkeys:
             if user is None:
                 raise NotFoundError()
             confirm_password(d, uow, user, password)
-            existing: builtins.list[Passkey] = uow.passkeys.list(user.id)
-            if len(existing) >= MAX_PASSKEYS:
-                raise ValidationFailed(
-                    f"Mehr als {MAX_PASSKEYS} Passkeys gehen nicht.", code="too_many_passkeys"
-                )
+            existing = uow.passkeys.list(user.id)
+            self._check_room(existing)
             challenge = self._new_challenge(uow, user.id)
             uow.commit()
         return d.passkeys.creation_options(challenge, user, [p.credential_id for p in existing])
@@ -116,6 +120,7 @@ class Passkeys:
             challenge = self._take_challenge(uow, credential, actor.id)
             if not challenge:
                 raise ValidationFailed("Die Anfrage ist abgelaufen.", code="passkey_expired")
+            self._check_room(uow.passkeys.list(actor.id))  # several requests may have been open at once
             verified = d.passkeys.verify_creation(credential, challenge)
             if verified is None or uow.passkeys.get_by_credential(verified[0]) is not None:
                 raise ValidationFailed("Der Passkey wurde nicht akzeptiert.", code="passkey_rejected")

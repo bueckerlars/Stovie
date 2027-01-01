@@ -408,12 +408,13 @@ class SqlPasskeyRepository:
         q = select(PasskeyRow).where(PasskeyRow.user_id == user_id).order_by(PasskeyRow.id.desc())
         return [_to_domain(Passkey, r) for r in self.s.scalars(q)]
 
-    def mark_used(self, passkey_id: UUID, sign_count: int, now: datetime) -> None:
-        self.s.execute(
+    def mark_used(self, passkey: Passkey, sign_count: int, now: datetime) -> bool:
+        res = self.s.execute(
             update(PasskeyRow)
-            .where(PasskeyRow.id == passkey_id)
+            .where(PasskeyRow.id == passkey.id, PasskeyRow.sign_count == passkey.sign_count)
             .values(sign_count=sign_count, last_used_at=now)
         )
+        return res.rowcount == 1  # type: ignore[attr-defined,no-any-return]
 
     def delete(self, user_id: UUID, passkey_id: UUID) -> bool:
         res = self.s.execute(

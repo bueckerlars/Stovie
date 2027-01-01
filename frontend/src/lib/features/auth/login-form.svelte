@@ -37,28 +37,38 @@
 
   /** Chosen from the suggestions of the email field; otherwise the button asks the browser. */
   let chosen: unknown = null;
+  // The browser allows one request at a time: each new one stops the last, and so does leaving the page.
+  let request = new AbortController();
   const passkey = formAction(async () => {
-    const credential = chosen ?? (await getPasskey(await api.auth.passkeyOptions()));
+    const { signal } = request;
+    const credential = chosen ?? (await getPasskey(await api.auth.passkeyOptions(), signal));
     if (credential) await enter(await api.auth.passkeyLogin({ credential, remember_me: remember }));
   });
 
-  // The browser allows one request at a time, so the button stops the waiting one.
-  let waiting: AbortController | undefined;
+  /** Which of the two was tried last: only its error is shown. */
+  let triedPasskey = $state(false);
+  const error = $derived(triedPasskey ? passkey.error : login.error);
+
+  function nextRequest() {
+    request.abort();
+    request = new AbortController();
+    return request.signal;
+  }
 
   async function usePasskey(credential: unknown = null) {
-    waiting?.abort();
+    const signal = nextRequest();
     chosen = credential;
+    triedPasskey = true;
     await passkey.submit();
-    if (!session.user) void offerPasskeys();
+    if (!session.user && !signal.aborted) void offerPasskeys();
   }
 
   /** Lets the email field suggest passkeys. Waits until one is chosen. */
   async function offerPasskeys() {
-    waiting?.abort();
-    const { signal } = (waiting = new AbortController());
+    const signal = nextRequest();
     try {
       if (!(await passkeyAutofillSupported())) return;
-      const credential = await getPasskey(await api.auth.passkeyOptions(), signal);
+      const credential = await getPasskey(await api.auth.passkeyOptions(), signal, true);
       if (credential && !signal.aborted) await usePasskey(credential);
     } catch {
       // Aborted or offline: the button and the password still work.
@@ -77,14 +87,19 @@
     );
     return () => {
       clearInterval(renew);
-      waiting?.abort();
+      request.abort();
     };
   });
 </script>
 
-<Form onsubmit={login.submit}>
+<Form
+  onsubmit={() => {
+    triedPasskey = false;
+    void login.submit();
+  }}
+>
   <Stack gap={4}>
-    {#if login.error || passkey.error}<Alert>{login.error || passkey.error}</Alert>{/if}
+    {#if error}<Alert>{error}</Alert>{/if}
     <FormField label="E-Mail" id="email">
       {#snippet children(props)}
         <Input

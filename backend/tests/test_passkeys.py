@@ -14,6 +14,7 @@ from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 from stovie.bootstrap.container import build
 from stovie.bootstrap.settings import Settings
 from stovie.modules.identity.adapters.outbound.passkeys import WebAuthnAuthenticator
+from stovie.modules.identity.adapters.outbound.persistence import SqlPasskeyRepository
 from stovie.modules.identity.application.use_cases import IdentityServices
 from stovie.modules.identity.module import IdentityModule
 from stovie.platform.http.app import create_app
@@ -241,6 +242,22 @@ def test_counter_that_does_not_grow_is_rejected(app, admin):
     assert sign_in(browser(app), device).status_code == 200
 
 
+def test_parallel_logins_with_the_same_counter(app, admin, monkeypatch):
+    device = Device()
+    enrol(admin, device)
+    device.count = 1
+    read = SqlPasskeyRepository.get_by_credential
+
+    def raced(self, credential_id):
+        found = read(self, credential_id)
+        self.mark_used(found, 1, found.created_at)  # the other login gets there first
+        return found
+
+    monkeypatch.setattr(SqlPasskeyRepository, "get_by_credential", raced)
+    assert sign_in(browser(app), device).json()["code"] == "passkey_rejected"
+    assert audit(admin)[0] == ("login_failed", {"method": "passkey", "reason": "sign_count"})
+
+
 def test_garbage_is_rejected_and_limited(app):
     a = browser(app)
     for credential in [{}, {"response": "x"}, {"id": 1, "response": {"clientDataJSON": "%%%"}}]:
@@ -278,8 +295,11 @@ def test_deactivation_and_reset(app, admin):
 
 
 def test_at_most_twenty(admin):
+    early = admin.post("/me/passkeys/options", {"current_password": PW}).json()
     for _ in range(20):
         assert enrol(admin, Device()).status_code == 201
+    r = admin.post("/me/passkeys", {"name": "X", "credential": Device().create(early)})
+    assert r.status_code == 422 and r.json()["code"] == "too_many_passkeys"
     r = admin.post("/me/passkeys/options", {"current_password": PW})
     assert r.status_code == 422 and r.json()["code"] == "too_many_passkeys"
 

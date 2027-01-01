@@ -84,3 +84,37 @@ it('hides the button when the instance or the browser cannot do passkeys', () =>
   render(LoginForm);
   expect(screen.queryByRole('button', { name: 'Mit Passkey anmelden' })).toBeNull();
 });
+
+it('replaces the error of an earlier password attempt', async () => {
+  vi.spyOn(api.auth, 'login').mockRejectedValue(new ApiError(401, { code: 'invalid_credentials' }));
+  vi.spyOn(api.auth, 'passkeyLogin').mockRejectedValue(
+    new ApiError(401, { code: 'passkey_rejected' })
+  );
+  get.mockResolvedValue(credential);
+  const user = userEvent.setup();
+  render(LoginForm);
+  await user.type(screen.getByLabelText('E-Mail'), 'a@example.org');
+  await user.type(screen.getByLabelText('Passwort'), 'wrong');
+  await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('E-Mail oder Passwort falsch');
+  await user.click(button());
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('nicht akzeptiert'));
+});
+
+it('stops the request when the page is left and starts no new one', async () => {
+  PublicKeyCredential.isConditionalMediationAvailable = async () => true;
+  get.mockImplementation(
+    ({ signal }: CredentialRequestOptions) =>
+      new Promise((_, reject) => signal!.addEventListener('abort', () => reject(signal!.reason)))
+  );
+  const user = userEvent.setup();
+  const { unmount } = render(LoginForm);
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+  await user.click(button());
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+  expect(get.mock.calls[0][0].signal.aborted).toBe(true);
+  unmount();
+  expect(get.mock.calls[1][0].signal.aborted).toBe(true);
+  await new Promise((done) => setTimeout(done, 20));
+  expect(get).toHaveBeenCalledTimes(2);
+});
