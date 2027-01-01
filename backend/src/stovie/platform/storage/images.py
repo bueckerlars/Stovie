@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import io
+from dataclasses import dataclass
 
 from PIL import Image, ImageOps
 
-from stovie.modules.recipes.application.dto import ProcessedImage
 from stovie.platform.kernel.errors import ValidationFailed
 
 MAX_PIXELS = 50_000_000
@@ -17,6 +17,14 @@ _HEIC_BRANDS = {b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b
 _TYPES_MSG = "Dieses Dateiformat wird nicht unterstützt. Erlaubt sind JPEG, PNG und WebP."
 # shortcut: HEIC needs pillow-heif (extra dependency); reject with a hint, add the decoder when asked for
 _HEIC_MSG = "HEIC-Bilder werden noch nicht unterstützt. Bitte als JPEG oder PNG hochladen."
+
+
+@dataclass(frozen=True)
+class ProcessedImage:
+    data: bytes
+    mime: str
+    width: int
+    height: int
 
 
 def sniff(data: bytes) -> str | None:
@@ -32,7 +40,8 @@ def sniff(data: bytes) -> str | None:
 
 
 class PillowImageProcessor:
-    def process(self, data: bytes) -> ProcessedImage:
+    def process(self, data: bytes, *, square: int | None = None) -> ProcessedImage:
+        """`square`: cut to the middle and scale to this edge length."""
         kind = sniff(data)
         if kind == "heic":
             raise ValidationFailed(_HEIC_MSG, code="image_heic_unsupported")
@@ -46,7 +55,11 @@ class PillowImageProcessor:
                 im = ImageOps.exif_transpose(src)
             has_alpha = "A" in im.getbands() or "transparency" in im.info
             im = im.convert("RGBA" if has_alpha else "RGB")
-            im.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)
+            if square:
+                edge = min(square, im.width, im.height)  # only ever scale down
+                im = ImageOps.fit(im, (edge, edge), Image.Resampling.LANCZOS)
+            else:
+                im.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)
             im.info = {}  # nothing (EXIF, ICC, XMP) is carried into the new file
             out = io.BytesIO()
             im.save(out, "WEBP", quality=85)

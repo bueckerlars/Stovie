@@ -8,6 +8,7 @@
   import { FormField, SettingsSection } from '$lib/components/patterns';
   import { formAction } from '../form-action.svelte';
   import { session } from '../session.svelte';
+  import AvatarForm from './avatar-form.svelte';
 
   let displayName = $state(session.user?.display_name ?? '');
   let saved = $state(false);
@@ -19,6 +20,7 @@
 </script>
 
 <SettingsSection>
+  <div class="mb-6"><AvatarForm /></div>
   <Form
     onsubmit={() => {
       saved = false;

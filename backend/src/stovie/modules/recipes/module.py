@@ -12,7 +12,6 @@ from stovie.modules.identity.api import UserDirectory
 from stovie.modules.recipes import api
 from stovie.modules.recipes.adapters.inbound.http import build_routers
 from stovie.modules.recipes.adapters.inbound.shares_http import build_share_routers
-from stovie.modules.recipes.adapters.outbound.images import PillowImageProcessor
 from stovie.modules.recipes.adapters.outbound.persistence import FtsIndex, SqlRecipesUow
 from stovie.modules.recipes.application.shares import ShareService
 from stovie.modules.recipes.application.use_cases import RecipeService
@@ -22,6 +21,7 @@ from stovie.platform.kernel.container import Container
 from stovie.platform.kernel.events import Subscription
 from stovie.platform.kernel.module import JobRunner
 from stovie.platform.storage.blob import BlobStorage
+from stovie.platform.storage.images import PillowImageProcessor
 
 log = structlog.get_logger()
 

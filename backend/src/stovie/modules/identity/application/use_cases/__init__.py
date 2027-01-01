@@ -11,6 +11,9 @@ from stovie.modules.identity.application.use_cases.common import Deps
 @dataclass(frozen=True)
 class IdentityServices:
     register: auth.Register
+    set_avatar: profile.SetAvatar
+    delete_avatar: profile.DeleteAvatar
+    get_avatar: profile.GetAvatar
     setup: auth.Setup
     login: auth.Login
     refresh: auth.Refresh
@@ -41,6 +44,9 @@ def build_services(d: Deps) -> IdentityServices:
     register, authenticate = auth.Register(d), auth.Authenticate(d)
     return IdentityServices(
         register=register,
+        set_avatar=profile.SetAvatar(d),
+        delete_avatar=profile.DeleteAvatar(d),
+        get_avatar=profile.GetAvatar(d),
         setup=auth.Setup(d, register),
         login=auth.Login(d),
         refresh=auth.Refresh(d),

@@ -2,6 +2,8 @@
 
 > Projektname: **Stovie** · Status: Entwurf v0.14 · Stand: 31.12.2026
 >
+> **Änderung in v0.17:** Profilbilder (3.7).
+>
 > **Änderung in v0.16:** Monatliches KI-Limit je Nutzer, das der Admin festlegt (5.5, ADR-0030).
 >
 > **Änderung in v0.15:** Anmeldung mit Passkeys als Alternative zu E-Mail und Passwort (3.7, ADR-0029). Sie kommt als Release 0.5.0, der Playground rückt auf 0.6.0.
@@ -232,6 +234,12 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 - Der Reset-Link des Admins löscht alle Passkeys, ein Passwortwechsel nicht
 - Gebunden an den Host aus `APP_BASE_URL`. Ohne HTTPS mit Domain (Ausnahme `localhost`) ausgeblendet
 - Challenges gelten einmal und 5 Minuten. Ein Signaturzähler, der nicht steigt, wird abgelehnt und protokolliert
+
+**Profilbild**
+- Jeder lädt unter „Einstellungen → Profil“ ein eigenes Bild hoch oder entfernt es. Ohne Bild bleibt die Initiale
+- Vor dem Hochladen wählt man den runden Ausschnitt (zoomen und verschieben)
+- Der Server prüft und kodiert neu wie bei Rezeptbildern (ohne EXIF) und speichert quadratisch höchstens 512 px WebP, dazu ein 96-px-Thumbnail für kleine Darstellungen
+- Sichtbar nur für angemeldete Nutzer, nicht auf geteilten Links
 
 **Sessions: Access- und Refresh-Token**
 | Token | Inhalt | Lebensdauer | Speicherung Client | Speicherung Server |
@@ -804,6 +812,8 @@ POST            /api/admin/users/{id}/reset-link
 GET/POST/DELETE /api/admin/invites[/{id}]
 GET/PATCH       /api/admin/settings               # registration_mode
 GET             /api/admin/audit
+PUT/DELETE      /api/me/avatar                    # eigenes Profilbild
+GET             /api/users/{id}/avatar            # nur angemeldet
 GET/PUT         /api/admin/ai-limits              # Standardlimit und Verbrauch (Rolle admin)
 PUT/DELETE      /api/admin/ai-limits/users/{id}   # eigenes Limit setzen / zurück zum Standard
 

@@ -45,7 +45,7 @@
 
 <Stack as="li" gap={3} class="border-t border-muted py-3 first:border-t-0">
   <Stack direction="row" gap={3} align="center" wrap>
-    <Avatar name={user.display_name} />
+    <Avatar name={user.display_name} src={user.avatar_thumb_url} />
     <Stack gap={0} class="min-w-40 flex-1">
       <Text variant="label" class="truncate">
         {user.display_name}{#if isSelf}<Badge class="ml-2">Du</Badge>{/if}

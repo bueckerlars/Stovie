@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ### Added
 
+- Profile pictures: add one under Settings → "Profil", pick the round section by zooming and moving, or remove it. Logged-in users see each other's; share links do not show them.
 - Monthly limit for AI requests per user: everyone sees their use under "KI-Nutzung", where the admin also sets a default and own limits. Unlimited until set.
 - Settings → "Darstellung": choose light, dark or the system's mode. The choice applies to this device.
 

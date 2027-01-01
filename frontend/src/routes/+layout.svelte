@@ -32,6 +32,7 @@
     session.user
       ? {
           name: session.user.display_name,
+          picture: session.user.avatar_thumb_url,
           detail: session.user.role === 'admin' ? 'Admin' : 'Mitglied'
         }
       : undefined

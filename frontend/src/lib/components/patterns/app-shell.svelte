@@ -30,7 +30,7 @@
     /** Current pathname, used for aria-current. */
     currentPath: string;
     /** Signed-in person, shown at the bottom of the sidebar. */
-    user?: { name: string; detail: string };
+    user?: { name: string; detail: string; picture?: string | null };
     /** Render point for the `nav.primary` slot. */
     navExtra?: Snippet;
     /** Called by the "Abmelden" entry of the user menu. */
@@ -89,7 +89,7 @@
           <DropdownMenuTrigger
             class="flex items-center gap-3 rounded-md border-t border-border px-2 py-3 text-left hover:bg-accent data-[state=open]:bg-accent"
           >
-            <Avatar name={user.name} />
+            <Avatar name={user.name} src={user.picture} />
             <span class="flex min-w-0 flex-1 flex-col">
               <span class="truncate text-body-sm font-semibold text-foreground">{user.name}</span>
               <span class="text-body-sm text-muted-foreground">{user.detail}</span>
