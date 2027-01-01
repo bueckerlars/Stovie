@@ -9,27 +9,38 @@
   import { clampCrop } from '$lib/utils/crop';
   import { Slider } from '../slider';
   import { Stack } from '../stack';
-  import { Text } from '../typography';
 
   /** A round window on a picture that can be zoomed and moved. `selection` is null until it loaded. */
-  type Props = { src: string; selection?: Selection | null };
+  type Props = {
+    src: string;
+    selection?: Selection | null;
+    /** Zoom and centre; bind them to keep them when the cropper is mounted anew. `x` 0: centred. */
+    zoom?: number;
+    x?: number;
+    y?: number;
+    /** The browser cannot show the picture. */
+    onunreadable: () => void;
+  };
 
-  let { src, selection = $bindable(null) }: Props = $props();
+  let {
+    src,
+    selection = $bindable(null),
+    zoom = $bindable(1),
+    x = $bindable(0),
+    y = $bindable(0),
+    onunreadable
+  }: Props = $props();
 
   let image = $state<HTMLImageElement>();
   let width = $state(0);
   let height = $state(0);
-  let unreadable = $state(false);
-  let zoom = $state(1);
-  let x = $state(0);
-  let y = $state(0);
   const crop = $derived(clampCrop(width, height, zoom, x, y));
 
   function loaded() {
     width = image!.naturalWidth;
     height = image!.naturalHeight;
-    x = width / 2;
-    y = height / 2;
+    if (!width || !height) return onunreadable(); // e.g. an SVG without a size
+    if (!x) [x, y] = [width / 2, height / 2];
   }
 
   $effect(() => {
@@ -42,7 +53,14 @@
     ({ x, y } = clampCrop(width, height, zoom, crop.x - dx * scale, crop.y - dy * scale));
   }
 
-  const zoomTo = (next: number) => (zoom = Math.min(4, Math.max(1, next)));
+  // The slider rounds `zoom` to its step, which would swallow the small changes of a slow pinch.
+  let exact = 1;
+  const current = () => (Math.abs(exact - zoom) < 0.01 ? exact : zoom);
+
+  function zoomTo(next: number) {
+    exact = Math.min(4, Math.max(1, next));
+    zoom = Math.round(exact * 100) / 100;
+  }
 
   // One pointer drags, two pinch.
   const pointers = new SvelteMap<number, { x: number; y: number }>();
@@ -52,6 +70,7 @@
   };
 
   function down(event: PointerEvent) {
+    if (event.button !== 0) return;
     (event.currentTarget as Element).setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   }
@@ -61,7 +80,7 @@
     if (!last) return;
     const before = pointers.size === 2 ? spread() : 0;
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (before) zoomTo(zoom * (spread() / before));
+    if (before) zoomTo(current() * (spread() / before));
     else move(event.clientX - last.x, event.clientY - last.y, viewportOf(event));
   }
 
@@ -83,9 +102,6 @@
 </script>
 
 <Stack gap={4} align="center">
-  {#if unreadable}
-    <Text tone="destructive">Dieses Bild lässt sich nicht öffnen. Nimm JPEG, PNG oder WebP.</Text>
-  {/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
     role="application"
@@ -96,10 +112,11 @@
     onpointermove={drag}
     onpointerup={up}
     onpointercancel={up}
+    onlostpointercapture={up}
     onkeydown={key}
     onwheel={(event) => {
       event.preventDefault();
-      zoomTo(zoom - event.deltaY / 500);
+      zoomTo(current() - event.deltaY / 500);
     }}
   >
     <img
@@ -108,7 +125,7 @@
       alt=""
       draggable="false"
       onload={loaded}
-      onerror={() => (unreadable = true)}
+      onerror={onunreadable}
       class="pointer-events-none absolute max-w-none"
       style:width="{(width / crop.side) * 100}%"
       style:left="{(0.5 - crop.x / crop.side) * 100}%"

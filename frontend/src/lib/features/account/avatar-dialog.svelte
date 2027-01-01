@@ -22,7 +22,23 @@
     return () => URL.revokeObjectURL(picked);
   });
 
-  const pick = (file: File) => (url = URL.createObjectURL(file));
+  let unreadable = $state(false);
+  // Here and not in the cropper: turning a phone mounts it anew.
+  let zoom = $state(1);
+  let x = $state(0);
+  let y = $state(0);
+
+  function pick(file: File) {
+    unreadable = false;
+    [zoom, x, y] = [1, 0, 0];
+    url = URL.createObjectURL(file);
+  }
+
+  /** Back to the first step, to pick another one. */
+  function refuse() {
+    unreadable = true;
+    url = '';
+  }
 
   let selection = $state<Selection | null>(null);
 
@@ -31,6 +47,7 @@
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = Math.min(OUTPUT, Math.round(side));
     const context = canvas.getContext('2d')!;
+    context.imageSmoothingQuality = 'high'; // one step from a large photo looks jagged otherwise
     context.fillStyle = '#fff'; // transparency would turn black in JPEG
     context.fillRect(0, 0, canvas.width, canvas.height);
     const size = canvas.width;
@@ -47,8 +64,11 @@
   <Stack gap={4} align="center" class="px-6">
     {#if action.error}<Alert>{action.error}</Alert>{/if}
     {#if url}
-      <ImageCropper src={url} bind:selection />
+      <ImageCropper src={url} bind:selection bind:zoom bind:x bind:y onunreadable={refuse} />
     {:else}
+      {#if unreadable}
+        <Alert>Dieses Bild lässt sich nicht öffnen. Nimm JPEG, PNG oder WebP.</Alert>
+      {/if}
       <Dropzone
         label="Bild hierher ziehen oder klicken"
         onfiles={([file]) => pick(file)}

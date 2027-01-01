@@ -53,6 +53,26 @@ describe('AvatarForm', () => {
     expect(set).toHaveBeenCalled();
   });
 
+  it('asks for another picture if one cannot be opened', async () => {
+    session.user = user(null);
+    render(AvatarForm);
+    await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
+    await userEvent.upload(
+      screen.getByLabelText('Bilddatei'),
+      new File(['x'], 'a.png', { type: 'image/png' })
+    );
+    await fireEvent.error(document.body.querySelector('img[src="blob:picture"]')!);
+    expect(screen.getByText(/lässt sich nicht öffnen/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bild hochladen' })).toBeTruthy();
+  });
+
+  it('shows the initial if the picture is gone', async () => {
+    session.user = user('/gone');
+    const { container } = render(AvatarForm);
+    await fireEvent.error(container.querySelector('img')!);
+    expect(container.querySelector('img')).toBeNull();
+  });
+
   it('removes the picture', async () => {
     session.user = user('/a?v=1');
     const remove = vi.spyOn(api.me, 'deleteAvatar').mockResolvedValue(user(null));

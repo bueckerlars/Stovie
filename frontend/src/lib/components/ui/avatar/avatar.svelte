@@ -13,6 +13,9 @@
 
   const sizes = { sm: 'size-8 text-body-sm', md: 'size-9 text-body', lg: 'size-20 text-h2' };
 
+  /** The `src` that did not load, e.g. removed meanwhile: back to the initial. */
+  let broken = $state<string | null>(null);
+
   const initial = $derived(name.trim().charAt(0).toUpperCase());
   // Two tones from the design (herb for L, primary for J), picked by the letter so it stays stable.
   const tone = $derived(
@@ -32,8 +35,8 @@
   )}
   {...rest}
 >
-  {#if src}
-    <img {src} alt="" class="size-full object-cover" />
+  {#if src && src !== broken}
+    <img {src} alt="" class="size-full object-cover" onerror={() => (broken = src)} />
   {:else}
     {initial}
   {/if}
