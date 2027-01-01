@@ -6,11 +6,14 @@
   import { Stack } from '$lib/components/ui/stack';
   import { PasswordField } from '$lib/components/patterns';
   import { formAction } from '../form-action.svelte';
+  import { resetSchema, validation } from './validation.svelte';
 
   let { token }: { token: string } = $props();
 
   let password = $state('');
   let done = $state(false);
+
+  const fields = validation(resetSchema, () => ({ password }));
 
   const reset = formAction(async () => {
     await api.auth.reset({ reset_token: token, new_password: password });
@@ -26,7 +29,11 @@
 {:else if !token}
   <Alert>Dieser Link ist ungültig oder abgelaufen.</Alert>
 {:else}
-  <Form onsubmit={reset.submit}>
+  <Form
+    onsubmit={() => {
+      if (fields.check()) void reset.submit();
+    }}
+  >
     <Stack gap={4}>
       {#if reset.error}<Alert>{reset.error}</Alert>{/if}
       <PasswordField
@@ -35,6 +42,7 @@
         bind:value={password}
         autocomplete="new-password"
         help="Mindestens 12 Zeichen."
+        error={fields.errors.password}
       />
       <Button type="submit" disabled={reset.pending} class="h-13 text-body">Passwort ändern</Button>
     </Stack>

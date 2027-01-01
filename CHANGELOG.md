@@ -12,6 +12,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ### Changed
 
+- Login, registration, setup and password reset check the input before sending it and show the error under the field.
+- Email addresses are checked more strictly: ASCII only, no apostrophes, and a domain ending in at least two letters. This also applies to logging in, so an account with another address can no longer sign in.
 - "Haushalt & Konto" is now "Einstellungen": a list of sections with the open one next to it, and the list first on phones. Each section has its own address, for example `/settings/bring`.
 - All page addresses are English: `/settings`, `/favorites` and `/cook`. The old ones redirect.
 

@@ -81,3 +81,47 @@ describe('other auth forms', () => {
     );
   });
 });
+
+describe('validation', () => {
+  it('blocks a bad login, marks the fields and follows the input', async () => {
+    const login = vi.spyOn(api.auth, 'login');
+    const user = userEvent.setup();
+    const { container } = render(LoginForm);
+    const email = screen.getByLabelText('E-Mail');
+    await user.type(email, 'müller@example.org');
+    expect(screen.queryByText(/gültige E-Mail/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+    expect(screen.getByText(/gültige E-Mail/)).toBeInTheDocument();
+    expect(screen.getByText('Bitte gib dein Passwort ein.')).toBeInTheDocument();
+    await waitFor(() => expect(email).toHaveFocus());
+    expect(login).not.toHaveBeenCalled();
+    await expectNoA11yViolations(container);
+
+    await user.clear(email);
+    await user.type(email, 'mueller@example.org');
+    expect(screen.queryByText(/gültige E-Mail/)).not.toBeInTheDocument();
+  });
+
+  it('checks name and password length before creating an account', async () => {
+    const setup = vi.spyOn(api.auth, 'setup');
+    const user = userEvent.setup();
+    render(SetupForm);
+    await user.type(screen.getByLabelText('E-Mail'), 'a@example.org');
+    await user.type(screen.getByLabelText('Passwort'), 'short');
+    await user.click(screen.getByRole('button', { name: 'Admin-Konto anlegen' }));
+    expect(screen.getByText('Bitte gib deinen Namen an.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Passwort')).toHaveAttribute('aria-invalid', 'true');
+    expect(setup).not.toHaveBeenCalled();
+  });
+
+  it('rejects a reset password over 72 bytes', async () => {
+    const reset = vi.spyOn(api.auth, 'reset');
+    const user = userEvent.setup();
+    render(ResetForm, { token: 'abc' });
+    await user.type(screen.getByLabelText('Neues Passwort'), 'ü'.repeat(37));
+    await user.click(screen.getByRole('button', { name: 'Passwort ändern' }));
+    expect(screen.getByText(/Höchstens 72 Byte/)).toBeInTheDocument();
+    expect(reset).not.toHaveBeenCalled();
+  });
+});
