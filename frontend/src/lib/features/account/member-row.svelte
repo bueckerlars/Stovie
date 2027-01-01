@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { api, errorMessage, type ResetLink, type Role, type User } from '$lib/api';
+  import {
+    api,
+    errorMessage,
+    type AiUserUsage,
+    type ResetLink,
+    type Role,
+    type User
+  } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Avatar } from '$lib/components/ui/avatar';
   import { Badge } from '$lib/components/ui/badge';
@@ -11,14 +18,30 @@
   import { Switch } from '$lib/components/ui/switch';
   import { Text } from '$lib/components/ui/typography';
   import { CopyField } from '$lib/components/patterns';
-  import { relativeTime } from '$lib/utils';
+  import { aiUsageLabel, relativeTime } from '$lib/utils';
   import { capabilities } from '../capabilities.svelte';
   import { session } from '../session.svelte';
+  import AiLimitDialog from './ai-limit-dialog.svelte';
   import McpCeilingDialog from './mcp-ceiling-dialog.svelte';
 
-  type Props = { user: User; isSelf: boolean; onchange: (user: User) => void };
+  type Props = {
+    user: User;
+    isSelf: boolean;
+    onchange: (user: User) => void;
+    /** `null`: no model is configured. */
+    ai: AiUserUsage | null;
+    onaichange: () => Promise<void>;
+  };
 
-  let { user, isSelf, onchange }: Props = $props();
+  let { user, isSelf, onchange, ai, onaichange }: Props = $props();
+
+  let aiOpen = $state(false);
+
+  async function saveAi(limit: number | null | undefined) {
+    if (limit === undefined) await api.admin.resetAiLimit(user.id);
+    else await api.admin.setAiLimit(user.id, limit);
+    await onaichange();
+  }
 
   let error = $state('');
   let resetLink = $state<ResetLink | null>(null);
@@ -82,12 +105,32 @@
         MCP
       </Button>
     {/if}
+    {#if ai}
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label={`KI-Limit von ${user.display_name}: ${aiUsageLabel(ai.used, ai.limit)}`}
+        onclick={() => (aiOpen = true)}
+      >
+        KI: {aiUsageLabel(ai.used, ai.limit)}
+      </Button>
+    {/if}
     <Button variant="outline" size="sm" onclick={createResetLink}>
       <Icon name="key-round" size="sm" />Reset-Link
     </Button>
   </Stack>
   {#if error}<Alert>{error}</Alert>{/if}
   {#if mcpOpen}<McpCeilingDialog {user} bind:open={mcpOpen} />{/if}
+  {#if ai && aiOpen}
+    <AiLimitDialog
+      bind:open={aiOpen}
+      title={`KI-Limit von ${user.display_name}`}
+      description={`Diesen Monat genutzt: ${ai.used}.`}
+      value={ai.has_own_limit ? ai.limit : undefined}
+      withDefault
+      save={saveAi}
+    />
+  {/if}
   {#if resetLink}
     <Card tone="butter" class="p-3">
       <Stack gap={2}>

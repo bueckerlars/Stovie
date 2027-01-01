@@ -80,6 +80,14 @@ class AiUseRow(Base):
     used_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
+class AiLimitRow(Base):
+    """Monthly uses of a model; NULL is unlimited. The all-zero id holds the default."""
+
+    __tablename__ = "import_ai_limit"
+    user_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    monthly_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 class SourceAssetRow(Base):
     __tablename__ = "source_asset"
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -203,8 +211,25 @@ class SqlImportJobRepository:
         query = select(func.count()).where(AiUseRow.user_id == user_id, AiUseRow.used_at > since)
         return self._s.scalar(query) or 0
 
-    def record_ai_use(self, user_id: UUID, now: datetime, forget_before: datetime) -> None:
-        self._s.execute(delete(AiUseRow).where(AiUseRow.used_at < forget_before))
+    def ai_uses_since(self, since: datetime) -> dict[UUID, int]:
+        query = select(AiUseRow.user_id, func.count()).where(AiUseRow.used_at >= since)
+        rows = self._s.execute(query.group_by(AiUseRow.user_id))
+        return {row[0]: row[1] for row in rows}
+
+    def ai_limits(self) -> dict[UUID, int | None]:
+        return {r.user_id: r.monthly_limit for r in self._s.scalars(select(AiLimitRow))}
+
+    def set_ai_limit(self, user_id: UUID, limit: int | None) -> None:
+        self._s.merge(AiLimitRow(user_id=user_id, monthly_limit=limit))
+        self._s.flush()
+
+    def delete_ai_limit(self, user_id: UUID) -> None:
+        self._s.execute(delete(AiLimitRow).where(AiLimitRow.user_id == user_id))
+
+    def forget_ai_uses(self, before: datetime) -> None:
+        self._s.execute(delete(AiUseRow).where(AiUseRow.used_at < before))
+
+    def record_ai_use(self, user_id: UUID, now: datetime) -> None:
         self._s.add(AiUseRow(user_id=user_id, used_at=now))
         self._s.flush()
 

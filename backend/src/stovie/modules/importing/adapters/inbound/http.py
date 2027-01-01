@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from stovie.modules.identity.api import Actor, ApiScope, CurrentActor, accepts_token
 from stovie.modules.importing.application.jobs import ImportJobs, JobView, Source
+from stovie.modules.importing.application.limits import DEFAULT, AiLimits
 from stovie.modules.importing.application.ports import (
     MAX_IMPORT_IMAGES,
     MAX_TEXT_CHARS,
@@ -43,6 +44,14 @@ def jobs_service(c: Annotated[Container, Depends(get_container)]) -> ImportJobs:
 
 
 Jobs = Annotated[ImportJobs, Depends(jobs_service)]
+
+
+def limits_service(c: Annotated[Container, Depends(get_container)]) -> AiLimits:
+    return c.get(AiLimits)
+
+
+Limits = Annotated[AiLimits, Depends(limits_service)]
+MonthlyLimit = Annotated[int, Field(ge=0, le=1_000_000)] | None
 
 
 class Req(BaseModel):
@@ -375,8 +384,67 @@ def build_jobs_router() -> APIRouter:
     return router
 
 
+class AiUsageOut(BaseModel):
+    used: int
+    limit: int | None  # null: unlimited; 0: blocked
+    resets_at: datetime
+
+
+class UserAiUsageOut(BaseModel):
+    user_id: UUID
+    used: int
+    limit: int | None
+    has_own_limit: bool
+
+
+class AiLimitsOut(BaseModel):
+    default_limit: int | None
+    users: list[UserAiUsageOut]
+    resets_at: datetime
+
+
+class DefaultLimitIn(Req):
+    default_limit: MonthlyLimit
+
+
+class UserLimitIn(Req):
+    limit: MonthlyLimit
+
+
+def build_ai_limits_router() -> APIRouter:
+    """The admin's side of the monthly limit; not found for everyone else."""
+    router = APIRouter(prefix="/admin/ai-limits", tags=["ai"])
+
+    @router.get("")
+    def overview(actor: CurrentActor, limits: Limits) -> AiLimitsOut:
+        """The default and this month's use of everyone who used a model or has their own limit."""
+        found = limits.overview(actor)
+        users = [UserAiUsageOut(**asdict(u)) for u in found.users]
+        return AiLimitsOut(default_limit=found.default_limit, users=users, resets_at=found.resets_at)
+
+    @router.put("", status_code=204)
+    def set_default(body: DefaultLimitIn, actor: CurrentActor, limits: Limits) -> None:
+        limits.set(actor, DEFAULT, body.default_limit)
+
+    @router.put("/users/{user_id}", status_code=204)
+    def set_limit(user_id: UUID, body: UserLimitIn, actor: CurrentActor, limits: Limits) -> None:
+        limits.set(actor, user_id, body.limit)
+
+    @router.delete("/users/{user_id}", status_code=204)
+    def reset_limit(user_id: UUID, actor: CurrentActor, limits: Limits) -> None:
+        limits.unset(actor, user_id)
+
+    return router
+
+
 def build_ai_router() -> APIRouter:
     router = APIRouter(prefix="/ai", tags=["ai"])
+
+    @router.get("/usage")
+    def usage(actor: CurrentActor, limits: Limits) -> AiUsageOut:
+        """The caller's uses of the model this month."""
+        mine, resets_at = limits.mine(actor)
+        return AiUsageOut(used=mine.used, limit=mine.limit, resets_at=resets_at)
 
     @router.post("/generate", status_code=202)
     def generate(body: GenerateIn, actor: CurrentActor, jobs: Jobs) -> ImportJobDetailOut:

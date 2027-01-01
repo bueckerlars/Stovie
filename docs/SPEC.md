@@ -2,6 +2,8 @@
 
 > Projektname: **Stovie** · Status: Entwurf v0.14 · Stand: 31.12.2026
 >
+> **Änderung in v0.16:** Monatliches KI-Limit je Nutzer, das der Admin festlegt (5.5, ADR-0030).
+>
 > **Änderung in v0.15:** Anmeldung mit Passkeys als Alternative zu E-Mail und Passwort (3.7, ADR-0029). Sie kommt als Release 0.5.0, der Playground rückt auf 0.6.0.
 >
 > **Änderung in v0.14:** Etappen 4 bis 6 der KI, damit ist die Reihe aus ADR-0021 gebaut: Zutatenkatalog als Datei im Repo mit privaten Zuordnungen je Nutzer (ADR-0025), „Was kann ich kochen?“ mit Ersatzvorschlägen (ADR-0026) und erfundene Rezepte als Job wie ein Import (ADR-0027). Für Zuordnung und Ersatz gibt es eine zweite Modell-Spezifikation, `DECISION_MODEL_SPECIFICATION`.
@@ -651,6 +653,12 @@ LOGFIRE_TOKEN=...
 - Ohne `LOGFIRE_TOKEN` bleibt alles lokal (Konsole und structlog), die App funktioniert unverändert
 - `AIRun` in der DB speichert nur Ein- und Ausgabe-Referenz und Trace-ID für die Nachvollziehbarkeit in der UI. Kostenauswertungen laufen über Logfire
 
+**KI-Limit je Nutzer (ADR-0030)**
+- Gezählt werden KI-Anfragen, die ein Nutzer selbst auslöst: Import mit Modell, Generieren, Verfeinern, Wiederholen, auch per API-Token. Fehlversuche zählen, ein Neustart nach einem Worker-Absturz nicht. Ersatzvorschläge und Zutaten-Zuordnung sind frei
+- Der Admin setzt einen Standardwert und je Nutzer eine eigene Zahl, „unbegrenzt“ oder 0 (gesperrt). Ohne Einstellung ist alles unbegrenzt. Das gilt auch für Admins
+- Der Monat beginnt am 1. um 00:00 UTC. Die Grenze von 20 Anfragen pro Stunde bleibt zusätzlich
+- Nutzer sehen ihren Stand unter „Einstellungen → KI-Nutzung“, Admins unter „Mitglieder“. Ohne Modell ist beides ausgeblendet
+
 ### 5.6 Prozessmodell & Health-Service
 **0.1.0:** zwei Prozesse, `api` und `health`. Der `worker` kommt mit 0.3.0 (asynchrone Importe und KI-Jobs). Die Health-Komponenten `worker`, `llm` und `bring` werden erst mit ihren Releases geprüft. Bis dahin fehlen sie in der Antwort.
 
@@ -721,6 +729,7 @@ Invite(id, token_hash UNIQUE, role, email?, purpose[invite|reset], user_id?,
        expires_at, used_at, revoked_at, created_by, created_at)
 ApiToken(id, user_id, name, token_hash UNIQUE, scopes[], expires_at, last_used_at, revoked_at)   # 0.2.0
 McpLimit(user_id, scopes[])                                             # 0.2.0 · Obergrenze durch den Admin
+AiLimit(user_id, monthly_limit?)                                        # NULL: unbegrenzt; Null-UUID: Standard
 Passkey(id, user_id, name, credential_id UNIQUE, public_key, sign_count, created_at, last_used_at)   # 0.5.0
 PasskeyChallenge(challenge_hash, user_id?, expires_at)                  # 0.5.0 · offene Anfragen, 5 min
 AppSetting(key, value)                                                  # u. a. registration_mode
@@ -795,6 +804,8 @@ POST            /api/admin/users/{id}/reset-link
 GET/POST/DELETE /api/admin/invites[/{id}]
 GET/PATCH       /api/admin/settings               # registration_mode
 GET             /api/admin/audit
+GET/PUT         /api/admin/ai-limits              # Standardlimit und Verbrauch (Rolle admin)
+PUT/DELETE      /api/admin/ai-limits/users/{id}   # eigenes Limit setzen / zurück zum Standard
 
 # ── 0.2.0 ───────────────────────────────────────────────
 GET/POST        /api/me/tokens                    # persönliche API-Tokens (3.8)
@@ -811,6 +822,7 @@ GET             /api/ingredients/suggest          # Namen aus dem Katalog beim T
 GET/PUT         /api/ingredients/mappings         # eigene Zuordnungen ansehen / korrigieren
 POST            /api/search/by-ingredients        # Treffer nach Abdeckung, ggf. substitutes_id
 GET             /api/search/substitutes/{id}      # Ersatz, sobald der Worker fertig ist
+GET             /api/ai/usage                     # eigener Stand im Monat
 POST            /api/ai/generate                  # neues Rezept aus Zutaten → ImportJob
 POST            /api/ai/refine                    # Entwurf verfeinern → neuer ImportJob
 
@@ -840,7 +852,7 @@ POST            /api/shopping/send                # Artikel an die Liste senden
 - Seiten laden flüssig: Sammlung mit 500 Rezepten und Suche antworten in < 200 ms (p95) auf einem Homelab-Server
 - Health: `/health/*` antwortet in < 50 ms (p99), auch wenn die API unter Last steht oder hängt. Wird mit einem Lasttest geprüft (API künstlich blockiert → Health antwortet weiter und meldet `api: down`)
 - (0.3.0) Alle KI-Ausgaben werden gegen Pydantic-Schemas validiert (Retry bei ungültigem Output)
-- (0.3.0) Kostentransparenz über Logfire (Tokens und Kosten je Use Case/Nutzer), Budget-Limit später
+- (0.3.0) Kostentransparenz über Logfire (Tokens und Kosten je Use Case/Nutzer). Begrenzt wird die Zahl der Anfragen (ADR-0030), nicht das Geld
 - Secrets: nur aus `.env` (später auch API-Keys), Bring!-Zugangsdaten (0.5.0) verschlüsselt in der DB, nichts davon in Logs oder API-Antworten
 
 ### 8.1 Security-Anforderungen

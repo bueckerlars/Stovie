@@ -14,6 +14,7 @@ from stovie.modules.importing.adapters.outbound.extractor import SchemaOrgExtrac
 from stovie.modules.importing.adapters.outbound.pdf import PdfiumReader
 from stovie.modules.importing.adapters.outbound.persistence import SqlImportingUow
 from stovie.modules.importing.application.jobs import AI_JOBS_PER_HOUR, ImportJobs, Source
+from stovie.modules.importing.application.limits import DEFAULT, AiLimits
 from stovie.modules.importing.application.ports import (
     ExtractionFailed,
     FetchedPage,
@@ -147,14 +148,21 @@ def test_contract_open_jobs_and_ai_count(uow):
     with uow() as u:
         assert [j.id for j in u.jobs.open_jobs(me)] == [b.id, a.id]
         for user, hours in ((me, 0), (uuid4(), 0), (me, 2)):
-            u.jobs.record_ai_use(user, T0 + timedelta(hours=hours), T0 - timedelta(hours=1))
+            u.jobs.record_ai_use(user, T0 + timedelta(hours=hours))
         u.jobs.delete(a.id)
         u.commit()
     with uow() as u:  # whatever happens to the jobs
         assert u.jobs.count_ai_since(me, T0 - timedelta(seconds=1)) == 2
         assert u.jobs.count_ai_since(me, T0) == 1
-        u.jobs.record_ai_use(me, T0 + timedelta(hours=3), T0 + timedelta(hours=2))
+        u.jobs.forget_ai_uses(T0 + timedelta(hours=2))
+        u.jobs.record_ai_use(me, T0 + timedelta(hours=3))
         assert u.jobs.count_ai_since(me, T0 - timedelta(seconds=1)) == 2  # the oldest is forgotten
+        assert u.jobs.ai_uses_since(T0 + timedelta(hours=2))[me] == 2  # from then on, inclusive
+        u.jobs.set_ai_limit(me, 5)
+        u.jobs.set_ai_limit(me, None)
+        assert u.jobs.ai_limits() == {me: None}
+        u.jobs.delete_ai_limit(me)
+        assert u.jobs.ai_limits() == {}
 
 
 @pytest.mark.skipif(not hasattr(time, "tzset"), reason="needs tzset")
@@ -166,7 +174,7 @@ def test_times_do_not_depend_on_the_servers_time_zone(uow, monkeypatch, zone):
         j = job()
         save(uow, j)
         with uow() as u:
-            u.jobs.record_ai_use(j.created_by, T0, T0 - timedelta(hours=1))
+            u.jobs.record_ai_use(j.created_by, T0)
             assert u.jobs.count_ai_since(j.created_by, T0 - timedelta(minutes=1)) == 1
             assert u.jobs.count_ai_since(j.created_by, T0 + timedelta(minutes=1)) == 0
             assert u.jobs.claim_next(T0).updated_at == T0
@@ -360,6 +368,69 @@ def test_rate_limit_counts_ai_jobs_per_user_and_hour(world):
     jobs.submit(Source(text="Suppe"), Actor(uuid4(), Role.MEMBER))
     clock.t += timedelta(hours=1)
     jobs.submit(Source(text="Suppe"), me)
+
+
+def test_monthly_limit_own_value_beats_the_default(world):
+    jobs, repo, blobs, _, clock, me = world
+    limits = AiLimits(lambda: FakeImportingUow(repo), clock)
+    admin, other = Actor(uuid4(), Role.ADMIN), Actor(uuid4(), Role.MEMBER)
+    clock.t = datetime(2026, 12, 31, 12, tzinfo=UTC)
+    limits.set(admin, DEFAULT, 1)
+    limits.set(admin, me.id, 2)
+    jobs.submit(Source(text="Suppe"), me)
+    clock.t += timedelta(hours=2)  # past the hourly window: the month still counts it
+    jobs.submit(Source(text="Suppe"), me)
+    stored = len(blobs.data)
+    with pytest.raises(RateLimitedError) as e:
+        jobs.submit(Source(text="Suppe"), me)
+    assert e.value.code == "ai_limit_reached" and "Ab 1. Januar" in e.value.detail
+    assert len(blobs.data) == stored
+    jobs.submit(Source(text="Suppe"), other)
+    with pytest.raises(RateLimitedError):
+        jobs.submit(Source(text="Suppe"), other)
+    usage, resets_at = limits.mine(me)
+    assert (usage.used, usage.limit, resets_at) == (2, 2, datetime(2027, 1, 1, tzinfo=UTC))
+
+    limits.set(admin, me.id, None)  # unlimited although the default is 1
+    jobs.submit(Source(text="Suppe"), me)
+    limits.set(admin, me.id, 0)
+    with pytest.raises(RateLimitedError) as e:
+        jobs.submit(Source(text="Suppe"), me)
+    assert e.value.code == "ai_disabled"
+    limits.unset(admin, me.id)
+    assert limits.mine(me)[0].limit == 1
+    assert {u.user_id: u.used for u in limits.overview(admin).users} == {me.id: 3, other.id: 1}
+
+    clock.t = datetime(2027, 1, 1, tzinfo=UTC)
+    jobs.submit(Source(text="Suppe"), me)
+
+
+def test_only_admins_see_and_change_limits(world):
+    _, repo, _, _, clock, me = world
+    limits = AiLimits(lambda: FakeImportingUow(repo), clock)
+    for call in (
+        lambda: limits.overview(me),
+        lambda: limits.set(me, me.id, None),
+        lambda: limits.unset(me, me.id),
+    ):
+        with pytest.raises(NotFoundError):
+            call()
+    assert repo.ai_limits() == {}
+
+
+def test_a_restarted_link_job_is_not_counted_twice_but_a_retry_is(world):
+    jobs, repo, _, _, _, me = world
+    j = jobs.submit(Source(url="https://koch.example/blog"), me)  # no structured data: the model reads it
+    jobs.run_next()
+    assert len(repo.ai_uses) == 1
+    repo.jobs[j.id].status = JobStatus.EXTRACTING  # as if the worker had died after counting
+    jobs.recover()
+    jobs.run_next()
+    assert len(repo.ai_uses) == 1
+    repo.jobs[j.id].status = JobStatus.FAILED
+    jobs.retry(j.id, me)
+    jobs.run_next()
+    assert len(repo.ai_uses) == 2
 
 
 def test_text_pdf_goes_to_the_text_model_and_keeps_its_pages(world):

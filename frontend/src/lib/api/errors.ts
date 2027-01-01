@@ -89,6 +89,9 @@ const BROWSER_MESSAGES: Record<string, string> = {
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     const code = error.problem.code;
+    // These name the date the limit resets, which only the server knows.
+    if ((code === 'ai_limit_reached' || code === 'ai_disabled') && error.problem.detail)
+      return error.problem.detail;
     if (typeof code === 'string' && MESSAGES[code]) return MESSAGES[code];
     return 'Das hat nicht geklappt. Versuch es gleich noch einmal.';
   }
