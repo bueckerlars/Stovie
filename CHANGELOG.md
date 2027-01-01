@@ -4,6 +4,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+## [0.5.1] - 2027-01-01
+
 ### Added
 
 - Profile pictures: add one under Settings → "Profil", pick the round section by zooming and moving, or remove it. Logged-in users see each other's; share links do not show them.
