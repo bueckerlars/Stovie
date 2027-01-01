@@ -54,7 +54,11 @@ export type ImportInput = { url: string } | { text: string } | { files: Blob[] }
 
 const sourceFile = (url: string) => client.fetchOk(url.replace(API_BASE, ''));
 
+/** The own uses of a model this month; `limit` null: unlimited, 0: blocked. */
+export type AiUsage = { used: number; limit: number | null; resets_at: string };
+
 export const importing = {
+  aiUsage: () => client.request<AiUsage>('/ai/usage'),
   /** Queues the import; the worker extracts it. Poll `job` for the result. */
   submit: (input: ImportInput) => {
     const form = new FormData();

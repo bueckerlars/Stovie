@@ -7,12 +7,18 @@ from typing import Any
 from fastapi import APIRouter
 from sqlalchemy.orm import Session, sessionmaker
 
-from stovie.modules.importing.adapters.inbound.http import build_ai_router, build_jobs_router, build_router
+from stovie.modules.importing.adapters.inbound.http import (
+    build_ai_limits_router,
+    build_ai_router,
+    build_jobs_router,
+    build_router,
+)
 from stovie.modules.importing.adapters.outbound.extractor import SchemaOrgExtractor
 from stovie.modules.importing.adapters.outbound.fetcher import HttpxFetcher
 from stovie.modules.importing.adapters.outbound.pdf import PdfiumReader
 from stovie.modules.importing.adapters.outbound.persistence import SqlImportingUow
 from stovie.modules.importing.application.jobs import ImportJobs
+from stovie.modules.importing.application.limits import AiLimits
 from stovie.modules.importing.application.use_cases import ImportService
 from stovie.platform.health.model import HealthCheck
 from stovie.platform.kernel.container import Container
@@ -33,8 +39,13 @@ class ImportingModule:
         service = ImportService(HttpxFetcher(hosts), SchemaOrgExtractor())
         container.provide(ImportService, service)
         sessions = container.get(sessionmaker[Session])
+
+        def uow() -> SqlImportingUow:
+            return SqlImportingUow(sessions, container.bus)
+
+        container.provide(AiLimits, AiLimits(uow, container.clock))
         jobs = ImportJobs(
-            uow=lambda: SqlImportingUow(sessions, container.bus),
+            uow=uow,
             blobs=container.get(BlobStorage),
             imports=service,
             pdf=PdfiumReader(),
@@ -45,7 +56,7 @@ class ImportingModule:
         self._jobs = jobs
 
     def routers(self) -> list[APIRouter]:
-        return [build_router(), build_jobs_router(), build_ai_router()]
+        return [build_router(), build_jobs_router(), build_ai_router(), build_ai_limits_router()]
 
     def event_handlers(self) -> list[Subscription]:
         return []

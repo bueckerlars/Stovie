@@ -33,3 +33,4 @@ export function cn(...inputs: ClassValue[]) {
 export type WithElementRef<T, U extends HTMLElement = HTMLElement> = T & { ref?: U | null };
 
 export { describeUserAgent, formatDateTime, relativeTime } from './time';
+export { aiUsageLabel } from './ai-limit';

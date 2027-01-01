@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
@@ -14,6 +15,7 @@ class FakeJobRepo:
         self.jobs: dict[UUID, ImportJob] = {}
         self.assets_: dict[UUID, SourceAsset] = {}
         self.ai_uses: list[tuple[UUID, datetime]] = []
+        self.ai_limits_: dict[UUID, int | None] = {}
 
     def add(self, job: ImportJob) -> None:
         self.jobs[job.id] = replace(job)
@@ -60,8 +62,23 @@ class FakeJobRepo:
     def count_ai_since(self, user_id: UUID, since: datetime) -> int:
         return sum(1 for user, at in self.ai_uses if user == user_id and at > since)
 
-    def record_ai_use(self, user_id: UUID, now: datetime, forget_before: datetime) -> None:
-        self.ai_uses = [(u, at) for u, at in self.ai_uses if at >= forget_before] + [(user_id, now)]
+    def ai_uses_since(self, since: datetime) -> dict[UUID, int]:
+        return dict(Counter(user for user, at in self.ai_uses if at >= since))
+
+    def ai_limits(self) -> dict[UUID, int | None]:
+        return dict(self.ai_limits_)
+
+    def set_ai_limit(self, user_id: UUID, limit: int | None) -> None:
+        self.ai_limits_[user_id] = limit
+
+    def delete_ai_limit(self, user_id: UUID) -> None:
+        self.ai_limits_.pop(user_id, None)
+
+    def forget_ai_uses(self, before: datetime) -> None:
+        self.ai_uses = [(u, at) for u, at in self.ai_uses if at >= before]
+
+    def record_ai_use(self, user_id: UUID, now: datetime) -> None:
+        self.ai_uses.append((user_id, now))
 
     def add_asset(self, asset: SourceAsset) -> None:
         self.assets_[asset.id] = asset

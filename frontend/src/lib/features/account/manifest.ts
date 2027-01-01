@@ -1,4 +1,5 @@
 import { defineFeature } from '../registry';
+import AiSettings from './ai-settings.svelte';
 import AppearanceSettings from './appearance-settings.svelte';
 import AuditPanel from './audit-panel.svelte';
 import McpPanel from './mcp-panel.svelte';
@@ -38,6 +39,16 @@ export default defineFeature({
       group: 'personal',
       order: 10,
       component: SecuritySettings
+    },
+    {
+      slug: 'ai',
+      label: 'KI-Nutzung',
+      icon: 'chef-hat',
+      tone: 'primary',
+      group: 'personal',
+      order: 20,
+      requires: 'ai.import_text',
+      component: AiSettings
     },
     {
       slug: 'mcp',

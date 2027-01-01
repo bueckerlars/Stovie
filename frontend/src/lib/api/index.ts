@@ -33,7 +33,15 @@ export type { Capabilities } from './system';
 export type { AuthStatus, RegistrationMode, Role, User } from './auth';
 export type { DeviceSession, Passkey } from './me';
 export type { ApiToken, ApiTokenList, McpScope } from './tokens';
-export type { AuditEntry, CreatedInvite, Invite, Page, ResetLink } from './admin';
+export type {
+  AiLimits,
+  AiUserUsage,
+  AuditEntry,
+  CreatedInvite,
+  Invite,
+  Page,
+  ResetLink
+} from './admin';
 export type {
   IngredientLine,
   Recipe,
@@ -50,6 +58,7 @@ export type {
   StepIngredients
 } from './recipes';
 export type {
+  AiUsage,
   GenerateRequest,
   ImportInput,
   ImportJob,

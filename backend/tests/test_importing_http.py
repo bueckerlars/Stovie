@@ -422,3 +422,29 @@ def test_generate_and_refine(env, bob):
     assert a.get(f"/recipes/{rid}").json()["origin"] == "ai_generated"
     for bad in ({"ingredients": []}, spec | {"diet": "keto"}, spec | {"extra_items": 3}, spec | {"x": 1}):
         assert a.post("/ai/generate", bad).status_code == 422
+
+
+def test_monthly_ai_limit(env, bob):
+    a, _ = env
+    ai(env)
+    assert bob.get("/ai/usage").json() | {"resets_at": None} == {"used": 0, "limit": None, "resets_at": None}
+    assert bob.get("/admin/ai-limits").status_code == 404
+    assert bob.req("PUT", "/admin/ai-limits", json={"default_limit": 9}).status_code == 404
+    assert a.req("PUT", "/admin/ai-limits", json={"default_limit": 1}).status_code == 204
+
+    assert multipart(bob, {"text": "Pfannkuchen"}).status_code == 202
+    refused = multipart(bob, {"text": "Pfannkuchen"})
+    assert refused.status_code == 429 and refused.json()["code"] == "ai_limit_reached", refused.text
+
+    (user,) = a.get("/admin/ai-limits").json()["users"]
+    assert (user["used"], user["limit"], user["has_own_limit"]) == (1, 1, False)
+    path = f"/admin/ai-limits/users/{user['user_id']}"
+    assert a.delete("/admin/ai-limits/users/00000000-0000-0000-0000-000000000000").status_code == 404
+    assert a.req("PUT", path, json={"limit": -1}).status_code == 422
+    assert a.req("PUT", path, json={}).status_code == 422  # unlimited must be said
+    assert a.req("PUT", path, json={"limit": 0}).status_code == 204
+    assert multipart(bob, {"text": "Pfannkuchen"}).json()["code"] == "ai_disabled"
+    assert a.req("PUT", path, json={"limit": None}).status_code == 204
+    assert multipart(bob, {"text": "Pfannkuchen"}).status_code == 202
+    assert a.delete(path).status_code == 204
+    assert bob.get("/ai/usage").json()["limit"] == 1

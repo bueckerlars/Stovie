@@ -6,7 +6,6 @@ import json
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
-from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -14,6 +13,7 @@ from uuid import UUID
 import structlog
 
 from stovie.modules.identity.api import Actor, Role
+from stovie.modules.importing.application.limits import AI_JOBS_PER_HOUR, use_ai
 from stovie.modules.importing.application.ports import (
     MAX_TEXT_CHARS,
     MIN_PDF_TEXT,
@@ -51,7 +51,8 @@ from stovie.platform.storage.blob import BlobStorage
 
 log = structlog.get_logger()
 
-AI_JOBS_PER_HOUR = 20  # per user, to bound cost
+__all__ = ["AI_JOBS_PER_HOUR", "ImportJobs", "JobView", "Source"]
+
 _ORIGIN = {
     SourceType.URL: "import_url",
     SourceType.TEXT: "import_text",
@@ -144,7 +145,7 @@ class ImportJobs:
             )
             with self._uow() as uow:
                 if needs_ai:
-                    self._use_ai(uow, actor)
+                    use_ai(uow, actor.id, now)
                 uow.jobs.add(job)
                 for a in assets:
                     uow.jobs.add_asset(a)
@@ -188,14 +189,6 @@ class ImportJobs:
     ) -> SourceAsset:
         blob = self._blobs.put(data)
         return SourceAsset(self._ids.new_id(), job_id, kind, mime, blob_path=blob, page_no=page)
-
-    def _use_ai(self, uow: ImportingUow, actor: Actor) -> None:
-        """Counts one use of the model. Raises RateLimitedError if there were too many."""
-        now = self._clock.now()
-        since = now - timedelta(hours=1)
-        if uow.jobs.count_ai_since(actor.id, since) >= AI_JOBS_PER_HOUR:
-            raise RateLimitedError("Zu viele KI-Anfragen. Bitte versuche es später erneut.")
-        uow.jobs.record_ai_use(actor.id, now, since)
 
     def _delete_blobs(self, assets: Sequence[SourceAsset]) -> None:
         for a in assets:
@@ -249,8 +242,12 @@ class ImportJobs:
             url = next(a.url for a in assets if a.url)
 
             def before_ai() -> None:
+                if job.used_ai:  # counted before the worker died: a restart is not a second use
+                    return
                 with self._uow() as uow:
-                    self._use_ai(uow, actor)
+                    use_ai(uow, actor.id, self._clock.now())
+                    job.used_ai = True
+                    uow.jobs.update(job)
                     uow.commit()
 
             return self._imports.preview(url, actor, before_ai=before_ai)
@@ -375,10 +372,13 @@ class ImportJobs:
     def retry(self, job_id: UUID, actor: Actor) -> ImportJob:
         with self._uow() as uow:
             job = self._own(uow, job_id, actor)
-            if job.status is not JobStatus.FAILED:
+            # Claimed before counting, so that two retries of one job cannot both count.
+            if not uow.jobs.move(job_id, JobStatus.FAILED, JobStatus.QUEUED, self._clock.now()):
                 raise ConflictError("Nur fehlgeschlagene Importe können wiederholt werden.")
-            if job.source_type is not SourceType.URL:  # a link counts in the worker, if it needs the model
-                self._use_ai(uow, actor)
+            if job.source_type is SourceType.URL:  # a link counts in the worker, if it needs the model
+                job.used_ai = False  # asking again is a new use
+            else:
+                use_ai(uow, actor.id, self._clock.now())
             job.requeue(self._clock.now())
             job.attempts = 0  # they count crashes, not answers the user did not get
             uow.jobs.update(job)

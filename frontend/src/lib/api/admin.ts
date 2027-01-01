@@ -26,6 +26,15 @@ export type AuditEntry = {
   created_at: string;
 };
 
+/** Uses of a model per month; `null`: unlimited, 0: blocked. */
+export type AiUserUsage = {
+  user_id: string;
+  used: number;
+  limit: number | null;
+  has_own_limit: boolean;
+};
+export type AiLimits = { default_limit: number | null; users: AiUserUsage[]; resets_at: string };
+
 const paged = (cursor?: string) => ({ limit: 100, cursor });
 
 export const admin = {
@@ -40,6 +49,14 @@ export const admin = {
       method: 'PUT',
       body: { scopes }
     }),
+  aiLimits: () => client.request<AiLimits>('/admin/ai-limits'),
+  setDefaultAiLimit: (default_limit: number | null) =>
+    client.request<void>('/admin/ai-limits', { method: 'PUT', body: { default_limit } }),
+  setAiLimit: (id: string, limit: number | null) =>
+    client.request<void>(`/admin/ai-limits/users/${id}`, { method: 'PUT', body: { limit } }),
+  /** Back to the default. */
+  resetAiLimit: (id: string) =>
+    client.request<void>(`/admin/ai-limits/users/${id}`, { method: 'DELETE' }),
   invites: () => client.request<Page<Invite>>('/admin/invites', { query: paged() }),
   createInvite: (body: { role: Role; email?: string; expires_in_days: number }) =>
     client.request<CreatedInvite>('/admin/invites', { method: 'POST', body }),
