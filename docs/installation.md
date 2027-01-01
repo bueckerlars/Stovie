@@ -80,6 +80,12 @@ Under **Haushalt & Konto → Vom Handy und Browser importieren** each user finds
 
 Shared and bookmarked imports start only after a tap on **Importieren**. Photos, text and PDFs need the AI configuration above.
 
+## Passkeys
+
+Users can add passkeys under **Haushalt & Konto → Mein Konto** and log in with them instead of email and password. Nothing to configure, but `APP_BASE_URL` must be `https://` with a domain name (or `localhost`): browsers allow no passkeys on plain HTTP or IP addresses, and Stovie hides them there.
+
+Passkeys belong to the host name in `APP_BASE_URL`. If you move Stovie to another domain, they stop working: everyone logs in with their password and adds them again.
+
 ## Reverse proxy
 
 - Proxy to port 8000 and forward `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`.

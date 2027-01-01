@@ -17,11 +17,11 @@ from stovie.modules.identity.application.use_cases.common import (
     LOGIN_FAILS_PER_ACCOUNT,
     LOGIN_FAILS_PER_IP,
     MODE_KEY,
-    RATE_WINDOW,
     SIGNUPS_PER_IP,
     Deps,
     audit,
     check_limit,
+    complete_login,
     issue_tokens,
     record_attempt,
     registration_mode,
@@ -145,17 +145,9 @@ class Login:
                 audit(d, uow, "login_failed", client, user.id if user else None)
                 uow.commit()
                 raise UnauthenticatedError(INVALID_CREDENTIALS, code="invalid_credentials")
-            now = d.clock.now()
             if d.hasher.needs_rehash(user.password_hash):
                 user.password_hash = d.hasher.hash(password)
-            user.last_login_at = now
-            uow.users.update(user)
-            tokens, _ = issue_tokens(d, uow, user, remember_me, client)  # always a new family and session id
-            uow.sessions.purge(now - RATE_WINDOW)
-            uow.attempts.purge(now - RATE_WINDOW)
-            audit(d, uow, "login", client, user.id)
-            uow.commit()
-            return LoginResult(user, tokens)
+            return complete_login(d, uow, user, remember_me, client)
 
 
 class Refresh:
@@ -262,6 +254,7 @@ class ResetPassword:
             uow.users.update(user)
             uow.sessions.revoke_user(user.id, now)
             uow.api_tokens.revoke_user(user.id, now)
+            uow.passkeys.delete_user(user.id)  # a stranger's passkey must not survive the reset
             audit(d, uow, "password_reset", client, user.id)
             uow.commit()
 
@@ -277,4 +270,5 @@ class GetStatus:
                 setup_required=uow.users.count() == 0,
                 registration_mode=registration_mode(uow),
                 user=uow.users.get(ctx.actor.id) if ctx else None,
+                passkeys=self.d.passkeys.available,
             )

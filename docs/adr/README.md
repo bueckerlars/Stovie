@@ -33,3 +33,4 @@ New records start at ADR-0014: copy the shape of an existing one (Decision, Cont
 | [0026](0026-what-can-i-cook.md) | "Was kann ich kochen?" |
 | [0027](0027-recipe-generation.md) | Recipe generation |
 | [0028](0028-bring-integration.md) | Bring! without a shopping list of our own |
+| [0029](0029-passkeys.md) | Passkeys beside the password |

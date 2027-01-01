@@ -31,7 +31,7 @@ export { ApiError, errorMessage, type ProblemDetails } from './errors';
 export { setUnauthorizedHandler } from './client';
 export type { Capabilities } from './system';
 export type { AuthStatus, RegistrationMode, Role, User } from './auth';
-export type { DeviceSession } from './me';
+export type { DeviceSession, Passkey } from './me';
 export type { ApiToken, ApiTokenList, McpScope } from './tokens';
 export type { AuditEntry, CreatedInvite, Invite, Page, ResetLink } from './admin';
 export type {

@@ -16,6 +16,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     TypeDecorator,
@@ -35,6 +36,7 @@ from stovie.modules.identity.domain.model import (
     AuthSession,
     Invite,
     InvitePurpose,
+    Passkey,
     RefreshToken,
     Role,
     SessionInfo,
@@ -134,6 +136,27 @@ class McpLimitRow(Base):
     scopes: Mapped[str] = mapped_column(Text)
 
 
+class PasskeyRow(Base):
+    __tablename__ = "passkeys"
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    credential_id: Mapped[str] = mapped_column(Text, unique=True)
+    public_key: Mapped[bytes] = mapped_column(LargeBinary)
+    sign_count: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+
+
+class PasskeyChallengeRow(Base):
+    """Open WebAuthn ceremonies. `user_id` is set while adding a passkey and null for a login."""
+
+    __tablename__ = "passkey_challenges"
+    challenge_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
 class AppSettingRow(Base):
     __tablename__ = "app_settings"
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -155,7 +178,7 @@ class LoginAttemptRow(Base):
     __tablename__ = "login_attempts"
     __table_args__ = (Index("ix_login_attempts_lookup", "key", "value_hash", "attempted_at"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    key: Mapped[str] = mapped_column(String(16))  # account | ip | register | setup | reset
+    key: Mapped[str] = mapped_column(String(16))  # account | ip | register | setup | reset | passkey
     value_hash: Mapped[str] = mapped_column(String(64))
     attempted_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
@@ -369,6 +392,56 @@ class SqlApiTokenRepository:
         self.s.flush()
 
 
+class SqlPasskeyRepository:
+    def __init__(self, s: Session) -> None:
+        self.s = s
+
+    def add(self, passkey: Passkey) -> None:
+        self.s.add(_to_row(PasskeyRow, passkey))
+        self.s.flush()
+
+    def get_by_credential(self, credential_id: str) -> Passkey | None:
+        row = self.s.scalars(select(PasskeyRow).where(PasskeyRow.credential_id == credential_id)).first()
+        return _to_domain(Passkey, row) if row else None
+
+    def list(self, user_id: UUID) -> list[Passkey]:
+        q = select(PasskeyRow).where(PasskeyRow.user_id == user_id).order_by(PasskeyRow.id.desc())
+        return [_to_domain(Passkey, r) for r in self.s.scalars(q)]
+
+    def mark_used(self, passkey_id: UUID, sign_count: int, now: datetime) -> None:
+        self.s.execute(
+            update(PasskeyRow)
+            .where(PasskeyRow.id == passkey_id)
+            .values(sign_count=sign_count, last_used_at=now)
+        )
+
+    def delete(self, user_id: UUID, passkey_id: UUID) -> bool:
+        res = self.s.execute(
+            delete(PasskeyRow).where(PasskeyRow.id == passkey_id, PasskeyRow.user_id == user_id)
+        )
+        return res.rowcount == 1  # type: ignore[attr-defined,no-any-return]
+
+    def delete_user(self, user_id: UUID) -> None:
+        self.s.execute(delete(PasskeyRow).where(PasskeyRow.user_id == user_id))
+
+    def add_challenge(self, challenge_hash: str, user_id: UUID | None, expires_at: datetime) -> None:
+        self.s.add(PasskeyChallengeRow(challenge_hash=challenge_hash, user_id=user_id, expires_at=expires_at))
+        self.s.flush()
+
+    def take_challenge(self, challenge_hash: str, user_id: UUID | None, now: datetime) -> bool:
+        res = self.s.execute(
+            delete(PasskeyChallengeRow).where(
+                PasskeyChallengeRow.challenge_hash == challenge_hash,
+                PasskeyChallengeRow.user_id == user_id,  # None compiles to IS NULL
+                PasskeyChallengeRow.expires_at > now,
+            )
+        )
+        return res.rowcount == 1  # type: ignore[attr-defined,no-any-return]
+
+    def purge_challenges(self, now: datetime) -> None:
+        self.s.execute(delete(PasskeyChallengeRow).where(PasskeyChallengeRow.expires_at <= now))
+
+
 class SqlInviteRepository:
     def __init__(self, s: Session) -> None:
         self.s = s
@@ -484,6 +557,7 @@ class SqlIdentityUow(SqlAlchemyUnitOfWork):
         self.users = SqlUserRepository(self.session)
         self.sessions = SqlSessionRepository(self.session)
         self.api_tokens = SqlApiTokenRepository(self.session)
+        self.passkeys = SqlPasskeyRepository(self.session)
         self.invites = SqlInviteRepository(self.session)
         self.settings = SqlSettingsRepository(self.session)
         self.audit = SqlAuditLog(self.session)

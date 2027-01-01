@@ -8,12 +8,20 @@ export const session = $state<{
   setupRequired: boolean;
   registrationMode: AuthStatus['registration_mode'];
   user: User | null;
-}>({ loaded: false, setupRequired: false, registrationMode: 'invite', user: null });
+  passkeys: boolean;
+}>({
+  loaded: false,
+  setupRequired: false,
+  registrationMode: 'invite',
+  user: null,
+  passkeys: false
+});
 
 export function applyStatus(status: AuthStatus) {
   session.setupRequired = status.setup_required;
   session.registrationMode = status.registration_mode;
   session.user = status.user;
+  session.passkeys = status.passkeys;
   session.loaded = true;
 }
 

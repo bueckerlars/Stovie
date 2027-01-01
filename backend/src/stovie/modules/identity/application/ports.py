@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from types import TracebackType
-from typing import Protocol, Self
+from typing import Any, Protocol, Self
 from uuid import UUID
 
 from stovie.modules.identity.domain.model import (
@@ -14,6 +15,7 @@ from stovie.modules.identity.domain.model import (
     AuthSession,
     Invite,
     InvitePurpose,
+    Passkey,
     RefreshToken,
     SessionInfo,
     User,
@@ -27,6 +29,22 @@ class PasswordHasher(Protocol):
     def hash(self, password: str) -> str: ...
     def verify(self, password: str, hashed: str) -> bool: ...
     def needs_rehash(self, hashed: str) -> bool: ...
+
+
+class PasskeyAuthenticator(Protocol):
+    """The WebAuthn ceremonies. `credential` is the browser's JSON and untrusted; None means rejected."""
+
+    @property
+    def available(self) -> bool: ...  # False when APP_BASE_URL cannot carry passkeys
+    def creation_options(self, challenge: str, user: User, exclude: Collection[str]) -> dict[str, Any]: ...
+    def request_options(self, challenge: str) -> dict[str, Any]: ...
+    def challenge_of(self, credential: dict[str, Any]) -> str | None: ...  # not verified yet
+    def verify_creation(
+        self, credential: dict[str, Any], challenge: str
+    ) -> tuple[str, bytes, int] | None: ...  # credential id, public key, sign count
+    def verify_request(
+        self, credential: dict[str, Any], challenge: str, passkey: Passkey
+    ) -> int | None: ...  # new sign count, which the caller must check
 
 
 class UserRepository(Protocol):
@@ -65,6 +83,20 @@ class ApiTokenRepository(Protocol):
     def set_ceiling(self, user_id: UUID, scopes: frozenset[ApiScope]) -> None: ...
 
 
+class PasskeyRepository(Protocol):
+    def add(self, passkey: Passkey) -> None: ...
+    def get_by_credential(self, credential_id: str) -> Passkey | None: ...
+    def list(self, user_id: UUID) -> list[Passkey]: ...  # newest first
+    def mark_used(self, passkey_id: UUID, sign_count: int, now: datetime) -> None: ...
+    def delete(self, user_id: UUID, passkey_id: UUID) -> bool: ...  # only the user's own
+    def delete_user(self, user_id: UUID) -> None: ...
+    def add_challenge(self, challenge_hash: str, user_id: UUID | None, expires_at: datetime) -> None: ...
+    def take_challenge(
+        self, challenge_hash: str, user_id: UUID | None, now: datetime
+    ) -> bool: ...  # atomic and single use; user_id None: a login
+    def purge_challenges(self, now: datetime) -> None: ...
+
+
 class InviteRepository(Protocol):
     def add(self, invite: Invite) -> None: ...
     def get_by_hash(self, token_hash: str) -> Invite | None: ...
@@ -100,6 +132,8 @@ class IdentityUow(Protocol):
     def sessions(self) -> SessionRepository: ...
     @property
     def api_tokens(self) -> ApiTokenRepository: ...
+    @property
+    def passkeys(self) -> PasskeyRepository: ...
     @property
     def invites(self) -> InviteRepository: ...
     @property

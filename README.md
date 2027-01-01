@@ -32,9 +32,10 @@ The UI is German first and built to be translatable.
 | 0.2.0 | MCP | MCP server with per-token permissions and a per-user limit set by the admin |
 | 0.3.0 | AI, stage 1 | Model configuration, import from pasted text, photos and screenshots, AI fallback for links |
 | 0.4.0 | AI, further stages, and Bring! | PDF import, background imports, sharing from the phone, ingredient catalogue, "What can I cook?", recipe generation ([ADR-0021](docs/adr/0021-ai-release-stages.md)), sending ingredients to Bring! ([ADR-0028](docs/adr/0028-bring-integration.md)) |
-| 0.5.0 | Playground | Cook logs, new versions from logs, diff, timeline, AI review |
+| 0.5.0 | Passkeys | Log in with a passkey instead of email and password ([ADR-0029](docs/adr/0029-passkeys.md)) |
+| 0.6.0 | Playground | Cook logs, new versions from logs, diff, timeline, AI review |
 
-The order from 0.5.0 on is provisional.
+The order from 0.6.0 on is provisional.
 
 ### Milestones to 0.1.0
 

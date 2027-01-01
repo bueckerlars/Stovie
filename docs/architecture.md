@@ -11,7 +11,7 @@ One deployment, split into domain modules. Each module is its own hexagon:
 backend/src/stovie/
 ├── platform/    # technical core: kernel, http, persistence, health, storage
 ├── modules/     # identity, ingredients, recipes, importing  (0.1.0), mcp_server (0.2.0), ai (0.3.0), discovery, shopping
-│                # later: playground (0.5.0)
+│                # later: playground (0.6.0)
 └── bootstrap/   # composition root
 ```
 
@@ -23,7 +23,7 @@ Folders for later modules are created with their release.
 2. Import direction: `platform < identity < ingredients < recipes < importing < mcp_server < ai < discovery < playground < shopping`. Imports point left only. Older modules react to newer ones through events or extension points.
 3. Each module owns its tables. Other modules store IDs only, with no ORM relations or joins across modules.
 4. `platform` has no domain logic and imports no module.
-5. `domain` uses the standard library only. `domain` and `application` never import `fastapi`, `sqlalchemy`, `pydantic_ai`, `httpx`, `bring_api` or `bcrypt`.
+5. `domain` uses the standard library only. `domain` and `application` never import `fastapi`, `sqlalchemy`, `pydantic_ai`, `httpx`, `bring_api`, `bcrypt` or `webauthn`.
 6. Routers call use cases, never repositories. Authorization happens in the application layer.
 7. `platform.health` imports neither `platform.http`, `modules.*` nor `fastapi`.
 

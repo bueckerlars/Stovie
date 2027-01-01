@@ -1,15 +1,18 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { api } from '$lib/api';
+  import { api, type User } from '$lib/api';
   import { Alert } from '$lib/components/ui/alert';
   import { Button } from '$lib/components/ui/button';
   import { Checkbox } from '$lib/components/ui/checkbox';
   import { Form } from '$lib/components/ui/form';
+  import { Icon } from '$lib/components/ui/icon';
   import { Input } from '$lib/components/ui/input';
   import { Label } from '$lib/components/ui/label';
   import { Stack } from '$lib/components/ui/stack';
   import { FormField, PasswordField } from '$lib/components/patterns';
+  import { getPasskey, passkeyAutofillSupported, passkeysSupported } from '$lib/utils/passkey';
   import { formAction } from '../form-action.svelte';
   import { session } from '../session.svelte';
 
@@ -20,16 +23,68 @@
   let password = $state('');
   let remember = $state(false);
 
-  const login = formAction(async () => {
-    session.user = await api.auth.login({ email, password, remember_me: remember });
+  const withPasskeys = session.passkeys && passkeysSupported();
+
+  async function enter(user: User) {
+    session.user = user;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- same-origin path, checked by safeNext
     await goto(next ?? resolve('/'));
+  }
+
+  const login = formAction(async () =>
+    enter(await api.auth.login({ email, password, remember_me: remember }))
+  );
+
+  /** Chosen from the suggestions of the email field; otherwise the button asks the browser. */
+  let chosen: unknown = null;
+  const passkey = formAction(async () => {
+    const credential = chosen ?? (await getPasskey(await api.auth.passkeyOptions()));
+    if (credential) await enter(await api.auth.passkeyLogin({ credential, remember_me: remember }));
+  });
+
+  // The browser allows one request at a time, so the button stops the waiting one.
+  let waiting: AbortController | undefined;
+
+  async function usePasskey(credential: unknown = null) {
+    waiting?.abort();
+    chosen = credential;
+    await passkey.submit();
+    if (!session.user) void offerPasskeys();
+  }
+
+  /** Lets the email field suggest passkeys. Waits until one is chosen. */
+  async function offerPasskeys() {
+    waiting?.abort();
+    const { signal } = (waiting = new AbortController());
+    try {
+      if (!(await passkeyAutofillSupported())) return;
+      const credential = await getPasskey(await api.auth.passkeyOptions(), signal);
+      if (credential && !signal.aborted) await usePasskey(credential);
+    } catch {
+      // Aborted or offline: the button and the password still work.
+    }
+  }
+
+  onMount(() => {
+    if (!withPasskeys) return;
+    void offerPasskeys();
+    // The server forgets a request after 5 minutes.
+    const renew = setInterval(
+      () => {
+        if (!passkey.pending) void offerPasskeys();
+      },
+      4 * 60 * 1000
+    );
+    return () => {
+      clearInterval(renew);
+      waiting?.abort();
+    };
   });
 </script>
 
 <Form onsubmit={login.submit}>
   <Stack gap={4}>
-    {#if login.error}<Alert>{login.error}</Alert>{/if}
+    {#if login.error || passkey.error}<Alert>{login.error || passkey.error}</Alert>{/if}
     <FormField label="E-Mail" id="email">
       {#snippet children(props)}
         <Input
@@ -37,7 +92,7 @@
           name="email"
           type="email"
           bind:value={email}
-          autocomplete="username"
+          autocomplete={withPasskeys ? 'username webauthn' : 'username'}
           required
         />
       {/snippet}
@@ -48,5 +103,15 @@
       <Label for="remember" class="font-normal">Angemeldet bleiben</Label>
     </Stack>
     <Button type="submit" disabled={login.pending} class="h-13 text-body">Anmelden</Button>
+    {#if withPasskeys}
+      <Button
+        variant="outline"
+        disabled={passkey.pending}
+        class="h-13 text-body"
+        onclick={() => usePasskey()}
+      >
+        <Icon name="key-round" size="sm" />Mit Passkey anmelden
+      </Button>
+    {/if}
   </Stack>
 </Form>

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from uuid import UUID
 
 from stovie.modules.identity.application.use_cases.common import Deps
@@ -213,6 +214,13 @@ class _ApiTokens:
         self.revoked.append(user_id)
 
 
+class _Passkeys:
+    """Only what the other use cases touch; passkeys are tested end to end in test_passkeys.py."""
+
+    def delete_user(self, user_id):
+        pass
+
+
 class _Attempts:
     def __init__(self, s: Store) -> None:
         self.s = s
@@ -231,6 +239,7 @@ class FakeUow:
     def __init__(self, store: Store) -> None:
         self.store = store
         self.api_tokens = _ApiTokens()
+        self.passkeys = _Passkeys()
         self.users, self.sessions, self.invites = _Users(store), _Sessions(store), _Invites(store)
         self.settings, self.audit, self.attempts = _Settings(store), _Audit(store), _Attempts(store)
         self._events: list[Event] = []
@@ -264,5 +273,6 @@ def make_deps(store: Store | None = None, clock: FakeClock | None = None) -> tup
         ids=Uuid7Generator(),
         policy=PasswordPolicy(frozenset({"password1234"})),
         base_url="http://localhost:8000",
+        passkeys=SimpleNamespace(available=False),  # type: ignore[arg-type]
     )
     return deps, store, clock

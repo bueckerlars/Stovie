@@ -13,6 +13,7 @@
   import { CopyField } from '$lib/components/patterns';
   import { relativeTime } from '$lib/utils';
   import { capabilities } from '../capabilities.svelte';
+  import { session } from '../session.svelte';
   import McpCeilingDialog from './mcp-ceiling-dialog.svelte';
 
   type Props = { user: User; isSelf: boolean; onchange: (user: User) => void };
@@ -92,7 +93,9 @@
       <Stack gap={2}>
         <Text variant="sm">
           Reset-Link für {user.display_name}, läuft {relativeTime(resetLink.expires_at)} ab. Er wird nur
-          jetzt angezeigt.
+          jetzt angezeigt.{session.passkeys
+            ? ' Wer ihn einlöst, verliert auch alle Passkeys des Kontos.'
+            : ''}
         </Text>
         <CopyField
           label={`Reset-Link für ${user.display_name}`}

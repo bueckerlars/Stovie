@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from stovie.modules.identity.adapters.inbound import web
 from stovie.modules.identity.adapters.inbound.web import WebConfig
@@ -23,6 +24,17 @@ Email = Annotated[str, StringConstraints(min_length=3, max_length=254)]
 Password = Annotated[str, StringConstraints(min_length=1, max_length=256)]
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 Token = Annotated[str, StringConstraints(min_length=1, max_length=128)]
+
+
+def _credential_size(value: dict[str, Any]) -> dict[str, Any]:
+    if len(json.dumps(value)) > 16_384:
+        raise ValueError("credential too large")
+    return value
+
+
+# What `PublicKeyCredential.toJSON()` returns. Browsers add fields of their own, so only the size is checked
+# here; the WebAuthn library parses it.
+Credential = Annotated[dict[str, Any], AfterValidator(_credential_size)]
 
 
 class Req(BaseModel):
@@ -47,6 +59,20 @@ class LoginIn(Req):
     email: Email
     password: Password
     remember_me: bool = False
+
+
+class PasskeyLoginIn(Req):
+    credential: Credential
+    remember_me: bool = False
+
+
+class PasskeyOptionsIn(Req):
+    current_password: Password
+
+
+class PasskeyIn(Req):
+    name: DisplayName
+    credential: Credential
 
 
 class ResetIn(Req):
@@ -108,6 +134,13 @@ class ApiTokenOut(Out):
         )  # fmt: skip
 
 
+class PasskeyOut(Out):
+    id: UUID
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None
+
+
 class ApiTokenCreatedOut(ApiTokenOut):
     token: str  # shown once
 
@@ -132,6 +165,7 @@ class StatusOut(BaseModel):
     setup_required: bool
     registration_mode: RegistrationMode
     user: UserOut | None
+    passkeys: bool
 
 
 class OkOut(BaseModel):
@@ -294,6 +328,7 @@ def public_router() -> PublicRouter:
             setup_required=s.setup_required,
             registration_mode=s.registration_mode,
             user=UserOut.model_validate(s.user) if s.user else None,
+            passkeys=s.passkeys,
         )
 
     @r.post("/setup", status_code=201)
@@ -309,6 +344,20 @@ def public_router() -> PublicRouter:
     @r.post("/login")
     def login(body: LoginIn, response: Response, services: Services, cfg: Cfg, client: Client) -> UserOut:
         result = services.login.execute(body.email, body.password, body.remember_me, client)
+        web.set_auth_cookies(response, cfg, result.tokens)
+        web.set_csrf_cookie(response, cfg)
+        return UserOut.model_validate(result.user)
+
+    @r.post("/passkey/options")
+    def passkey_options(services: Services, client: Client) -> dict[str, Any]:
+        """`PublicKeyCredentialRequestOptionsJSON`. Names no account, so it reveals none."""
+        return services.passkeys.login_options(client)
+
+    @r.post("/passkey/login")
+    def passkey_login(
+        body: PasskeyLoginIn, response: Response, services: Services, cfg: Cfg, client: Client
+    ) -> UserOut:
+        result = services.passkeys.login(body.credential, body.remember_me, client)
         web.set_auth_cookies(response, cfg, result.tokens)
         web.set_csrf_cookie(response, cfg)
         return UserOut.model_validate(result.user)
@@ -384,6 +433,24 @@ def private_router() -> APIRouter:
         if session_id == ctx.family_id:
             web.clear_auth_cookies(out, cfg)
         return out
+
+    @r.get("/me/passkeys")
+    def passkeys(ctx: Ctx, services: Services) -> list[PasskeyOut]:
+        return [PasskeyOut.model_validate(p) for p in services.passkeys.list(ctx.actor)]
+
+    @r.post("/me/passkeys/options")
+    def new_passkey_options(body: PasskeyOptionsIn, ctx: Ctx, services: Services) -> dict[str, Any]:
+        """`PublicKeyCredentialCreationOptionsJSON`. Needs the password; adding then needs its challenge."""
+        return services.passkeys.creation_options(ctx.actor, body.current_password)
+
+    @r.post("/me/passkeys", status_code=201)
+    def add_passkey(body: PasskeyIn, ctx: Ctx, services: Services, client: Client) -> PasskeyOut:
+        return PasskeyOut.model_validate(services.passkeys.add(ctx.actor, body.name, body.credential, client))
+
+    @r.delete("/me/passkeys/{passkey_id}", status_code=204)
+    def delete_passkey(passkey_id: UUID, ctx: Ctx, services: Services, client: Client) -> Response:
+        services.passkeys.delete(ctx.actor, passkey_id, client)
+        return Response(status_code=204)
 
     @r.get("/me/tokens")
     def tokens(ctx: Ctx, services: Services, c: Annotated[Container, Depends(_container)]) -> ApiTokensOut:

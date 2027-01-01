@@ -10,6 +10,13 @@ export type DeviceSession = {
   current: boolean;
 };
 
+export type Passkey = {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+};
+
 export const me = {
   get: () => client.request<User>('/me'),
   update: (display_name: string) =>
@@ -17,5 +24,14 @@ export const me = {
   changePassword: (body: { current_password: string; new_password: string }) =>
     client.request<void>('/me/password', { method: 'POST', body }),
   sessions: () => client.request<DeviceSession[]>('/me/sessions'),
-  revokeSession: (id: string) => client.request<void>(`/me/sessions/${id}`, { method: 'DELETE' })
+  revokeSession: (id: string) => client.request<void>(`/me/sessions/${id}`, { method: 'DELETE' }),
+  passkeys: () => client.request<Passkey[]>('/me/passkeys'),
+  passkeyOptions: (current_password: string) =>
+    client.request<PublicKeyCredentialCreationOptionsJSON>('/me/passkeys/options', {
+      method: 'POST',
+      body: { current_password }
+    }),
+  addPasskey: (body: { name: string; credential: unknown }) =>
+    client.request<Passkey>('/me/passkeys', { method: 'POST', body }),
+  deletePasskey: (id: string) => client.request<void>(`/me/passkeys/${id}`, { method: 'DELETE' })
 };
