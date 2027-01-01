@@ -1,8 +1,10 @@
+import io
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from starlette.requests import Request
 
 from stovie.bootstrap.container import build
@@ -364,3 +366,28 @@ def test_client_ip_trusts_forwarded_for_only_from_trusted_proxies():
     assert client_info(request("10.0.0.1", "6.6.6.6, 10.0.0.2"), cfg).ip == "6.6.6.6"
     assert client_info(request("10.0.0.1", "1.1.1.1, 6.6.6.6"), cfg).ip == "6.6.6.6"  # spoofed prefix ignored
     assert client_info(request("8.8.8.8", "6.6.6.6"), cfg).ip == "8.8.8.8"  # untrusted peer: header ignored
+
+
+def test_avatar_upload_serve_and_remove(app):
+    a = Api(app)
+    a.post("/auth/setup", {"email": "admin@example.com", "password": PW, "display_name": "A"})
+    assert a.login().json()["avatar_url"] is None
+    b = io.BytesIO()
+    Image.new("RGB", (900, 300), "red").save(b, "JPEG")
+    large = io.BytesIO()
+    Image.new("RGB", (2000, 1500), "red").save(large, "JPEG")
+    bad = a.req("PUT", "/me/avatar", files={"file": ("x.png", b"nope", "image/png")})
+    assert bad.status_code == 422 and bad.json()["code"] == "image_type_unsupported"
+    user = a.req("PUT", "/me/avatar", files={"file": ("x.jpg", b.getvalue(), "image/jpeg")}).json()
+    assert "avatar_key" not in user and user["avatar_url"].startswith(f"/api/v1/users/{user['id']}/avatar?v=")
+    path = user["avatar_url"].removeprefix("/api/v1")
+    served = a.get(path)
+    assert served.headers["content-type"] == "image/webp"
+    assert Image.open(io.BytesIO(served.content)).size == (300, 300)  # never scaled up
+    user = a.req("PUT", "/me/avatar", files={"file": ("x.jpg", large.getvalue(), "image/jpeg")}).json()
+    for url, edge in ((user["avatar_url"], 512), (user["avatar_thumb_url"], 96)):
+        assert Image.open(io.BytesIO(a.get(url.removeprefix("/api/v1")).content)).size == (edge, edge)
+    path = user["avatar_url"].removeprefix("/api/v1")
+    assert Api(app).get(path).status_code == 401
+    assert a.delete("/me/avatar").json()["avatar_url"] is None
+    assert a.get(path).status_code == 404

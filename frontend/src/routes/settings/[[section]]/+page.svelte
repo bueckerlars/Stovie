@@ -26,7 +26,12 @@
   <SettingsLayout
     title="Einstellungen"
     href="/settings"
-    profile={{ href: '/settings/profile', label: 'Profil', name: session.user?.display_name ?? '' }}
+    profile={{
+      href: '/settings/profile',
+      label: 'Profil',
+      name: session.user?.display_name ?? '',
+      picture: session.user?.avatar_thumb_url
+    }}
     {groups}
     current={entry ? `/settings/${entry.slug}` : '/settings/profile'}
     {heading}

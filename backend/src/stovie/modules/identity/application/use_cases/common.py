@@ -22,6 +22,7 @@ from stovie.modules.identity.domain.model import (
 )
 from stovie.platform.kernel.errors import NotFoundError, RateLimitedError, ValidationFailed
 from stovie.platform.kernel.ids import Clock, IdGenerator
+from stovie.platform.storage.blob import BlobStorage
 
 SESSION_TTL = timedelta(minutes=15)
 REFRESH_TTL = timedelta(days=30)
@@ -43,6 +44,10 @@ class Deps:
     policy: PasswordPolicy
     base_url: str
     passkeys: PasskeyAuthenticator
+    blobs: BlobStorage
+    process_avatar: Callable[
+        [bytes], tuple[bytes, bytes]
+    ]  # any accepted picture to square WebP and thumbnail
 
 
 def require_admin(actor: Actor) -> None:

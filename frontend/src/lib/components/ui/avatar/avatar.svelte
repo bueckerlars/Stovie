@@ -2,9 +2,16 @@
   import type { HTMLAttributes } from 'svelte/elements';
   import { cn } from '$lib/utils';
 
-  type Props = HTMLAttributes<HTMLSpanElement> & { name: string; size?: 'sm' | 'md' };
+  type Props = HTMLAttributes<HTMLSpanElement> & {
+    name: string;
+    size?: 'sm' | 'md' | 'lg';
+    /** The picture; without one, the initial. */
+    src?: string | null;
+  };
 
-  let { name, size = 'md', class: className, ...rest }: Props = $props();
+  let { name, size = 'md', src, class: className, ...rest }: Props = $props();
+
+  const sizes = { sm: 'size-8 text-body-sm', md: 'size-9 text-body', lg: 'size-20 text-h2' };
 
   const initial = $derived(name.trim().charAt(0).toUpperCase());
   // Two tones from the design (herb for L, primary for J), picked by the letter so it stays stable.
@@ -18,12 +25,16 @@
 <span
   aria-hidden="true"
   class={cn(
-    'flex shrink-0 items-center justify-center rounded-full font-bold',
-    size === 'sm' ? 'size-8 text-body-sm' : 'size-9 text-body',
+    'flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold',
+    sizes[size],
     tone,
     className
   )}
   {...rest}
 >
-  {initial}
+  {#if src}
+    <img {src} alt="" class="size-full object-cover" />
+  {:else}
+    {initial}
+  {/if}
 </span>

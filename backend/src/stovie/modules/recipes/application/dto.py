@@ -136,11 +136,3 @@ class ScaledLine:
     name: str
     note: str | None
     group: str | None
-
-
-@dataclass(frozen=True)
-class ProcessedImage:
-    data: bytes
-    mime: str
-    width: int
-    height: int

@@ -21,6 +21,12 @@ export const me = {
   get: () => client.request<User>('/me'),
   update: (display_name: string) =>
     client.request<User>('/me', { method: 'PATCH', body: { display_name } }),
+  setAvatar: (picture: Blob) => {
+    const form = new FormData();
+    form.append('file', picture, 'profilbild');
+    return client.request<User>('/me/avatar', { method: 'PUT', body: form });
+  },
+  deleteAvatar: () => client.request<User>('/me/avatar', { method: 'DELETE' }),
   changePassword: (body: { current_password: string; new_password: string }) =>
     client.request<void>('/me/password', { method: 'POST', body }),
   sessions: () => client.request<DeviceSession[]>('/me/sessions'),

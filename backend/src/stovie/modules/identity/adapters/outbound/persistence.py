@@ -71,6 +71,8 @@ class UserRow(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     last_login_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     password_changed_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    avatar_key: Mapped[str | None] = mapped_column(String(35), nullable=True)
+    avatar_thumb_key: Mapped[str | None] = mapped_column(String(35), nullable=True)
 
 
 class SessionRow(Base):

@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import UUID
 
+from recipes_fakes import FakeBlobs
 from stovie.modules.identity.application.use_cases.common import Deps
 from stovie.modules.identity.domain.model import (
     AuditEvent,
@@ -274,5 +275,7 @@ def make_deps(store: Store | None = None, clock: FakeClock | None = None) -> tup
         policy=PasswordPolicy(frozenset({"password1234"})),
         base_url="http://localhost:8000",
         passkeys=SimpleNamespace(available=False),  # type: ignore[arg-type]
+        blobs=FakeBlobs(),
+        process_avatar=lambda data: (b"square:" + data, b"thumb:" + data),
     )
     return deps, store, clock

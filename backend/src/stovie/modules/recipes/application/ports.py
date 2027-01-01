@@ -10,13 +10,13 @@ from uuid import UUID
 
 from stovie.modules.recipes.application.dto import (
     ListItem,
-    ProcessedImage,
     RecipeLines,
     RecipeQuery,
     Sort,
 )
 from stovie.modules.recipes.domain.model import RecipeImage, RecipeShare, RecipeVersion, RecipeView
 from stovie.platform.kernel.events import Event
+from stovie.platform.storage.images import ProcessedImage
 
 
 class RecipeRepository(Protocol):

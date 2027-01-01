@@ -6,12 +6,13 @@ from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
-from stovie.modules.recipes.application.dto import ListItem, ProcessedImage, RecipeLines, RecipeQuery
+from stovie.modules.recipes.application.dto import ListItem, RecipeLines, RecipeQuery
 from stovie.modules.recipes.application.use_cases import RecipeService
 from stovie.modules.recipes.domain.model import RecipeImage, RecipeVersion, RecipeView
 from stovie.platform.kernel.errors import ValidationFailed
 from stovie.platform.kernel.events import Event
 from stovie.platform.kernel.ids import SystemClock, Uuid7Generator
+from stovie.platform.storage.images import ProcessedImage
 
 
 class FakeRepo:

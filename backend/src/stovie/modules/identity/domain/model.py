@@ -68,6 +68,8 @@ class User:
     created_at: datetime
     last_login_at: datetime | None = None
     password_changed_at: datetime | None = None
+    avatar_key: str | None = None  # of the stored picture
+    avatar_thumb_key: str | None = None
 
 
 @dataclass

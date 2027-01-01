@@ -7,6 +7,10 @@ export type User = {
   id: string;
   email: string;
   display_name: string;
+  /** The profile picture; changes with it. */
+  avatar_url: string | null;
+  /** For small avatars. */
+  avatar_thumb_url: string | null;
   role: Role;
   is_active: boolean;
   created_at: string;

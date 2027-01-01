@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from uuid import UUID
 
 from stovie.modules.identity.application.dto import AuthContext, ClientInfo
@@ -11,7 +12,9 @@ from stovie.modules.identity.application.use_cases.common import (
     confirm_password,
 )
 from stovie.modules.identity.domain.model import SessionInfo, User
-from stovie.platform.kernel.errors import NotFoundError
+from stovie.platform.kernel.errors import NotFoundError, ValidationFailed
+
+MAX_AVATAR_BYTES = 15 * 1024 * 1024
 
 
 class GetMe:
@@ -39,6 +42,72 @@ class UpdateProfile:
             uow.users.update(user)
             uow.commit()
             return user
+
+
+class SetAvatar:
+    def __init__(self, d: Deps) -> None:
+        self.d = d
+
+    def execute(self, ctx: AuthContext, data: bytes) -> User:
+        if len(data) > MAX_AVATAR_BYTES:
+            raise ValidationFailed("Das Bild ist größer als 15 MB.", code="image_too_large")
+        keys: list[str] = []
+        try:
+            for image in self.d.process_avatar(data):
+                keys.append(self.d.blobs.put(image))
+            with self.d.uow() as uow:
+                user = uow.users.get(ctx.actor.id)
+                if user is None:
+                    raise NotFoundError()
+                old = (user.avatar_key, user.avatar_thumb_key)
+                user.avatar_key, user.avatar_thumb_key = keys
+                uow.users.update(user)
+                uow.commit()
+        except Exception:
+            _delete(self.d, keys)
+            raise
+        _delete(self.d, old)
+        return user
+
+
+class DeleteAvatar:
+    def __init__(self, d: Deps) -> None:
+        self.d = d
+
+    def execute(self, ctx: AuthContext) -> User:
+        with self.d.uow() as uow:
+            user = uow.users.get(ctx.actor.id)
+            if user is None:
+                raise NotFoundError()
+            old = (user.avatar_key, user.avatar_thumb_key)
+            user.avatar_key = user.avatar_thumb_key = None
+            uow.users.update(user)
+            uow.commit()
+        _delete(self.d, old)
+        return user
+
+
+def _delete(d: Deps, keys: Iterable[str | None]) -> None:
+    for key in keys:
+        if key:
+            d.blobs.delete(key)
+
+
+class GetAvatar:
+    """Everyone who is logged in may see everyone's picture."""
+
+    def __init__(self, d: Deps) -> None:
+        self.d = d
+
+    def execute(self, user_id: UUID, *, thumb: bool = False) -> bytes:
+        with self.d.uow() as uow:
+            user = uow.users.get(user_id)
+        if user is None or user.avatar_key is None:
+            raise NotFoundError()
+        try:
+            return self.d.blobs.get((thumb and user.avatar_thumb_key) or user.avatar_key)
+        except KeyError:  # e.g. a database restored without its media
+            raise NotFoundError() from None
 
 
 class ChangePassword:

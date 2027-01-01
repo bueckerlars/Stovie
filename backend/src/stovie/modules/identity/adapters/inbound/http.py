@@ -7,14 +7,23 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from fastapi import APIRouter, Depends, Request, Response, UploadFile
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    computed_field,
+)
 
 from stovie.modules.identity.adapters.inbound import web
 from stovie.modules.identity.adapters.inbound.web import WebConfig
 from stovie.modules.identity.application.dto import AuthContext, ClientInfo
 from stovie.modules.identity.application.use_cases import IdentityServices
+from stovie.modules.identity.application.use_cases.profile import MAX_AVATAR_BYTES
 from stovie.modules.identity.domain.model import Actor, ApiScope, ApiToken, RegistrationMode, Role
+from stovie.platform.http.app import API_PREFIX
 from stovie.platform.http.auth import PublicRouter
 from stovie.platform.http.paging import Page, PageParams, decode_cursor, encode_cursor, page_params
 from stovie.platform.kernel.container import Container
@@ -159,6 +168,21 @@ class UserOut(Out):
     is_active: bool
     created_at: datetime
     last_login_at: datetime | None
+    avatar_key: str | None = Field(None, exclude=True)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def avatar_url(self) -> str | None:
+        """Changes with the picture, so it can be cached for good."""
+        if self.avatar_key is None:
+            return None
+        return f"{API_PREFIX}/users/{self.id}/avatar?v={self.avatar_key[3:11]}"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def avatar_thumb_url(self) -> str | None:
+        """For small avatars."""
+        return self.avatar_url and f"{self.avatar_url}&size=thumb"
 
 
 class StatusOut(BaseModel):
@@ -410,6 +434,26 @@ def private_router() -> APIRouter:
     @r.patch("/me")
     def update_me(body: ProfileIn, ctx: Ctx, services: Services) -> UserOut:
         return UserOut.model_validate(services.update_profile.execute(ctx, body.display_name))
+
+    @r.put("/me/avatar")
+    def set_avatar(file: UploadFile, ctx: Ctx, services: Services) -> UserOut:
+        data = file.file.read(MAX_AVATAR_BYTES + 1)
+        return UserOut.model_validate(services.set_avatar.execute(ctx, data))
+
+    @r.delete("/me/avatar")
+    def delete_avatar(ctx: Ctx, services: Services) -> UserOut:
+        return UserOut.model_validate(services.delete_avatar.execute(ctx))
+
+    @r.get("/users/{user_id}/avatar")
+    def avatar(user_id: UUID, ctx: Ctx, services: Services, size: Literal["thumb"] | None = None) -> Response:
+        return Response(
+            services.get_avatar.execute(user_id, thumb=size == "thumb"),
+            media_type="image/webp",
+            headers={
+                "Content-Disposition": "inline",
+                "Cache-Control": "private, max-age=31536000, immutable",  # a new picture has a new url
+            },
+        )
 
     @r.post("/me/password", status_code=204)
     def change_password(body: PasswordIn, ctx: Ctx, services: Services, client: Client) -> Response:

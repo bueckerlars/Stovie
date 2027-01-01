@@ -189,3 +189,22 @@ def test_sessions_list_and_revoke(env):
     assert svc.authenticate.execute(a.session_token) is None
     with pytest.raises(NotFoundError):
         svc.revoke_session.execute(ctx, ctx.family_id.__class__(int=1))
+
+
+def test_avatar_replaces_and_removes_the_old_file():
+    deps, _, _ = make_deps()
+    svc = build_services(deps)
+    svc.setup.execute("admin@example.com", PW, "Admin", CLIENT)
+    login = svc.login.execute("admin@example.com", PW, False, CLIENT)
+    ctx = svc.authenticate.execute(login.tokens.session_token)
+    first = svc.set_avatar.execute(ctx, b"one").avatar_key
+    assert svc.get_avatar.execute(ctx.actor.id) == b"square:one"
+    second = svc.set_avatar.execute(ctx, b"two").avatar_key
+    assert svc.get_avatar.execute(ctx.actor.id, thumb=True) == b"thumb:two"
+    assert second != first and len(deps.blobs.data) == 2  # type: ignore[attr-defined]
+    assert svc.delete_avatar.execute(ctx).avatar_key is None
+    assert not deps.blobs.data  # type: ignore[attr-defined]
+    with pytest.raises(NotFoundError):
+        svc.get_avatar.execute(ctx.actor.id)
+    with pytest.raises(ValidationFailed):
+        svc.set_avatar.execute(ctx, b"x" * (15 * 1024 * 1024 + 1))

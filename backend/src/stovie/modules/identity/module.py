@@ -21,6 +21,11 @@ from stovie.platform.http.auth import csrf_guard, optional_actor, require_actor
 from stovie.platform.kernel.container import Container
 from stovie.platform.kernel.events import Subscription
 from stovie.platform.kernel.module import JobRunner
+from stovie.platform.storage.blob import BlobStorage
+from stovie.platform.storage.images import PillowImageProcessor
+
+AVATAR_EDGE = 512
+THUMB_EDGE = 96  # the small avatars are 36 px, so this still is sharp on dense screens
 
 
 class IdentityModule:
@@ -33,6 +38,12 @@ class IdentityModule:
     def register(self, container: Container) -> None:
         sessions = container.get(sessionmaker[Session])
         web = web_config(container.settings)
+        images = PillowImageProcessor()
+
+        def process_avatar(data: bytes) -> tuple[bytes, bytes]:
+            full = images.process(data, square=AVATAR_EDGE).data
+            return full, images.process(full, square=THUMB_EDGE).data
+
         deps = Deps(
             uow=lambda: SqlIdentityUow(sessions, container.bus),
             hasher=BcryptHasher(self.bcrypt_cost),
@@ -41,6 +52,8 @@ class IdentityModule:
             policy=PasswordPolicy(load_common_passwords()),
             base_url=container.settings.app_base_url.rstrip("/"),
             passkeys=WebAuthnAuthenticator(web.base_origin),
+            blobs=container.get(BlobStorage),
+            process_avatar=process_avatar,
         )
         services = build_services(deps)
         container.provide(IdentityServices, services)

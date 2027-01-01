@@ -17,7 +17,7 @@
     /** Address of the list, for the way back on phones. */
     href: string;
     /** The person, above the groups. */
-    profile: { href: string; label: string; name: string };
+    profile: { href: string; label: string; name: string; picture?: string | null };
     groups: { title?: string; items: SettingsItem[] }[];
     /** `href` of the section shown. */
     current: string;
@@ -46,7 +46,7 @@
           profile.href === current && 'lg:bg-muted lg:hover:bg-muted'
         )}
       >
-        <Avatar name={profile.name} />
+        <Avatar name={profile.name} src={profile.picture} />
         <span class="flex min-w-0 flex-1 flex-col">
           <span class="truncate text-body-sm font-semibold text-foreground">{profile.name}</span>
           <span class="text-body-sm text-muted-foreground">{profile.label}</span>
