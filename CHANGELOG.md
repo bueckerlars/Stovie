@@ -4,6 +4,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
 ### Added
 
 - Log in with a passkey (fingerprint, face or device PIN): "Mit Passkey anmelden" on the login page, or pick it from the suggestions of the email field. Add and remove passkeys under "Haushalt & Konto" → "Mein Konto". The password stays valid. Needs HTTPS with a domain name, or `localhost`.
