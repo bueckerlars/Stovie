@@ -32,7 +32,7 @@
   }
 </script>
 
-<SettingsSection title="Registrierung">
+<SettingsSection>
   {#if error}<Alert class="mb-3">{error}</Alert>{/if}
   <RadioGroup value={mode} onValueChange={change} aria-label="Registrierung" disabled={!loaded}>
     <RadioOption value="invite" label="Nur mit Einladung" description="Empfohlen für Haushalte" />

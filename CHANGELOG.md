@@ -4,6 +4,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- "Haushalt & Konto" is now "Einstellungen": a list of sections with the open one next to it, and the list first on phones. Each section has its own address, for example `/settings/bring`.
+- All page addresses are English: `/settings`, `/favorites` and `/cook`. The old ones redirect.
+
+### Fixed
+
+- Settings: Bring!, the import, the ingredient mapping and the export no longer show up below every tab.
+
 ## [0.5.0] - 2027-01-01
 
 ### Added

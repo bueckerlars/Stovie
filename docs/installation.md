@@ -66,13 +66,13 @@ For a generated recipe, what you enter in the dialog, the names of your tags and
 DECISION_MODEL_SPECIFICATION=["google/<model>"]
 ```
 
-Providers: `google`, `openai` and `typesafe`, with the same `PROVIDER_API_KEY__<PROVIDER>` variables. It needs a model with a decisions endpoint, so Ollama does not work. We have not measured the accuracy of any model yet and recommend none. Check its mappings under "Haushalt & Konto" → "Zutaten-Zuordnung".
+Providers: `google`, `openai` and `typesafe`, with the same `PROVIDER_API_KEY__<PROVIDER>` variables. It needs a model with a decisions endpoint, so Ollama does not work. We have not measured the accuracy of any model yet and recommend none. Check its mappings under "Einstellungen" → "Zutaten-Zuordnung".
 
 What leaves your server: for mapping, only the unknown ingredient names, in the background and at most 10 per minute. For substitutes, the ingredients you typed and the titles and ingredient lines of the best hits, including public recipes of other users. Each user is limited to 30 such searches per hour.
 
 ## Import from phone and browser
 
-Under **Haushalt & Konto → Vom Handy und Browser importieren** each user finds:
+Under **Einstellungen → Import** each user finds:
 
 - **Android:** install Stovie as an app (Chrome menu → **App installieren**). It then appears in the share menu for links, text, photos and PDFs. This needs HTTPS (or `localhost`): without it the browser offers no install and no service worker.
 - **iPhone and iPad:** a Shortcut "Zu Stovie" that sends links and photos with an import-only token. Build it with [ios-shortcut.md](ios-shortcut.md). The phone must reach `APP_BASE_URL`.
@@ -82,7 +82,7 @@ Shared and bookmarked imports start only after a tap on **Importieren**. Photos,
 
 ## Passkeys
 
-Users can add passkeys under **Haushalt & Konto → Mein Konto** and log in with them instead of email and password. Nothing to configure, but `APP_BASE_URL` must be `https://` with a domain name (or `localhost`): browsers allow no passkeys on plain HTTP or IP addresses, and Stovie hides them there.
+Users can add passkeys under **Einstellungen → Sicherheit** and log in with them instead of email and password. Nothing to configure, but `APP_BASE_URL` must be `https://` with a domain name (or `localhost`): browsers allow no passkeys on plain HTTP or IP addresses, and Stovie hides them there.
 
 Passkeys belong to the host name in `APP_BASE_URL`. If you move Stovie to another domain, they stop working: everyone logs in with their password and adds them again.
 

@@ -5,7 +5,7 @@ export default defineFeature({
   id: 'recipes',
   routes: [
     '/',
-    '/favoriten',
+    '/favorites',
     '/recipes/new',
     '/recipes/[id]',
     '/recipes/[id]/edit',
@@ -13,7 +13,7 @@ export default defineFeature({
   ],
   nav: [
     { label: 'Sammlung', icon: 'book-open', href: '/', order: 10 },
-    { label: 'Favoriten', icon: 'heart', href: '/favoriten', order: 20 },
+    { label: 'Favoriten', icon: 'heart', href: '/favorites', order: 20 },
     {
       label: 'Neues Rezept',
       shortLabel: 'Neu',
@@ -24,7 +24,15 @@ export default defineFeature({
       section: 'phone'
     }
   ],
-  slots: {
-    'settings.sections': [{ label: 'Export', order: 50, component: ExportAllSection }]
-  }
+  settings: [
+    {
+      slug: 'export',
+      label: 'Export',
+      icon: 'download',
+      tone: 'plum',
+      group: 'recipes',
+      order: 30,
+      component: ExportAllSection
+    }
+  ]
 });

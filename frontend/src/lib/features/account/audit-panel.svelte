@@ -42,7 +42,7 @@
   onMount(() => load());
 </script>
 
-<SettingsSection title="Protokoll" description="Anmeldungen und Änderungen im Haushalt.">
+<SettingsSection description="Anmeldungen und Änderungen im Haushalt.">
   {#if error}<Alert>{error}</Alert>{/if}
   <Stack as="ul" gap={0}>
     {#each entries as entry (entry.id)}

@@ -43,7 +43,17 @@ import Ellipsis from '@lucide/svelte/icons/ellipsis';
 import History from '@lucide/svelte/icons/history';
 import SortDesc from '@lucide/svelte/icons/arrow-down-wide-narrow';
 import SortAsc from '@lucide/svelte/icons/arrow-up-narrow-wide';
+import Settings from '@lucide/svelte/icons/settings';
+import Carrot from '@lucide/svelte/icons/carrot';
+import Smartphone from '@lucide/svelte/icons/smartphone';
+import Plug from '@lucide/svelte/icons/plug';
+import UserPlus from '@lucide/svelte/icons/user-plus';
 export const icons = {
+  settings: Settings,
+  carrot: Carrot,
+  smartphone: Smartphone,
+  plug: Plug,
+  'user-plus': UserPlus,
   pause: Pause,
   stop: Square,
   share: Share,

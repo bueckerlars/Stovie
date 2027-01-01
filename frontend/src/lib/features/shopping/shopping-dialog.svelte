@@ -100,14 +100,14 @@
     {#if error}
       <Alert>
         {error}
-        {#if connection}<Link href="/haushalt#bring">Bring!-Einstellungen</Link>{/if}
+        {#if connection}<Link href="/settings/bring">Bring!-Einstellungen</Link>{/if}
       </Alert>
     {/if}
     {#if sentTo}
       <Alert tone="herb">{countText} an „{sentTo}“ gesendet.</Alert>
     {:else if connection && !connection.connected}
       <Text variant="sm">
-        Bring! ist noch nicht verbunden. <Link href="/haushalt#bring">Jetzt einrichten</Link>
+        Bring! ist noch nicht verbunden. <Link href="/settings/bring">Jetzt einrichten</Link>
       </Text>
     {/if}
     {#if items}

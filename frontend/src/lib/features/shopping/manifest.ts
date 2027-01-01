@@ -7,7 +7,17 @@ export default defineFeature({
   requires: 'shopping',
   routes: [],
   slots: {
-    'recipe.detail.actions': [{ label: 'Auf Einkaufsliste', order: 10, component: ShoppingButton }],
-    'settings.sections': [{ label: 'Bring!', order: 35, component: BringSettings }]
-  }
+    'recipe.detail.actions': [{ label: 'Auf Einkaufsliste', order: 10, component: ShoppingButton }]
+  },
+  settings: [
+    {
+      slug: 'bring',
+      label: 'Bring!',
+      icon: 'shopping-basket',
+      tone: 'destructive',
+      group: 'connections',
+      order: 10,
+      component: BringSettings
+    }
+  ]
 });

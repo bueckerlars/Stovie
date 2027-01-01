@@ -143,7 +143,7 @@ Pro Quellentyp gibt es einen eigenen Extractor-Adapter. Die Pipeline und das Zie
 - **Stufe 2 (KI):** LLM bewertet die Top-Treffer, schlägt Ersatzzutaten für Fehlendes vor
 - Semantische Suche (Embeddings) ist ein Kandidat für später
 
-**Stand Etappe 5 (ADR-0026):** Die Suche umfasst eigene und öffentliche Rezepte, umschaltbar auf „Meine“. Ersatz kommt nur aus den eingegebenen Zutaten, vom Entscheidungsmodell und nach den Treffern. Eine Bewertung der Treffer gibt es nicht. Die Zuordnung der Zutaten lässt sich unter „Haushalt & Konto“ ansehen und korrigieren.
+**Stand Etappe 5 (ADR-0026):** Die Suche umfasst eigene und öffentliche Rezepte, umschaltbar auf „Meine“. Ersatz kommt nur aus den eingegebenen Zutaten, vom Entscheidungsmodell und nach den Treffern. Eine Bewertung der Treffer gibt es nicht. Die Zuordnung der Zutaten lässt sich unter „Einstellungen → Zutaten-Zuordnung“ ansehen und korrigieren.
 
 ### 3.4 Erstellen (KI-assistiert) · 0.3.0
 - Eingabe: vorhandene Zutaten + Vorgaben (Küche, Zeitbudget, Portionen, Ernährungsform, „nur das Vorhandene“ vs. „max. 2 Zukäufe“)
@@ -179,7 +179,7 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 - **Entscheidung (D6):** direkte Anbindung über die inoffizielle Python-Bibliothek `bring-api` (async, aiohttp; auch Basis der Home-Assistant-Integration). Login mit Bring!-Mail/Passwort, Listen laden, Artikel per `batch_update_list` hinzufügen. Das gibt volle Kontrolle über Zielliste, Spezifikation und Duplikate. Risiko: inoffiziell, kann bei API-Änderungen brechen. Die Bibliothek wird deshalb gepinnt, und ein Contract-Test läuft optional gegen einen Test-Account
 - Umsetzung hinter dem Port **`ShoppingListProvider`**, damit später weitere Ziele ohne Änderungen am Kern möglich sind
 
-**Einrichtung im Frontend (Einstellungen → Integrationen → Bring!)**
+**Einrichtung im Frontend (Einstellungen → Bring!)**
 1. Bring!-E-Mail und Passwort eingeben → **„Verbindung testen“** (Login + Listen laden)
 2. Zielliste aus einem Dropdown wählen (Bring!-Listen des Accounts), optional „Standardliste pro Nutzer“
 3. Optionen: Spezifikation mit Menge/Einheit an/aus, Basiszutaten nie senden, Duplikate zusammenführen statt doppelt anlegen
@@ -226,7 +226,7 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 **Passkeys** · 0.5.0 (ADR-0029)
 - Zweiter Weg zur Anmeldung, das Passwort bleibt Pflicht. Anmelden ohne E-Mail-Eingabe: Button „Mit Passkey anmelden“ oder Vorschlag im E-Mail-Feld. „Angemeldet bleiben“ gilt auch hier
 - Das Gerät prüft immer den Nutzer (Fingerabdruck, Gesicht oder PIN)
-- Hinzufügen unter „Mein Konto“ verlangt das aktuelle Passwort (gleiches Limit wie beim Login), Entfernen nur eine Rückfrage. Höchstens 20 je Konto
+- Hinzufügen unter „Einstellungen → Sicherheit“ verlangt das aktuelle Passwort (gleiches Limit wie beim Login), Entfernen nur eine Rückfrage. Höchstens 20 je Konto
 - Der Reset-Link des Admins löscht alle Passkeys, ein Passwortwechsel nicht
 - Gebunden an den Host aus `APP_BASE_URL`. Ohne HTTPS mit Domain (Ausnahme `localhost`) ausgeblendet
 - Challenges gelten einmal und 5 Minuten. Ein Signaturzähler, der nicht steigt, wird abgelehnt und protokolliert
@@ -565,7 +565,7 @@ src/
 | **ui (eigene Primitives)**, die voraussichtlich fehlen | `Stack`/`Cluster`/`Grid`/`Container` (Layout), `StarRating`, `QuantityInput` (Menge + Einheit), `ImageDropzone` (Drag & Drop + Paste), `CameraCapture`, `StepperNav` (Kochschritte), `Timer`, `DiffText` (Inline-Diff), `Chip`/`ChipInput` (Zutaten-Eingabe), `BottomNav`, `ProgressStatus` (Job-Status) | gleiche Regeln wie shadcn-Komponenten, gebaut auf Bits UI, wo Interaktion/ARIA nötig ist |
 | **patterns** | `ResponsiveDialog` (Desktop: Dialog, Handy: Drawer), `ConfirmDialog`, `PageHeader`, `EmptyState`, `ErrorState`, `FormField` (Label + Control + Hilfe + Fehler), `SettingsSection`, `AppShell` (Sidebar ↔ BottomNav) | nur aus `ui/` gebaut, fachneutral |
 | **features** | `RecipeCard`, `IngredientList`, `CookView`, `CookLogForm`, `VersionTimeline`, `VersionDiff`, `ImportReview`, `ShoppingListEditor`, `BringSetup`, `InviteManager` | nur aus `ui/` + `patterns/`, keine nativen interaktiven Elemente, kein freies Styling |
-| **routes** | `/recipes/[id]`, `/import`, `/settings/integrations` … | laden Daten, setzen Features und Patterns zusammen |
+| **routes** | `/recipes/[id]`, `/import`, `/settings/bring` … | laden Daten, setzen Features und Patterns zusammen |
 
 **Feature-Module und Slots (Erweiterbarkeit im Frontend)**
 Das Frontend ist genauso geschnitten wie das Backend: ein Ordner pro Modul unter `lib/features/<modul>/`. Jedes Feature-Modul exportiert ein `manifest.ts`:
@@ -583,8 +583,10 @@ export default defineFeature({
 });
 ```
 
-- Die **AppShell** baut Sidebar und Bottom-Navigation aus den registrierten Manifesten, gefiltert nach Capabilities. In 0.1.0 sind das Sammlung, Favoriten, Neues Rezept und Haushalt & Konto
-- **Slots** sind benannte Stellen, an denen andere Features Inhalte beitragen: `nav.primary`, `recipe.detail.actions`, `recipe.detail.share` (Einträge im Menü „Teilen“), `recipe.detail.overlays` (Dialoge), `recipe.detail.tabs`, `recipe.detail.aside`, `recipe.create.sources` (weitere Import-Wege), `collection.filters`, `settings.sections`. Die Rezeptdetailseite rendert nur ihre Slots. Ein neues Feature ändert sie dadurch nicht
+- Die **AppShell** baut Sidebar und Bottom-Navigation aus den registrierten Manifesten, gefiltert nach Capabilities. In 0.1.0 sind das Sammlung, Favoriten, Neues Rezept und Einstellungen
+- **Slots** sind benannte Stellen, an denen andere Features Inhalte beitragen: `nav.primary`, `recipe.detail.actions`, `recipe.detail.share` (Einträge im Menü „Teilen“), `recipe.detail.overlays` (Dialoge), `recipe.detail.tabs`, `recipe.detail.aside`, `recipe.create.sources` (weitere Import-Wege), `collection.filters`. Die Rezeptdetailseite rendert nur ihre Slots. Ein neues Feature ändert sie dadurch nicht
+- **Einstellungen:** Jedes Feature meldet seine Bereiche im Manifest unter `settings` an (Name, Icon, Gruppe, nötige Capability, nur für Admins). Jeder Bereich hat eine eigene Adresse `/settings/<slug>`. Links steht die Liste, daneben der offene Bereich, auf dem Handy kommt erst die Liste
+- Adressen der Oberfläche sind englisch, sichtbare Texte deutsch
 - Features importieren einander nie (Lint-Regel, siehe unten). Sie teilen sich Daten nur über die API und Inhalte nur über Slots
 - Der API-Client ist aus dem OpenAPI-Schema generiert, pro Modul ein Namensraum (`api.recipes.list()`, später `api.playground.…`)
 

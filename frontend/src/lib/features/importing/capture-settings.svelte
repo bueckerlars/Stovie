@@ -65,10 +65,7 @@
   }
 </script>
 
-<SettingsSection
-  title="Vom Handy und Browser importieren"
-  description="Rezepte aus anderen Apps und Webseiten direkt an Stovie schicken."
->
+<SettingsSection description="Rezepte aus anderen Apps und Webseiten direkt an Stovie schicken.">
   <Stack gap={5}>
     <Stack gap={2}>
       <Text variant="label">Android</Text>

@@ -27,7 +27,7 @@
         {/snippet}
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuItem><Icon name="users" />Haushalt &amp; Konto</DropdownMenuItem>
+        <DropdownMenuItem><Icon name="settings" />Einstellungen</DropdownMenuItem>
         <DropdownMenuItem><Icon name="log-out" />Abmelden</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

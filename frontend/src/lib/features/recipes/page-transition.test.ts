@@ -4,7 +4,7 @@ import { cooking, direction } from './page-transition';
 describe('direction', () => {
   it('only covers the way between a collection and a recipe', () => {
     expect(direction('/', '/recipes/abc')).toBe('open');
-    expect(direction('/favoriten', '/recipes/abc')).toBe('open');
+    expect(direction('/favorites', '/recipes/abc')).toBe('open');
     expect(direction('/recipes/abc', '/')).toBe('close');
     expect(direction('/', '/recipes/new')).toBeNull();
     expect(direction('/recipes/abc', '/recipes/abc/cook')).toBeNull();

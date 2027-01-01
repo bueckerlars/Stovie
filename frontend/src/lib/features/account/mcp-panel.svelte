@@ -99,7 +99,6 @@
 </script>
 
 <SettingsSection
-  title="MCP-Zugriff"
   description="KI-Programme wie Claude Code greifen mit einem Token auf deine Rezepte zu. Jedes Token darf nur, was du ihm erlaubst."
 >
   {#snippet actions()}
