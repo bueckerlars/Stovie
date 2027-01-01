@@ -657,7 +657,7 @@ LOGFIRE_TOKEN=...
 - Gezählt werden KI-Anfragen, die ein Nutzer selbst auslöst: Import mit Modell, Generieren, Verfeinern, Wiederholen, auch per API-Token. Fehlversuche zählen, ein Neustart nach einem Worker-Absturz nicht. Ersatzvorschläge und Zutaten-Zuordnung sind frei
 - Der Admin setzt einen Standardwert und je Nutzer eine eigene Zahl, „unbegrenzt“ oder 0 (gesperrt). Ohne Einstellung ist alles unbegrenzt. Das gilt auch für Admins
 - Der Monat beginnt am 1. um 00:00 UTC. Die Grenze von 20 Anfragen pro Stunde bleibt zusätzlich
-- Nutzer sehen ihren Stand unter „Einstellungen → KI-Nutzung“, Admins unter „Mitglieder“. Ohne Modell ist beides ausgeblendet
+- Jeder sieht den eigenen Stand unter „Einstellungen → KI-Nutzung“. Admins setzen dort auch den Standard und die Limits je Nutzer. Ohne Modell ist der Abschnitt ausgeblendet
 
 ### 5.6 Prozessmodell & Health-Service
 **0.1.0:** zwei Prozesse, `api` und `health`. Der `worker` kommt mit 0.3.0 (asynchrone Importe und KI-Jobs). Die Health-Komponenten `worker`, `llm` und `bring` werden erst mit ihren Releases geprüft. Bis dahin fehlen sie in der Antwort.

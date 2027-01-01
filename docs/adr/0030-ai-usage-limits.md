@@ -9,7 +9,7 @@
 - A request is one import, generation, refinement or retry that reaches a model, including those sent with an API token. It counts when it is queued (a link: right before the model reads the page), whether or not it succeeds. A restart after a worker crash does not count again.
 - Substitute suggestions and the ingredient mapping run in the background and do not count.
 - The limit of 20 requests per hour stays, also for unlimited users.
-- `importing` owns it (`import_ai_limit`, `import_ai_use`), where the requests are already counted. The admin's UI sits with the members in `account`.
+- `importing` owns it (`import_ai_limit`, `import_ai_use`), where the requests are already counted. The UI, own usage and the admin's limits, is the settings section "KI-Nutzung" in `account`.
 
 ## Context and consequences
 

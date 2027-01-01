@@ -6,7 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ### Added
 
-- Monthly limit for AI requests per user: the admin sets a default and own limits under "Mitglieder"; everyone sees their use under "KI-Nutzung". Unlimited until set.
+- Monthly limit for AI requests per user: everyone sees their use under "KI-Nutzung", where the admin also sets a default and own limits. Unlimited until set.
 - Settings → "Darstellung": choose light, dark or the system's mode. The choice applies to this device.
 
 ### Changed
