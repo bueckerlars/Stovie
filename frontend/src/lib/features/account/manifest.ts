@@ -1,4 +1,5 @@
 import { defineFeature } from '../registry';
+import AppearanceSettings from './appearance-settings.svelte';
 import AuditPanel from './audit-panel.svelte';
 import McpPanel from './mcp-panel.svelte';
 import MembersSettings from './members-settings.svelte';
@@ -20,6 +21,15 @@ export default defineFeature({
     }
   ],
   settings: [
+    {
+      slug: 'appearance',
+      label: 'Darstellung',
+      icon: 'sun',
+      tone: 'blue',
+      group: 'personal',
+      order: 5,
+      component: AppearanceSettings
+    },
     {
       slug: 'security',
       label: 'Sicherheit',

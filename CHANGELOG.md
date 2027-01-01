@@ -4,6 +4,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- Settings → "Darstellung": choose light, dark or the system's mode. The choice applies to this device.
+
 ### Changed
 
 - "Haushalt & Konto" is now "Einstellungen": a list of sections with the open one next to it, and the list first on phones. Each section has its own address, for example `/settings/bring`.

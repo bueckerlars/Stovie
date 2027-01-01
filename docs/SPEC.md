@@ -536,7 +536,7 @@ Das Frontend ist ein weiterer **Inbound-Adapter**. Es spricht nur über die REST
 - PWA: installierbar (Manifest, Icon) ab 0.1.0. App-Shell und zuletzt angesehene Rezepte offline lesbar ab 0.3.0. Schreiben erfordert eine Verbindung
 - Getestete Browser: aktuelle Versionen von Chrome/Edge, Firefox, Safari (macOS + iOS), Chrome Android
 - Barrierefreiheit: Grundniveau WCAG 2.1 AA (Kontraste, Tastaturbedienung, Labels)
-- Hell- und Dunkelmodus nach Systemeinstellung, Gestaltung nach dem Design System **Küchentisch** (warm, Fraunces + Nunito Sans)
+- Hell- und Dunkelmodus nach Systemeinstellung, unter „Einstellungen → Darstellung“ je Gerät fest wählbar, Gestaltung nach dem Design System **Küchentisch** (warm, Fraunces + Nunito Sans)
 - Die gesamte UI entsteht aus wiederverwendbaren Komponenten des Komponentensystems (5.4a)
 
 ### 5.4a UI-Komponentensystem (D9)
