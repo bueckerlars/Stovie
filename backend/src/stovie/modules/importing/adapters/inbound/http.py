@@ -29,7 +29,7 @@ from stovie.modules.importing.domain.job import ImportJob, SourceAsset
 from stovie.modules.recipes.api import IngredientInput, RecipeDraft, StepIngredients
 from stovie.platform.http.app import API_PREFIX, get_container
 from stovie.platform.kernel.container import Container
-from stovie.platform.kernel.errors import ValidationFailed
+from stovie.platform.kernel.errors import NotFoundError, ValidationFailed
 
 
 def service(c: Annotated[Container, Depends(get_container)]) -> ImportService:
@@ -52,6 +52,15 @@ def limits_service(c: Annotated[Container, Depends(get_container)]) -> AiLimits:
 
 Limits = Annotated[AiLimits, Depends(limits_service)]
 MonthlyLimit = Annotated[int, Field(ge=0, le=1_000_000)] | None
+
+
+def a_user(user_id: UUID) -> UUID:
+    if user_id == DEFAULT:  # the default has its own route
+        raise NotFoundError()
+    return user_id
+
+
+UserId = Annotated[UUID, Depends(a_user)]
 
 
 class Req(BaseModel):
@@ -427,11 +436,11 @@ def build_ai_limits_router() -> APIRouter:
         limits.set(actor, DEFAULT, body.default_limit)
 
     @router.put("/users/{user_id}", status_code=204)
-    def set_limit(user_id: UUID, body: UserLimitIn, actor: CurrentActor, limits: Limits) -> None:
+    def set_limit(user_id: UserId, body: UserLimitIn, actor: CurrentActor, limits: Limits) -> None:
         limits.set(actor, user_id, body.limit)
 
     @router.delete("/users/{user_id}", status_code=204)
-    def reset_limit(user_id: UUID, actor: CurrentActor, limits: Limits) -> None:
+    def reset_limit(user_id: UserId, actor: CurrentActor, limits: Limits) -> None:
         limits.unset(actor, user_id)
 
     return router

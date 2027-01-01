@@ -38,6 +38,16 @@ describe('AiLimitDialog', () => {
     expect(save).toHaveBeenCalledWith(12);
   });
 
+  it.each(['', '0', '-5', '1.5'])('refuses "%s" instead of blocking', async (text) => {
+    const save = open(5);
+    const count = screen.getByRole('spinbutton', { name: 'Anfragen pro Monat' });
+    await userEvent.clear(count);
+    if (text) await userEvent.type(count, text);
+    await submit();
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText('Gib eine ganze Zahl von 1 bis 1.000.000 ein.')).toBeTruthy();
+  });
+
   it.each([
     ['default', undefined],
     ['unlimited', null],

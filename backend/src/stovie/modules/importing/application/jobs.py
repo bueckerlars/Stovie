@@ -372,7 +372,8 @@ class ImportJobs:
     def retry(self, job_id: UUID, actor: Actor) -> ImportJob:
         with self._uow() as uow:
             job = self._own(uow, job_id, actor)
-            if job.status is not JobStatus.FAILED:
+            # Claimed before counting, so that two retries of one job cannot both count.
+            if not uow.jobs.move(job_id, JobStatus.FAILED, JobStatus.QUEUED, self._clock.now()):
                 raise ConflictError("Nur fehlgeschlagene Importe können wiederholt werden.")
             if job.source_type is SourceType.URL:  # a link counts in the worker, if it needs the model
                 job.used_ai = False  # asking again is a new use

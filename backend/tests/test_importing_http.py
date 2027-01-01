@@ -439,6 +439,7 @@ def test_monthly_ai_limit(env, bob):
     (user,) = a.get("/admin/ai-limits").json()["users"]
     assert (user["used"], user["limit"], user["has_own_limit"]) == (1, 1, False)
     path = f"/admin/ai-limits/users/{user['user_id']}"
+    assert a.delete("/admin/ai-limits/users/00000000-0000-0000-0000-000000000000").status_code == 404
     assert a.req("PUT", path, json={"limit": -1}).status_code == 422
     assert a.req("PUT", path, json={}).status_code == 422  # unlimited must be said
     assert a.req("PUT", path, json={"limit": 0}).status_code == 204

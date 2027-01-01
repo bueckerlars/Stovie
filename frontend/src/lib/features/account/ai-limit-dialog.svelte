@@ -44,8 +44,17 @@
   // svelte-ignore state_referenced_locally
   let count = $state(value ? String(value) : '50');
 
+  let invalid = $state('');
+
   const action = formAction(async () => {
-    const chosen = { default: undefined, unlimited: null, blocked: 0, limited: Number(count) }[
+    // The form has `novalidate`, and an empty field would read as 0: blocked.
+    const n = Number(count);
+    invalid =
+      mode === 'limited' && !(Number.isInteger(n) && n >= 1 && n <= 1_000_000)
+        ? 'Gib eine ganze Zahl von 1 bis 1.000.000 ein.'
+        : '';
+    if (invalid) return;
+    const chosen = { default: undefined, unlimited: null, blocked: 0, limited: n }[
       mode as 'default' | 'unlimited' | 'blocked' | 'limited'
     ];
     await save(chosen);
@@ -68,7 +77,7 @@
         {/snippet}
       </FormField>
       {#if mode === 'limited'}
-        <FormField label="Anfragen pro Monat" id={`ai-count-${uid}`}>
+        <FormField label="Anfragen pro Monat" id={`ai-count-${uid}`} error={invalid}>
           {#snippet children(props)}
             <Input
               {...props}

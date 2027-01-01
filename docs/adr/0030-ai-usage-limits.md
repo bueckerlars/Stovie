@@ -14,6 +14,7 @@
 ## Context and consequences
 
 - Counting requests, not tokens or money: users understand it and no price table is needed. Costs stay visible in Logfire. A long PDF costs more than a short text but counts the same.
+- A file that turns out to need a model that is not configured (a scanned PDF without a vision model) is counted although no model is called: that only shows in the worker.
 - A queued job still runs if the limit is lowered afterwards.
 - Usage before this change is not counted, except that of the last hour.
 - A new model feature must call `use_ai` to fall under the limit.

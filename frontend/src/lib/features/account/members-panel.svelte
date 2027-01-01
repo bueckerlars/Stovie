@@ -30,7 +30,11 @@
   }
 
   const defaultLabel = (limit: number | null) =>
-    limit === null ? 'unbegrenzt' : limit === 0 ? 'gesperrt' : `${limit} Anfragen pro Monat`;
+    limit === null
+      ? 'unbegrenzt'
+      : limit === 0
+        ? 'gesperrt'
+        : `${limit} ${limit === 1 ? 'Anfrage' : 'Anfragen'} pro Monat`;
 
   async function saveDefault(limit: number | null | undefined) {
     await api.admin.setDefaultAiLimit(limit ?? null);
