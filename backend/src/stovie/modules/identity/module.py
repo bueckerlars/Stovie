@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from stovie.modules.identity.adapters.inbound import http
 from stovie.modules.identity.adapters.inbound.web import WebConfig, web_config
+from stovie.modules.identity.adapters.outbound.passkeys import WebAuthnAuthenticator
 from stovie.modules.identity.adapters.outbound.persistence import SqlIdentityUow, SqlUserDirectory
 from stovie.modules.identity.adapters.outbound.security import BcryptHasher, load_common_passwords
 from stovie.modules.identity.api import McpTokens, UserDirectory
@@ -31,6 +32,7 @@ class IdentityModule:
 
     def register(self, container: Container) -> None:
         sessions = container.get(sessionmaker[Session])
+        web = web_config(container.settings)
         deps = Deps(
             uow=lambda: SqlIdentityUow(sessions, container.bus),
             hasher=BcryptHasher(self.bcrypt_cost),
@@ -38,12 +40,13 @@ class IdentityModule:
             ids=container.ids,
             policy=PasswordPolicy(load_common_passwords()),
             base_url=container.settings.app_base_url.rstrip("/"),
+            passkeys=WebAuthnAuthenticator(web.base_origin),
         )
         services = build_services(deps)
         container.provide(IdentityServices, services)
         container.provide(McpTokens, services.api_tokens)
         container.provide(UserDirectory, SqlUserDirectory(sessions))
-        container.provide(WebConfig, web_config(container.settings))
+        container.provide(WebConfig, web)
         container.dependency_overrides[require_actor] = http.actor_dependency
         container.dependency_overrides[optional_actor] = http.optional_actor_dependency
         container.dependency_overrides[csrf_guard] = http.csrf_dependency

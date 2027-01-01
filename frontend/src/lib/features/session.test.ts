@@ -8,7 +8,8 @@ const user = { id: '1', display_name: 'Anna' } as AuthStatus['user'];
 const status = (u: AuthStatus['user']): AuthStatus => ({
   setup_required: false,
   registration_mode: 'invite',
-  user: u
+  user: u,
+  passkeys: false
 });
 
 describe('loadSession', () => {

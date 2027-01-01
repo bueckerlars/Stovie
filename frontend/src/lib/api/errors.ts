@@ -43,6 +43,9 @@ const MESSAGES: Record<string, string> = {
   setup_required: 'Die Einrichtung ist noch nicht abgeschlossen.',
   invalid_link: 'Dieser Link ist ungültig oder abgelaufen.',
   wrong_password: 'Das aktuelle Passwort stimmt nicht.',
+  passkey_rejected: 'Der Passkey wurde nicht akzeptiert.',
+  passkey_expired: 'Das hat zu lange gedauert. Versuch es noch einmal.',
+  too_many_passkeys: 'Mehr als 20 Passkeys gehen nicht. Entferne zuerst einen.',
   last_admin: 'Es muss mindestens einen aktiven Admin geben.',
   too_many_images: 'Mehr Bilder gehen nicht. Entferne zuerst eins.',
   image_too_large: 'Das Bild ist zu groß.',
@@ -76,6 +79,12 @@ const MESSAGES: Record<string, string> = {
   forbidden: 'Dafür fehlt dir die Berechtigung.'
 };
 
+/** `DOMException`s of `navigator.credentials`, by name. */
+const BROWSER_MESSAGES: Record<string, string> = {
+  InvalidStateError: 'Hier gibt es schon einen Passkey für dein Konto.',
+  SecurityError: 'Passkeys funktionieren unter dieser Adresse nicht.'
+};
+
 /** German UI message for any thrown value, keyed by the problem+json `code`. */
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -83,5 +92,7 @@ export function errorMessage(error: unknown): string {
     if (typeof code === 'string' && MESSAGES[code]) return MESSAGES[code];
     return 'Das hat nicht geklappt. Versuch es gleich noch einmal.';
   }
+  if (error instanceof DOMException && BROWSER_MESSAGES[error.name])
+    return BROWSER_MESSAGES[error.name];
   return 'Keine Verbindung zum Server. Prüfe deine Verbindung und versuch es noch einmal.';
 }

@@ -133,6 +133,24 @@ class ApiToken:
         return self.revoked_at is None and (self.expires_at is None or self.expires_at > now)
 
 
+@dataclass
+class Passkey:
+    """A WebAuthn credential (ADR-0029). The private key never leaves the user's device."""
+
+    id: UUID
+    user_id: UUID
+    name: str
+    credential_id: str  # base64url, as the browser sends it
+    public_key: bytes
+    sign_count: int
+    created_at: datetime
+    last_used_at: datetime | None = None
+
+    def is_replay(self, sign_count: int) -> bool:
+        """The counter did not grow: possibly a cloned key. Synced passkeys always report 0."""
+        return (sign_count > 0 or self.sign_count > 0) and sign_count <= self.sign_count
+
+
 @dataclass(frozen=True)
 class McpAuth:
     """A caller authenticated by token. Its `mcp:*` scopes are already cut down to the admin's ceiling."""

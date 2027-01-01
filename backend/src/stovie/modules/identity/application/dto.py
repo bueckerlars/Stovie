@@ -41,6 +41,7 @@ class StatusResult:
     setup_required: bool
     registration_mode: RegistrationMode
     user: User | None
+    passkeys: bool  # offered by this instance
 
 
 @dataclass(frozen=True)

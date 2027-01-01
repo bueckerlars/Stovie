@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
-from stovie.modules.identity.application.dto import ClientInfo, IssuedTokens
-from stovie.modules.identity.application.ports import IdentityUow, PasswordHasher
+from stovie.modules.identity.application.dto import ClientInfo, IssuedTokens, LoginResult
+from stovie.modules.identity.application.ports import IdentityUow, PasskeyAuthenticator, PasswordHasher
 from stovie.modules.identity.domain.model import (
     Actor,
     AuditEvent,
@@ -20,7 +20,7 @@ from stovie.modules.identity.domain.model import (
     hash_token,
     new_token,
 )
-from stovie.platform.kernel.errors import NotFoundError, RateLimitedError
+from stovie.platform.kernel.errors import NotFoundError, RateLimitedError, ValidationFailed
 from stovie.platform.kernel.ids import Clock, IdGenerator
 
 SESSION_TTL = timedelta(minutes=15)
@@ -42,6 +42,7 @@ class Deps:
     ids: IdGenerator
     policy: PasswordPolicy
     base_url: str
+    passkeys: PasskeyAuthenticator
 
 
 def require_admin(actor: Actor) -> None:
@@ -115,3 +116,27 @@ def issue_tokens(
         )
     )
     return IssuedTokens(session_token, refresh_token, persistent), family
+
+
+def complete_login(
+    d: Deps, uow: IdentityUow, user: User, remember_me: bool, client: ClientInfo, **details: str
+) -> LoginResult:
+    """The caller has proven who they are, by password or passkey. Commits."""
+    now = d.clock.now()
+    user.last_login_at = now
+    uow.users.update(user)
+    tokens, _ = issue_tokens(d, uow, user, remember_me, client)  # always a new family and session id
+    uow.sessions.purge(now - RATE_WINDOW)
+    uow.attempts.purge(now - RATE_WINDOW)
+    audit(d, uow, "login", client, user.id, **details)
+    uow.commit()
+    return LoginResult(user, tokens)
+
+
+def confirm_password(d: Deps, uow: IdentityUow, user: User, password: str) -> None:
+    """For changes a stolen session must not make. Shares the login's limit, so it can't guess either."""
+    check_limit(d, uow, "account", user.email, LOGIN_FAILS_PER_ACCOUNT)
+    if not d.hasher.verify(password, user.password_hash):
+        record_attempt(d, uow, "account", user.email)
+        uow.commit()
+        raise ValidationFailed("Das aktuelle Passwort ist falsch.", code="wrong_password")

@@ -6,14 +6,12 @@ from uuid import UUID
 
 from stovie.modules.identity.application.dto import AuthContext, ClientInfo
 from stovie.modules.identity.application.use_cases.common import (
-    LOGIN_FAILS_PER_ACCOUNT,
     Deps,
     audit,
-    check_limit,
-    record_attempt,
+    confirm_password,
 )
 from stovie.modules.identity.domain.model import SessionInfo, User
-from stovie.platform.kernel.errors import NotFoundError, ValidationFailed
+from stovie.platform.kernel.errors import NotFoundError
 
 
 class GetMe:
@@ -54,13 +52,7 @@ class ChangePassword:
             user = uow.users.get(ctx.actor.id)
             if user is None:
                 raise NotFoundError()
-            check_limit(
-                d, uow, "account", user.email, LOGIN_FAILS_PER_ACCOUNT
-            )  # a stolen session can't guess
-            if not d.hasher.verify(current, user.password_hash):
-                record_attempt(d, uow, "account", user.email)
-                uow.commit()
-                raise ValidationFailed("Das aktuelle Passwort ist falsch.", code="wrong_password")
+            confirm_password(d, uow, user, current)
             now = d.clock.now()
             user.password_hash, user.password_changed_at = d.hasher.hash(new), now
             uow.users.update(user)

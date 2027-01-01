@@ -1,6 +1,6 @@
 [project]
 name = "stovie"
-version = "0.4.2"
+version = "0.5.0"
 description = "Self-hosted recipe hub"
 requires-python = ">=3.13,<3.14"
 dependencies = [
@@ -22,6 +22,7 @@ dependencies = [
   "pypdfium2>=5.15.2",
   "bring-api==1.2.0",
   "cryptography>=51.0.0",
+  "webauthn>=3.1.0",
 ]
 
 [dependency-groups]

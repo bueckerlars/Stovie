@@ -13,6 +13,8 @@
     login_failed: 'Anmeldung fehlgeschlagen',
     password_change: 'Passwort geändert',
     password_reset: 'Passwort zurückgesetzt',
+    passkey_added: 'Passkey hinzugefügt',
+    passkey_removed: 'Passkey entfernt',
     invite_created: 'Einladung erstellt',
     invite_used: 'Einladung eingelöst',
     settings_changed: 'Einstellung geändert',

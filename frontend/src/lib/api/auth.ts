@@ -17,6 +17,8 @@ export type AuthStatus = {
   setup_required: boolean;
   registration_mode: RegistrationMode;
   user: User | null;
+  /** This instance can use passkeys (HTTPS with a domain, or localhost). */
+  passkeys: boolean;
 };
 
 export type Credentials = { email: string; password: string; display_name: string };
@@ -30,6 +32,12 @@ export const auth = {
     client.request<{ ok: boolean }>('/auth/register', { method: 'POST', body }),
   login: (body: { email: string; password: string; remember_me: boolean }) =>
     client.request<User>('/auth/login', { method: 'POST', body }),
+  passkeyOptions: () =>
+    client.request<PublicKeyCredentialRequestOptionsJSON>('/auth/passkey/options', {
+      method: 'POST'
+    }),
+  passkeyLogin: (body: { credential: unknown; remember_me: boolean }) =>
+    client.request<User>('/auth/passkey/login', { method: 'POST', body }),
   logout: () => client.request<void>('/auth/logout', { method: 'POST' }),
   logoutAll: () => client.request<void>('/auth/logout-all', { method: 'POST' }),
   reset: (body: { reset_token: string; new_password: string }) =>

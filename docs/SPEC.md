@@ -2,6 +2,8 @@
 
 > Projektname: **Stovie** · Status: Entwurf v0.14 · Stand: 31.12.2026
 >
+> **Änderung in v0.15:** Anmeldung mit Passkeys als Alternative zu E-Mail und Passwort (3.7, ADR-0029). Sie kommt als Release 0.5.0, der Playground rückt auf 0.6.0.
+>
 > **Änderung in v0.14:** Etappen 4 bis 6 der KI, damit ist die Reihe aus ADR-0021 gebaut: Zutatenkatalog als Datei im Repo mit privaten Zuordnungen je Nutzer (ADR-0025), „Was kann ich kochen?“ mit Ersatzvorschlägen (ADR-0026) und erfundene Rezepte als Job wie ein Import (ADR-0027). Für Zuordnung und Ersatz gibt es eine zweite Modell-Spezifikation, `DECISION_MODEL_SPECIFICATION`.
 >
 > **Änderung in v0.13:** Etappe 3 der KI (ADR-0024): Teilen vom Handy und aus dem Browser. Android teilt über das Share Target der PWA, das der Service Worker statt des Backends annimmt. iOS bekommt eine Anleitung für den Kurzbefehl statt einer signierten Datei. Das Bookmarklet nutzt die Sitzung statt eines Tokens. Geteilte Importe starten erst nach einem Tipp auf „Importieren“. API-Tokens gelten in der REST-API nur auf Routen mit eigenem Scope, bisher nur `POST /api/v1/imports`.
@@ -26,9 +28,10 @@
 | **0.2.0** | **MCP** | MCP-Server unter `/mcp`, persönliche API-Tokens mit Rechten je Token, Obergrenze je Nutzer durch den Admin (3.8) |
 | **0.3.0** | **KI** | ModelRegistry + Logfire, Worker + ImportJob-Pipeline, KI-Import (Link-Fallback, Screenshot, Foto/Handschrift, Text, PDF), Teilen vom Handy (Share Target, iOS-Kurzbefehl mit Token-Scope `imports:create`), Zutatenkatalog mit LLM-Mapping, „Was kann ich kochen?“, KI-Generierung |
 | **0.4.0** | **KI-Etappen 2–6, Bring!** | Hintergrund-Importe, PDF, Teilen vom Handy, Zutatenkatalog, „Was kann ich kochen?“, KI-Generierung, Zutaten an Bring! senden (ADR-0021, ADR-0028) |
-| **0.5.0** | **Playground** | Kochprotokolle, neue Version aus Protokoll, Diff, Timeline, KI-Review der Protokolle |
+| **0.5.0** | **Passkeys** | Anmeldung mit Passkey statt E-Mail und Passwort (3.7, ADR-0029) |
+| **0.6.0** | **Playground** | Kochprotokolle, neue Version aus Protokoll, Diff, Timeline, KI-Review der Protokolle |
 
-Stand 31.12.2026: Bring! kam mit 0.4.0, der Playground folgt mit 0.5.0. Wo unten noch „0.4.0“ beim Playground und „0.5.0“ bei Einkauf und Bring! steht, ist die ursprüngliche Planung gemeint. Die Reihenfolge ab 0.5.0 ist vorläufig. Playground und Einkaufsliste brauchen keine KI und könnten auch vorgezogen werden.
+Stand 01.01.2027: Bring! kam mit 0.4.0, Passkeys kommen mit 0.5.0, der Playground folgt mit 0.6.0. Wo unten noch „0.4.0“ beim Playground und „0.5.0“ bei Einkauf und Bring! steht, ist die ursprüngliche Planung gemeint. Die Reihenfolge ab 0.6.0 ist vorläufig. Playground und Einkaufsliste brauchen keine KI und könnten auch vorgezogen werden.
 
 **Was 0.1.0 bewusst schon vorbereitet, damit später nichts migriert werden muss**
 - **Versionen im Datenmodell:** Jede Bearbeitung legt intern eine neue `RecipeVersion` an. In 0.1.0 gibt es dafür den „Verlauf“ (Dialog im Menü „Mehr“) mit einem einfachen Diff gegen die aktuelle Fassung und Wiederherstellen. Kochprotokolle, der Zwei-Versionen-Diff und KI-Review kommen mit dem Playground
@@ -220,6 +223,14 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 - Vergleich nur über `bcrypt.checkpw` (konstante Laufzeit). Bei unbekannter E-Mail wird trotzdem ein Dummy-Hash geprüft, damit die Antwortzeit nicht verrät, ob es den Account gibt
 - Passwort vergessen (ohne Mailserver): Der Admin erzeugt einen einmaligen Reset-Link (gleiche Mechanik wie Einladungen, 1 h gültig)
 
+**Passkeys** · 0.5.0 (ADR-0029)
+- Zweiter Weg zur Anmeldung, das Passwort bleibt Pflicht. Anmelden ohne E-Mail-Eingabe: Button „Mit Passkey anmelden“ oder Vorschlag im E-Mail-Feld. „Angemeldet bleiben“ gilt auch hier
+- Das Gerät prüft immer den Nutzer (Fingerabdruck, Gesicht oder PIN)
+- Hinzufügen unter „Mein Konto“ verlangt das aktuelle Passwort (gleiches Limit wie beim Login), Entfernen nur eine Rückfrage. Höchstens 20 je Konto
+- Der Reset-Link des Admins löscht alle Passkeys, ein Passwortwechsel nicht
+- Gebunden an den Host aus `APP_BASE_URL`. Ohne HTTPS mit Domain (Ausnahme `localhost`) ausgeblendet
+- Challenges gelten einmal und 5 Minuten. Ein Signaturzähler, der nicht steigt, wird abgelehnt und protokolliert
+
 **Sessions: Access- und Refresh-Token**
 | Token | Inhalt | Lebensdauer | Speicherung Client | Speicherung Server |
 |-------|--------|-------------|--------------------|--------------------|
@@ -248,7 +259,7 @@ Konzept: **Rezept → Versionen → Kochprotokolle**, ähnlich wie Git mit Commi
 - Einheitliche Fehlermeldungen („E-Mail oder Passwort falsch“). Die Registrierung verrät nicht, ob eine E-Mail schon existiert
 - Audit-Log für sicherheitsrelevante Ereignisse: Login, fehlgeschlagener Login, Refresh-Reuse, Passwortwechsel, Rollenwechsel, Einladung erstellt/verwendet
 
-**Später:** OIDC (Authentik/Authelia/Pocket ID), Passkeys/WebAuthn, TOTP-2FA, Mailversand für Einladungen und Resets
+**Später:** OIDC (Authentik/Authelia/Pocket ID), TOTP-2FA, Mailversand für Einladungen und Resets
 
 ### 3.8 MCP-Server · **0.2.0**
 KI-Programme (Claude Code, Cursor, …) arbeiten über das Model Context Protocol mit den Rezepten. Der Server ruft selbst kein LLM auf.
@@ -331,6 +342,7 @@ Das Backend ist in Ringe geteilt. **Abhängigkeiten zeigen ausschließlich nach 
 | `ShoppingListProvider` | `BringApiProvider` | 0.5.0 | `HomeAssistantTodoProvider`, `BringDeeplinkProvider`, KitchenOwl, Grocy |
 | `SecretCipher` | Fernet | 0.5.0 | – |
 | `PasswordHasher` | bcrypt | 0.1.0 | Argon2id |
+| `PasskeyAuthenticator` | `webauthn` (py_webauthn) | 0.5.0 | – |
 | `TokenService` (erzeugen, hashen, konstant vergleichen) | `secrets` + `hashlib`/`hmac` | 0.1.0 | – |
 | `UserRepository`, `SessionRepository`, `InviteRepository`, `AuditLog` | SQLAlchemy + SQLite | 0.1.0 | – |
 | `RateLimiter` | SQLite-basiert | 0.1.0 | Redis |
@@ -345,7 +357,7 @@ Das Backend ist in Ringe geteilt. **Abhängigkeiten zeigen ausschließlich nach 
 - Use Cases sind async und bekommen ihre Ports per Konstruktor-Injection. DI erfolgt manuell im Composition Root, kein DI-Framework nötig
 - **Durchsetzung automatisch:** `import-linter`-Contracts in CI und als prek-Hook:
   - *Layers-Contract*: `bootstrap > adapters > application > domain`, in jedem Modul einzeln (5.2)
-  - *Forbidden-Contract*: `domain` und `application` importieren nie `fastapi`, `sqlalchemy`, `pydantic_ai`, `httpx`, `bring_api`, `bcrypt` (gilt ab 0.1.0, auch für Pakete, die erst später dazukommen)
+  - *Forbidden-Contract*: `domain` und `application` importieren nie `fastapi`, `sqlalchemy`, `pydantic_ai`, `httpx`, `bring_api`, `bcrypt`, `webauthn` (gilt ab 0.1.0, auch für Pakete, die erst später dazukommen)
   - *Independence-Contract*: Adapter kennen einander nicht (z. B. `modules.shopping.adapters` ⟂ `modules.ai.adapters`). Die Regeln zwischen Modulen stehen in 5.2
   - *Forbidden-Contract Health*: `platform.health` importiert weder `platform.http` noch `modules.*` noch `fastapi`. `bootstrap/health_main.py` sammelt die Checks der Module und übergibt sie an die HealthCheck-Registry. Die Checks bestehen nur aus leichten Funktionen ohne Framework-Abhängigkeit. Der Health-Prozess startet dadurch schnell und schlank und ist von Fehlern in der App entkoppelt
 
@@ -707,6 +719,8 @@ Invite(id, token_hash UNIQUE, role, email?, purpose[invite|reset], user_id?,
        expires_at, used_at, revoked_at, created_by, created_at)
 ApiToken(id, user_id, name, token_hash UNIQUE, scopes[], expires_at, last_used_at, revoked_at)   # 0.2.0
 McpLimit(user_id, scopes[])                                             # 0.2.0 · Obergrenze durch den Admin
+Passkey(id, user_id, name, credential_id UNIQUE, public_key, sign_count, created_at, last_used_at)   # 0.5.0
+PasskeyChallenge(challenge_hash, user_id?, expires_at)                  # 0.5.0 · offene Anfragen, 5 min
 AppSetting(key, value)                                                  # u. a. registration_mode
 AuditEvent(id, user_id?, type, ip, user_agent, details_json, created_at)
 LoginAttempt(id, key[account|ip], value_hash, attempted_at)             # Rate-Limiting
@@ -803,6 +817,13 @@ GET             /api/recipes/{id}/versions/{a}/diff/{b}
 GET/POST        /api/versions/{id}/cooklogs
 POST            /api/cooklogs/{id}/to-version
 POST            /api/recipes/{id}/ai/review   # Iterationsvorschlag
+
+# ── 0.5.0 (ADR-0029) ────────────────────────────────────
+POST            /api/auth/passkey/options         # Anfrage für den Browser, ohne Kontobezug
+POST            /api/auth/passkey/login           # {credential, remember_me}
+GET/POST        /api/me/passkeys                  # Liste / hinzufügen {name, credential}
+POST            /api/me/passkeys/options          # {current_password}
+DELETE          /api/me/passkeys/{id}
 
 # ── Bring! (ADR-0028) ───────────────────────────────────
 GET/PUT/DELETE  /api/integrations/bring           # Konto und Zielliste des Nutzers
